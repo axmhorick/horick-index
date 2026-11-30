@@ -3331,7 +3331,7 @@ const SimReplay = (() => {
       if (!starters.has(p.id) || R() > 0.022 * injMult()) continue;
       const x = R(), wks = x < 0.6 ? 1 + Math.floor(R() * 2) : x < 0.9 ? 3 + Math.floor(R() * 3) : 20;
       const what = pickOne(['ankle', 'knee', 'hamstring', 'shoulder', 'concussion protocol', 'foot', 'hand']);
-      p.inj = wks; p.injNew = 1; p.injNote = wks >= 20 ? `${what} (out for the season)` : `${what} (out ${wks} wk${wks > 1 ? 's' : ''})`;
+      p.inj = wks; p.injNew = 1; p.injYr = S.year; p.injNote = wks >= 20 ? `${what} (out for the season)` : `${what} (out ${wks} wk${wks > 1 ? 's' : ''})`;
       out.push(`🩹 ${p.pos} ${p.n}: ${p.injNote}.`);
     }
     for (const t of out) S.news.unshift(t);
@@ -3384,7 +3384,7 @@ const SimReplay = (() => {
   function startOffseason() {
     if (!S.prog) initProg();
     const gone = [], keep = [], rsd = [];
-    for (const p of S.roster) { setupPlayer(p); if (!p.rs && (p.gp || 0) <= 4) { p.rs = true; p.rsYr = 1; if (p.ovr >= 70) rsd.push(p.n); } } // the 4-game redshirt rule
+    for (const p of S.roster) { setupPlayer(p); if (!p.rs && (p.gp || 0) <= 4 && (p.cls === 1 || p.injYr === S.year)) { p.rs = true; p.rsYr = 1; if (p.ovr >= 70) rsd.push(p.n); } } // the 4-game redshirt rule
     for (const p of S.roster) {
       if (p.cls >= 4 && !p.rsYr) { const rd = projRound(p); gone.push({ p, why: rd ? `drafted (${rdTxt(rd)})` : 'graduated', dr: rd }); continue; }
       if (p.cls === 3 && !p.rsYr) { const d = (S.draftDec || []).find((x) => x.id === p.id); if (d && R() < d.pr) { gone.push({ p, why: `declared for the NFL Draft (projected ${rdTxt(d.rd)})`, dr: d.rd }); continue; } if (d) S.news.unshift(`🎉 ${p.pos} ${p.n} is coming back for his senior year!`); }
@@ -3551,7 +3551,7 @@ const SimReplay = (() => {
   }
   function newSeason() {
     // player development
-    for (const p of S.roster) { setupPlayer(p); const gain = { 1: 6, 2: 5, 3: 3, 4: 1 }[p.cls] + (p.stars >= 4 ? 1 : 0) + (sr('PD') - 70) / 15 + (S.prog ? (S.prog.fac.weight - 3) * 0.25 : 0) + Math.round(gauss() * 2); p.ovr = devOvr(p, gain); if (p.rsYr) p.rsYr = 0; else if (p.fresh) p.fresh = 0; else if (p.cls < 4) p.cls++; p.gp = 0; p.susp = 0; p.tamper = 0; p.m = clamp(Math.round((p.m ?? 70) * 0.6 + 70 * 0.4), 5, 100); p.inj = 0; p.injNote = ''; p.tr = false; }
+    for (const p of S.roster) { setupPlayer(p); const gain = { 1: 6, 2: 5, 3: 3, 4: 1 }[p.cls] + (p.stars >= 4 ? 1 : 0) + (sr('PD') - 70) / 15 + (S.prog ? (S.prog.fac.weight - 3) * 0.25 : 0) + Math.round(gauss() * 2); p.ovr = devOvr(p, gain); if (p.rsYr && p.cls > 1 && p.injYr !== S.year) { p.rsYr = 0; p.rs = false; } /* undo old upperclass auto-redshirts */ if (p.rsYr) p.rsYr = 0; else if (p.fresh) p.fresh = 0; else if (p.cls < 4) p.cls++; p.gp = 0; p.susp = 0; p.tamper = 0; p.m = clamp(Math.round((p.m ?? 70) * 0.6 + 70 * 0.4), 5, 100); p.inj = 0; p.injNote = ''; p.tr = false; }
     // the rest of the country: regress toward each program's level, plus noise
     for (const [n, T] of Object.entries(S.teams)) { if (n === S.team) continue; const r = T.off - T.def, tgt = T.base + clamp((T.w - 6) * 0.25, -1.5, 1.5) + clamp((nilOf(n) - 25) * 0.06, -1.2, 1.6) + ((S.classPts && S.classPts[n]) || 0) / 2500; const nr = r + 0.4 * (tgt - r) + gauss() * 2.6; const dd = (nr - r) / 2; T.off += dd; T.def -= dd; }
     // your program: the coaching staff level moves with the roster; ratings come from the depth chart
