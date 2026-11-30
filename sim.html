@@ -3420,9 +3420,9 @@ const SimReplay = (() => {
       const pick = [], fw = (r) => Math.pow(footK(S.team, fakeHome(r[1]).hs), 3) + 0.002; // real recruits from your footprint come first
       const nReal = Math.min(Math.round(n * 0.55), pool.filter((r) => footK(S.team, fakeHome(r[1]).hs) >= 0.35).length + Math.round(n * (prestige() >= 82 ? 0.25 : 0.02)));
       while (pick.length < nReal && pool.length) { let x = R() * pool.reduce((a, r) => a + fw(r), 0), k = 0; for (; k < pool.length - 1; k++) { x -= fw(pool[k]); if (x <= 0) break; } pick.push(pool.splice(k, 1)[0]); }
-      for (const [rk, nm, ps] of pick) { const rp = mkPlayer(nm, realPos(ps), 1, 69 + (realRating(rk) - 89) * 1.3 + gauss() * 1.5, { stars: rk <= 32 ? 5 : 4, rank: rk, real: 1 }); homeTown(rp); recruits.push(rp); }
+      for (const [rk, nm, ps] of pick) { const rp = mkPlayer(nm, realPos(ps), 1, 64 + (realRating(rk) - 89) * 1.2 + gauss() * 1.5, { stars: rk <= 32 ? 5 : 4, rank: rk, real: 1 }); homeTown(rp); recruits.push(rp); }
     }
-    while (recruits.length < n) { const i = recruits.length; const x = R() * 0.5 + pr / 200; const stars = x > 0.93 ? 5 : x > 0.72 ? 4 : x > 0.32 ? 3 : 2; const g = i === 0 && !real.length && !fakeOnly ? 'K' : needPos(); const ovr = { 5: 77, 4: 71, 3: 64, 2: 57 }[stars] + 0.5 * (teamBaseOvr(TM(S.team).base) - 74) + gauss() * 3; { const rp = mkPlayer(fakeName(), g, 1, ovr, { stars: real.length ? Math.min(stars, 3) : stars, hs: pickState(stOf(S.team)) }); homeTown(rp); recruits.push(rp); } }
+    while (recruits.length < n) { const i = recruits.length; const x = R() * 0.5 + pr / 200; const stars = x > 0.93 ? 5 : x > 0.72 ? 4 : x > 0.32 ? 3 : 2; const g = i === 0 && !real.length && !fakeOnly ? 'K' : needPos(); const ovr = { 5: 72, 4: 67, 3: 61, 2: 55 }[stars] + 0.2 * (teamBaseOvr(TM(S.team).base) - 74) + gauss() * 3; { const rp = mkPlayer(fakeName(), g, 1, ovr, { stars: real.length ? Math.min(stars, 3) : stars, hs: pickState(stOf(S.team)) }); homeTown(rp); recruits.push(rp); } }
     recruits.sort((a, b) => (a.rank || 999) - (b.rank || 999) || b.stars - a.stars || b.ovr - a.ovr);
     return recruits;
   }
@@ -3551,7 +3551,7 @@ const SimReplay = (() => {
   }
   function newSeason() {
     // player development
-    for (const p of S.roster) { setupPlayer(p); const gain = { 1: 6, 2: 5, 3: 3, 4: 1 }[p.cls] + (p.stars >= 4 ? 1 : 0) + (sr('PD') - 70) / 15 + (S.prog ? (S.prog.fac.weight - 3) * 0.25 : 0) + Math.round(gauss() * 2); p.ovr = devOvr(p, gain); if (p.rsYr && p.cls > 1 && p.injYr !== S.year) { p.rsYr = 0; p.rs = false; } /* undo old upperclass auto-redshirts */ if (p.rsYr) p.rsYr = 0; else if (p.fresh) p.fresh = 0; else if (p.cls < 4) p.cls++; p.gp = 0; p.susp = 0; p.tamper = 0; p.m = clamp(Math.round((p.m ?? 70) * 0.6 + 70 * 0.4), 5, 100); p.inj = 0; p.injNote = ''; p.tr = false; }
+    for (const p of S.roster) { setupPlayer(p); const gain = (p.fresh ? 3 : { 1: 6, 2: 5, 3: 3, 4: 1 }[p.cls]) + (p.stars >= 4 ? 1 : 0) + (sr('PD') - 70) / 15 + (S.prog ? (S.prog.fac.weight - 3) * 0.25 : 0) + Math.round(gauss() * 2); p.ovr = devOvr(p, gain); if (p.rsYr && p.cls > 1 && p.injYr !== S.year) { p.rsYr = 0; p.rs = false; } /* undo old upperclass auto-redshirts */ if (p.rsYr) p.rsYr = 0; else if (p.fresh) p.fresh = 0; else if (p.cls < 4) p.cls++; p.gp = 0; p.susp = 0; p.tamper = 0; p.m = clamp(Math.round((p.m ?? 70) * 0.6 + 70 * 0.4), 5, 100); p.inj = 0; p.injNote = ''; p.tr = false; }
     // the rest of the country: regress toward each program's level, plus noise
     for (const [n, T] of Object.entries(S.teams)) { if (n === S.team) continue; const r = T.off - T.def, tgt = T.base + clamp((T.w - 6) * 0.25, -1.5, 1.5) + clamp((nilOf(n) - 25) * 0.06, -1.2, 1.6) + ((S.classPts && S.classPts[n]) || 0) / 2500; const nr = r + 0.4 * (tgt - r) + gauss() * 2.6; const dd = (nr - r) / 2; T.off += dd; T.def -= dd; }
     // your program: the coaching staff level moves with the roster; ratings come from the depth chart
