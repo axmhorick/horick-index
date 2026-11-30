@@ -1372,10 +1372,10 @@ const SimAdv = (() => {
   function look(g, dc) { // what the offense sees at the line
     const r = g.rng; let shown = dc.cov;
     const disguise = dc.disg != null ? dc.disg : (dc.disg = r() < 0.22);
-    if (disguise) shown = COV[dc.cov].high <= 1 ? (r() < 0.5 ? 'c4' : 'c2') : (r() < 0.5 ? 'c3' : 'c1');
+    if (disguise) shown = dc.shown || (dc.shown = COV[dc.cov].high <= 1 ? (r() < 0.5 ? 'c4' : 'c2') : (r() < 0.5 ? 'c3' : 'c1'));
     const hi = COV[shown].high, shell = hi === 0 ? 'Zero: no deep safety' : hi === 1 ? 'Single-high: one deep safety' : 'Two-high: both safeties deep';
     const tell = dc.tell != null ? dc.tell : (dc.tell = (dc.pres === 'fire' || dc.pres === 'all') ? r() < 0.55 : dc.pres === 'sim' ? r() < 0.5 : r() < 0.12);
-    return { shell, hi, box: Math.round(boxOf(dc.pkg, shown, dc.front)), tell, pkg: dc.pkg, front: dc.front, disguised: disguise };
+    return { shell, hi, box: Math.round(boxOf(dc.pkg, shown, dc.front)), tell, pkg: dc.pkg, front: dc.front, disguised: disguise, shown };
   }
   function runRating(C, dc) { return ((C.front || {})[dc.front] || 0) + ((C.pres || {})[dc.pres] || 0) + ((C.cov || {})[dc.cov] || 0) + ((C.pkg || {})[dc.pkg] || 0); }
   function passRating(cid, cov) { return CON[cid].mat[cov] + K.off; }
@@ -1406,11 +1406,26 @@ const SimAdv = (() => {
       if ((pr === 'hot' || pr === 'screen') && (dc.pres === 'fire' || dc.pres === 'all')) { A.ym *= 1.12; A.bigm *= 1.25; }
       if (pr === 'max' && dc.pres === 'none') A.ym *= 0.95;
     }
+    if (dc.disg) { // disguised shell: the QB's pre-snap read is wrong, but the rotation is late against runs and quick throws
+      const worn = disgWorn(g, other(g.poss)) ? 0.5 : 1;
+      if (OFFKIND(key) === 'run' || C.pr === 'hot' || C.pr === 'screen') A.ym *= 1.04;
+      else { A.sackm *= 1 + 0.15 * worn; A.intm *= 1 + 0.18 * worn; A.cadd -= 0.02 * worn; }
+      if (r() < 0.05) { A.bigm *= 1.7; A.bust = 1; }
+    }
     // predictability: the same concept over and over and they sit on it
     const H = recent(g, g.poss); if (H.length >= 6) { const sh = H.filter((x) => x === oc.concept).length / H.length, lim = C.kind === 'run' ? 0.4 : 0.25; if (sh > lim) { A.ym *= Math.max(0.6, 1 - 1.2 * (sh - lim)); A.cadd -= 0.4 * (sh - lim); } }
     return { key, A, rating, box, rpo };
   }
   const OFFKIND = (k) => E.OFF_PLAYS[k].kind;
+  const disgHist = (g, s) => (g.disgH = g.disgH || { home: [], away: [] })[s];
+  const disgWorn = (g, s) => { const h = disgHist(g, s); return h.length >= 4 && h.filter(Boolean).length / h.length > 0.5; }; // disguise all the time and QBs stop trusting the look
+  function qbCheck(g, oc, dc) { // AI quarterbacks read the shell at the line and check to what beats the coverage they SEE
+    const C = CON[oc.concept]; if (!C || !C.mat || C.kind !== 'pass' || oc.aud) return oc;
+    const lk = look(g, dc); if (g.rng() > (disgWorn(g, other(g.poss)) ? 0.18 : 0.4)) return oc;
+    let best = oc.concept, bv = C.mat[lk.shown] + 0.75;
+    for (const c of FAMS[C.fam] || []) if (CON[c] && CON[c].mat && allowed(c, oc.form, g[g.poss]) && CON[c].mat[lk.shown] > bv) { best = c; bv = CON[c].mat[lk.shown]; }
+    return best === oc.concept ? oc : Object.assign({}, oc, { concept: best, aiAud: { from: oc.concept, read: lk.shown } });
+  }
 
   // ---------- AI coordinators ----------
   function sample(r, dist, ok) { const w = {}; for (const [k, v] of Object.entries(dist || {})) if (!ok || ok(k)) w[k] = v; return Object.keys(w).length ? pickW(r, w) : null; }
@@ -1479,11 +1494,13 @@ const SimAdv = (() => {
     oc = oc || aiOff(g);
     if (oc.st) return play(g, oc, null);
     dc = dc || aiDef(g, oc);
+    if (g.human !== g.poss) oc = qbCheck(g, oc, dc);
     const side = g.poss, R = resolve(g, oc, dc);
+    { const dh = disgHist(g, other(side)); dh.push(!!dc.disg); if (dh.length > 8) dh.shift(); }
     autoTempo(g, side);
     g._adv = R.A; const e = E.snap(g, R.key, 'base'); g._adv = null;
     const H = recent(g, side); H.push(oc.concept); if (H.length > 12) H.shift();
-    if (e) { e.adv = { oc, dc, rating: R.rating, box: R.box, rpo: R.rpo }; e.play = labelOff(oc); e.def = labelDef(dc); }
+    if (e) { e.adv = { oc, dc, rating: R.rating, box: R.box, rpo: R.rpo, bust: R.A.bust, aiAud: oc.aiAud }; e.play = labelOff(oc); e.def = labelDef(dc); }
     return e;
   }
   function autoTempo(g, side) { // AI offenses go hurry-up when the clock matters
@@ -1558,7 +1575,9 @@ const SimAdv = (() => {
     if (a.rpo) t += a.rpo.thr ? (a.rpo.right ? 'The box was loaded, so the QB pulled it and threw. Right read. ' : 'The QB threw it into a light box: wrong read, the handoff was there. ') : (a.rpo.right ? 'The box was light, so he handed it off. Right read. ' : 'He handed it into a loaded box: the throw was open. ');
     if (C.kind === 'run' || (a.rpo && !a.rpo.thr)) t += `${Math.round(a.box)} in the box vs ${PERS[a.oc.pers].blk + (C.read ? 1 : 0)} blockers${C.read ? ' (counting the read)' : ''}: ${a.box > PERS[a.oc.pers].blk + (C.read ? 1 : 0) ? 'they had the numbers' : a.box < PERS[a.oc.pers].blk ? 'you had the numbers' : 'even numbers'}. `;
     else if (C.mat) { const m = C.mat[a.dc.cov]; t += m >= 1 ? `Good call: ${C.label} ${C.beats.split(':')[0].toLowerCase().startsWith('cover') || C.beats.includes(cv.label) ? 'is built to beat ' + cv.label : 'beats ' + C.beats}. ` : m <= -1 ? `Tough matchup: ${C.label} struggles against ${C.fails}. ` : 'Neutral matchup: it came down to execution. '; }
-    if (a.dc.disg) t += 'The shell was disguised pre-snap. ';
+    if (a.aiAud) t += `Their QB saw ${COV[a.aiAud.read].label} at the line and checked from ${CON[a.aiAud.from].label} to ${C.label}${a.dc.disg ? (C.mat[a.dc.cov] <= -1 ? ': the disguise baited him into a bad check' : '') : ''}. `;
+    if (a.dc.disg) t += `The shell was disguised pre-snap${a.dc.shown ? ` (showed ${COV[a.dc.shown].high >= 2 ? 'two-high' : 'one-high'}, rotated to ${cv.label})` : ''}. `;
+    if (a.bust) t += 'The rotation busted: someone was late getting to his spot. ';
     return t + (ok ? '✅' : '❌');
   }
   return { PERS, FORMS, CON, COV, PKG, FRONT, PRES, FAMS, BUCKET, K, setTend: (t) => { TEND = t; }, hasTend: () => !!TEND, bucket, sitLabel, formsFor, conceptsFor, allowed, profile, dprofile, look, resolve, aiOff, aiDef, setup, play, kneel, spike, simDrive, simToEnd, callSheet, scout, film, labelOff, labelDef, boxOf, weightOf };
@@ -2678,12 +2697,13 @@ const SimReplay = (() => {
           const L = full.map((r, i) => [r, i]).filter(([r]) => r.grp === grp);
           return `<div class="ps-col" style="--c:${col}"><div class="ps-ch">${lab}</div>${L.map(([r, i]) => { const sel = AP.dsel && AP.dsel.i === i, fr = (sel && AP.dsel.fr) || r.front, open = sel || (AP.dg && AP.dg['d' + i]);
             return `<div role="button" tabindex="0" class="ps-row${r.star ? ' star' : ''}${sel ? ' sel' : ''}" data-dsheet="${i}" data-dfr="${fr}"><span role="button" class="ps-dg" data-dg="d${i}" title="Show the call">${open ? '▾' : '▸'}</span><span class="ps-nm">${sel ? '✅ ' : r.star ? '⭐ ' : ''}${A.COV[r.cov].label}${r.pres !== 'none' ? ' · ' + (r.pres === 'all' ? 'all-out blitz' : r.pres === 'fire' ? 'fire zone' : 'sim pressure') : ''}</span><span class="ps-w">${r.tag}</span>${open && typeof SimReplay !== 'undefined' && SimReplay.diagram ? `<span role="button" class="ps-dgw" data-dg="d${i}">${SimReplay.diagram(AP.oc, { pkg: r.pkg, front: fr, cov: r.cov, pres: r.pres }, 'd', false)}<span class="ps-dgc">Your ${A.PKG[r.pkg].label.replace(/ \(.*\)/, '')} ${A.FRONT[fr].replace(/ \(.*\)/, '')} front vs their ${A.FORMS[AP.oc.form].label.replace(/ \(.*\)/, '')}. Orange = rushers, blue = coverage.</span></span>` : ''}<span class="ps-fs">${(r.fixed ? [r.front] : ['over', 'under', 'odd', 'bear']).map((fk) => `<span role="button" class="ps-fc${fk === fr ? ' on' : ''}" data-dsheet="${i}" data-dfr="${fk}">${A.FRONT[fk].replace(/ \(.*\)/, '').replace('Odd / Tite', 'Odd')}</span>`).join('')}</span></div>`; }).join('')}</div>`;
-        }).join('') + '</div></div>' + (AP.dsel ? (() => { const r = full[AP.dsel.i], fr = AP.dsel.fr || r.front; return `<div class="ps-go"><span>✅ <b>${A.COV[r.cov].label}${r.pres !== 'none' ? ' · ' + (r.pres === 'all' ? 'all-out blitz' : r.pres === 'fire' ? 'fire zone' : 'sim pressure') : ''}</b> · ${A.PKG[r.pkg].label.replace(/ \(.*\)/, '')} ${A.FRONT[fr].replace(/ \(.*\)/, '').replace('Odd / Tite', 'Odd')}</span><button class="btn primary" data-dgo="1">▶️ Snap</button><button class="btn" data-dclr="1">✕</button></div>`; })() : '<p class="hint ps-pick">Tap a call to pick it (▸ shows the diagram), then snap.</p>');
+        }).join('') + '</div></div>' + (AP.dsel ? (() => { const r = full[AP.dsel.i], fr = AP.dsel.fr || r.front; return `<div class="ps-go"><span>✅ <b>${A.COV[r.cov].label}${r.pres !== 'none' ? ' · ' + (r.pres === 'all' ? 'all-out blitz' : r.pres === 'fire' ? 'fire zone' : 'sim pressure') : ''}</b> · ${A.PKG[r.pkg].label.replace(/ \(.*\)/, '')} ${A.FRONT[fr].replace(/ \(.*\)/, '').replace('Odd / Tite', 'Odd')}</span><button class="btn${AP.disg ? ' on' : ''}" data-ddisg="1" title="Show one shell, rotate to the real coverage at the snap">🎭 ${AP.disg ? 'Disguised: show ' + (A.COV[r.cov].high <= 1 ? 'two-high' : 'one-high') : 'Disguise it'}</button><button class="btn primary" data-dgo="1">▶️ Snap</button><button class="btn" data-dclr="1">✕</button></div>`; })() : '<p class="hint ps-pick">Tap a call to pick it (▸ shows the diagram), then snap.</p>');
       const sg = AP.sug, o = (v, t, on) => `<option value="${v}"${on ? ' selected' : ''}>${t}</option>`;
       h += `<details class="sec" style="margin-top:10px"><summary class="h2">🛠️ Build your own call</summary><div class="adv-build"><div><label>Front</label><select id="adF">${Object.keys(A.FRONT).map((k) => o(k, A.FRONT[k], k === (AP.pkg === 'heavy' ? 'bear' : sg.front))).join('')}</select></div>
           <div><label>Coverage</label><select id="adC">${Object.keys(A.COV).map((k) => o(k, A.COV[k].long, k === sg.cov)).join('')}</select></div>
           <div><label>Pressure</label><select id="adP">${Object.keys(A.PRES).map((k) => o(k, A.PRES[k].label, k === sg.pres)).join('')}</select></div>
-          <button class="btn primary" data-adsnap="1">▶️ Snap</button></div><p class="hint">Cover 0 always sends everyone.</p></details>` + toolsHTML(false);
+          <div><label>Disguise</label><select id="adD"><option value="0">Show it</option><option value="1">Disguise (rotate at the snap)</option></select></div>
+          <button class="btn primary" data-adsnap="1">▶️ Snap</button></div><p class="hint">Cover 0 always sends everyone. 🎭 Disguise shows the opposite shell (two-high for Cover 0/1/3, one-high for Cover 2/4/6) and rotates at the snap: it baits the QB's check and slows his read, but the rotation is a step late against runs and quick throws, sometimes busts, and QBs stop trusting the look if you do it every snap.</p></details>` + toolsHTML(false);
       $('tip').innerHTML = coach && !seen.d ? '🧢 <b>Match personnel, then take away what they love here.</b> Nickel against 3 receivers, base against 2 tight ends or 2 backs, heavy at the goal line. Single-high (Cover 1, 3) adds a defender to the box against the run; two-high (Cover 2, 4, 6) takes away deep shots; man (Cover 1, 2-Man) kills zone-beaters like Flood and Stick but gets rubbed by Mesh and crossers. Pressure gets home on long downs but leaves no help behind it.' : '';
     }
     $('calls').className = 'adv'; $('calls').innerHTML = (C.link ? C.link(h) : h).replace('\u0003', () => AP.sheetHTML || ''); if (C.link) $('tip').innerHTML = C.link($('tip').innerHTML); return true;
@@ -2736,7 +2756,8 @@ const SimReplay = (() => {
     if (ds.asheet != null) { AP.sel = { i: +ds.asheet, af: +(ds.af || 0) }; renderCalls(); return true; }
     if (ds.ago) { const c = AP.full[AP.sel.i], f = c.forms[AP.sel.af] || c.forms[0]; breakHuddle({ pers: f.pers, form: f.form, concept: c.concept }); return true; }
     if (ds.aclr) { AP.sel = null; renderCalls(); return true; }
-    if (ds.dgo) { const c = AP.dfull[AP.dsel.i]; snapAdv(AP.oc, { pkg: c.pkg, front: AP.dsel.fr || c.front, cov: c.cov, pres: c.pres }); return true; }
+    if (ds.ddisg) { AP.disg = !AP.disg; renderCalls(); return true; }
+    if (ds.dgo) { const c = AP.dfull[AP.dsel.i]; snapAdv(AP.oc, { pkg: c.pkg, front: AP.dsel.fr || c.front, cov: c.cov, pres: c.pres, disg: !!AP.disg }); return true; }
     if (ds.dclr) { AP.dsel = null; renderCalls(); return true; }
     if (ds.dsheet != null) { AP.dsel = { i: +ds.dsheet, fr: ds.dfr || null }; renderCalls(); return true; }
     if (ds.dpkg) { AP.pkg = ds.dpkg; AP.dsel = null; renderCalls(); return true; }
@@ -2747,7 +2768,7 @@ const SimReplay = (() => {
     if (ds.aspike) { snapAdv({ st: 'spike' }, null); return true; }
     if (ds.akneel) { snapAdv({ st: 'kneel' }, null); return true; }
     if (ds.apkg) { AP.pkg = ds.apkg; AP.sug = Object.assign(A.aiDef(g, AP.oc), { pkg: ds.apkg }); if (ds.apkg === 'heavy') AP.sug.front = 'bear'; AP.stage = 'align'; renderCalls(); return true; }
-    if (ds.adsnap) { const dc = { pkg: AP.pkg, front: $('adF').value, cov: $('adC').value, pres: $('adP').value }; if (dc.cov === 'c0') dc.pres = 'all'; snapAdv(AP.oc, dc); return true; }
+    if (ds.adsnap) { const dc = { pkg: AP.pkg, front: $('adF').value, cov: $('adC').value, pres: $('adP').value, disg: $('adD').value === '1' }; if (dc.cov === 'c0') dc.pres = 'all'; snapAdv(AP.oc, dc); return true; }
     if (ds.ast) { snapAdv(AP.oc, null); return true; }
     return false;
   }
