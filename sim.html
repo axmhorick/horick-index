@@ -2313,17 +2313,23 @@ const SimReplay = (() => {
     const mine = me !== 'watch' && g[me].songs;
     const fan = g[me === 'watch' ? 'home' : me]; // your team (or the home team when just watching)
     if (g.qtr === 4 && !SND.q4) { SND.q4 = true; const q = fan.songs && fan.songs.fourth_quarter; if (q) setTimeout(() => playTrack(q.id, `🕓 Start of the 4th quarter at ${fan.name}! Tap ▶️ for ${q.t}`, 'event'), 400); }
-    if (mine && fd && entry.side === me && mine.first_down) setTimeout(() => playTrack(mine.first_down.id, `🎉 ${g[me].name} first down! Tap ▶️ for ${mine.first_down.t}`, 'fd'), 500);
-    const stop3 = entry && entry.down === 3 && me !== 'watch' && entry.side !== me && !fd && !/TOUCHDOWN/.test(txt) && (g.poss !== entry.side || g.down === 4);
-    const takeaway = entry && me !== 'watch' && ((entry.side !== me && ['int', 'fumble'].includes(entry.res)) || (entry.res === 'punt_muff' && entry.side === me) || (entry.res === 'punt_block' && entry.retSide === me));
+    const songsOf = (sd) => g[sd] && g[sd].songs, other = (sd) => (sd === 'home' ? 'away' : 'home'); // both teams' traditions play (not just yours)
+    { const fdS = fd && songsOf(entry.side); if (fdS && fdS.first_down) setTimeout(() => playTrack(fdS.first_down.id, `🎉 ${g[entry.side].name} first down! Tap ▶️ for ${fdS.first_down.t}`, 'fd'), 500); }
+    const stop3 = entry && entry.down === 3 && !fd && !/TOUCHDOWN/.test(txt) && (g.poss !== entry.side || g.down === 4);
+    const takeSide = entry && (['int', 'fumble'].includes(entry.res) ? other(entry.side) : entry.res === 'punt_muff' ? entry.side : entry.res === 'punt_block' ? entry.retSide : null);
+    const takeaway = !!takeSide && me !== 'watch' && takeSide === me;
+    { const tS = takeSide && takeSide !== me && songsOf(takeSide); if (tS && tS.turnover) setTimeout(() => playTrack(tS.turnover.id, `🔄 ${g[takeSide].name} takeaway! Tap ▶️ for ${tS.turnover.t}`, 'stop'), 500); }
     if (takeaway && me !== 'watch') setTimeout(() => (mine && mine.turnover ? playTrack(mine.turnover.id, `🔄 Takeaway! Tap ▶️ for ${mine.turnover.t}`, 'stop') : (([id, t]) => playTrack(id, `🔄 Takeaway! Tap ▶️ for ${t} by the Sonic Boom of the South`, 'stop'))(jsu())), 500);
-    const stop4 = !takeaway && entry && entry.down === 4 && me !== 'watch' && entry.side !== me && /Turnover on downs/.test(txt);
-    if (mine && stop4 && mine.fourth_down_stop) setTimeout(() => playTrack(mine.fourth_down_stop.id, `🛑 4th-down stop! Tap ▶️ for ${mine.fourth_down_stop.t}`, 'stop'), 500);
-    if (mine && stop3 && mine.third_down_stop && !takeaway) setTimeout(() => playTrack(mine.third_down_stop.id, `🛑 3rd-down stop! Tap ▶️ for ${mine.third_down_stop.t}`, 'stop'), 500);
+    const stop4 = !takeSide && entry && entry.down === 4 && /Turnover on downs/.test(txt);
+    const dS = entry && songsOf(other(entry.side)), dName = entry && g[other(entry.side)].name; // the defense that got off the field
+    if (dS && stop4 && dS.fourth_down_stop) setTimeout(() => playTrack(dS.fourth_down_stop.id, `🛑 ${dName} 4th-down stop! Tap ▶️ for ${dS.fourth_down_stop.t}`, 'stop'), 500);
+    if (dS && stop3 && dS.third_down_stop && !takeSide) setTimeout(() => playTrack(dS.third_down_stop.id, `🛑 ${dName} 3rd-down stop! Tap ▶️ for ${dS.third_down_stop.t}`, 'stop'), 500);
     if (fd && offHome) { roar(1.6, 0.25); setTimeout(() => (Math.random() < 0.4 ? cadence(1) : band(Math.random() < 0.5 ? 'firstDown' : 'charge')), 350); }
     const sit = `${g.down}|${g.togo}|${g.ball}|${g.poss}`;
     if (sit === SND.lastSit) return; SND.lastSit = sit;
     if (g.down === 3 && userOnDefense()) setTimeout(thirdDownHype, 900);
+    else if (g.down === 3 && (() => { const dsd = other(g.poss), o = songsOf(dsd) && songsOf(dsd).third_down; if (!o || !(o.always || Math.random() < 0.4) || SND.lockUntil > Date.now()) return false;
+      setTimeout(() => { playTrack(o.id, `📣 3rd down, ${g[dsd].name} gets loud! Tap ▶️ for ${o.t} (stops at the snap)`, 'hype'); SND.hype = true; }, 900); return true; })()) {}
     else if (g.down === 3 && g.poss === 'away') setTimeout(() => { band('charge'); bedSwell(0.14, 2.5); }, 700); // home crowd gets loud on the visitors' 3rd down
   }
 
