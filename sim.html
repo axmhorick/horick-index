@@ -795,7 +795,7 @@ const SimEngine = (() => {
       return entry;
     }
     const kind = OFF_PLAYS[play].kind;
-    let roles = OFF_ROLES[play]; const F = g[side].plan && g[side].plan.feature;
+    let roles = g._advRoles || OFF_ROLES[play]; const F = g[side].plan && g[side].plan.feature; // advanced concepts name their own ball carriers
     if (F && kind === 'pass') { // featured player: more of the targets when he's part of the play design
       let L = roles.map(([k, w]) => [k, k === F ? w * 2 : w]); if (F === 'RB' && play === 'short_pass') L.push(['RB', 0.25]);
       const t = L.reduce((a, x) => a + x[1], 0); roles = L.map(([k, w]) => [k, w / t]);
@@ -1498,7 +1498,10 @@ const SimAdv = (() => {
     const side = g.poss, R = resolve(g, oc, dc);
     { const dh = disgHist(g, other(side)); dh.push(!!dc.disg); if (dh.length > 8) dh.shift(); }
     autoTempo(g, side);
-    g._adv = R.A; const e = E.snap(g, R.key, 'base'); g._adv = null;
+    const CARRY = { qbpower: [['QB', 1]], qb_draw: [['QB', 1]], option: [['QB', 0.45], ['RB', 0.55]], jet: [['SLOT', 0.6], ['WR2', 0.4]],
+      bubble: [['SLOT', 0.55], ['WR2', 0.3], ['WR1', 0.15]], jailbreak: [['WR1', 0.5], ['SLOT', 0.3], ['WR2', 0.2]], te_screen: [['TE', 1]] };
+    g._advRoles = R.rpo ? (R.rpo.thr ? [['SLOT', 0.5], ['WR2', 0.3], ['WR1', 0.2]] : null) : (CARRY[oc.concept] || null);
+    g._adv = R.A; const e = E.snap(g, R.key, 'base'); g._adv = null; g._advRoles = null;
     const H = recent(g, side); H.push(oc.concept); if (H.length > 12) H.shift();
     if (e) { e.adv = { oc, dc, rating: R.rating, box: R.box, rpo: R.rpo, bust: R.A.bust, aiAud: oc.aiAud }; e.play = labelOff(oc); e.def = labelDef(dc); }
     return e;
@@ -1647,7 +1650,7 @@ const SimReplay = (() => {
     const rec = {};
     for (const [id, v] of Object.entries(F.r)) { const [x, y] = Array.isArray(v) ? v : [v, -1]; rec[id] = add(O, id, { X: 'W', Z: 'W', H: 'S', Y: 'T', T: 'T', R: 'R' }[id] || id, x, y); }
     if (!rb && rec.R) { /* empty: the back is split out */ }
-    const carrierRole = e.offKey === 'qb_sneak' || (oc.concept === 'sneak') ? 'Q' : (ROLE[(e.offRole || 'RB').split('~')[0]] || 'R');
+    const carrierRole = e.offKey === 'qb_sneak' || (oc.concept === 'sneak') || String(e.offRole || '').startsWith('QB') ? 'Q' : (ROLE[(e.offRole || 'RB').split('~')[0]] || 'R');
     const conc = ({ split_zone: 'iz', trap: 'iz', iso: 'iz', gt_counter: 'counter', toss: 'oz', pin_pull: 'oz', qb_draw: 'draw', spacing: 'stick', snag: 'stick', shallow: 'mesh', levels: 'dagger', drive: 'mesh', hank: 'curlflat', cornerpost: 'postwheel', mills: 'pa_shot', sluggo: 'fourverts', te_screen: 'screen_rb', jailbreak: 'bubble', pa_naked: 'pa_boot', pa_yankee: 'pa_shot', flea: 'pa_shot', rpo_glance: 'rpo', rpo_stick: 'rpo' })[oc.concept] || oc.concept, rpoThrow = a && a.rpo ? a.rpo.thr : false;
     const passPlay = !isRun;
     const routes = CROUTE[(passPlay && conc === 'rpo') ? 'rpo' : conc] || (passPlay ? CROUTE[{ screen: 'screen_rb', short_pass: 'slant', medium_pass: 'dagger', deep_pass: 'fourverts', play_action: 'pa_shot' }[e.offKey] || 'slant'] : {});
