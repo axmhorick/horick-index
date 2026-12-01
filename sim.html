@@ -291,7 +291,7 @@ html body #dyn .arch { font:600 10.5px/1 var(--hd); letter-spacing:.06em; text-t
     <div id="scoutBox" class="hidden"></div>
     <label class="toggle"><input type="checkbox" id="replayOn" checked> 🎞️ Animated replays: watch every snap as moving X's and O's, drawn from your side of the ball</label>
     <label class="toggle"><input type="checkbox" id="rxOn" checked> 🎬 Reaction clips: the Stadium Pulse on the road and coach reactions to goal-line scores, 3rd-down stops, 3-and-outs, picks, sacks, fumbles and big losses</label>
-    <label class="toggle"><input type="checkbox" id="soundOn" checked> 🔊 Game-day sound: crowd noise, the ref's whistle, band riffs on big plays, drum cadences while you pick a call, and a tap-to-play fight song after every touchdown (via Spotify)</label>
+    <label class="toggle"><input type="checkbox" id="soundOn" checked> 🔊 Game-day sound: crowd noise, the ref's whistle, band riffs on big plays, a real drumline under the action, and a tap-to-play fight song after every touchdown (via Spotify)</label>
     <p class="hint" id="proj"></p>
     <button class="btn" id="planBtn" style="width:100%;margin-top:6px">📋 Build a game plan for this matchup</button>
     <div id="planSetup" class="hidden" style="margin-top:10px"></div>
@@ -2174,7 +2174,7 @@ const SimReplay = (() => {
     hey: [[N.Bb3, 0, 0.5], [N.D4, 0, 0.5], [N.F4, 0, 0.5], [N.Bb4, 0, 0.5]],
     fanfare: [[N.F4, 0, 0.18], [N.Bb4, 0.2, 0.18], [N.D5, 0.4, 0.18], [N.F5, 0.6, 0.4], [N.Eb5, 1.02, 0.18], [N.D5, 1.22, 0.18], [N.C5, 1.42, 0.18], [N.Bb4, 1.62, 0.8], [N.D5, 1.62, 0.8], [N.F5, 1.62, 0.8]],
   };
-  function band(name, { drums = true } = {}) {
+  function band(name, { drums = false } = {}) { drums = false; // brass only: no synthesized snare / bass drum
     if (!SND.on) return; try {
       const t0 = AC().currentTime + 0.05, r = RIFFS[name];
       for (const [f, at, dur] of r) tone(f, t0 + at, dur);
@@ -2189,6 +2189,7 @@ const SimReplay = (() => {
     [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1],
   ];
   function cadence(bars = 2, vol = 1, pat = CAD[0], tempo = 0.18) {
+    return 0; // synthesized drums retired: the Spotify drumline is the only drumline
     if (!SND.on) return 0; try {
       const t0 = AC().currentTime + 0.05;
       for (let b = 0; b < bars; b++) pat.forEach((h, i) => { const t = t0 + (b * 16 + i) * tempo / 2; if (h) snare(t, (i % 4 === 0 ? 0.22 : 0.12) * vol); if (i % 4 === 0) bass(t, 0.3 * vol); if (i % 8 === 4) tone(110, t, 0.08, { type: 'triangle', vol: 0.05 * vol, cutoff: 600, detune: 0 }); });
@@ -2200,7 +2201,8 @@ const SimReplay = (() => {
   const IDLE = { t: null, on: false };
   function idleStop() { clearTimeout(IDLE.t); IDLE.t = null; IDLE.on = false; }
   function idleArm(delay = 3500) {
-    idleStop(); if (!SND.on || !g || g.over || me === 'watch' || SND.realDrums) return;
+    idleStop(); return; // synthesized drums retired
+    if (!SND.on || !g || g.over || me === 'watch' || SND.realDrums) return;
     IDLE.t = setTimeout(function loop() {
       if (!SND.on || !g || g.over) return idleStop();
       const busy = !$('soundBox').classList.contains('off') || SND.lockUntil > Date.now();
