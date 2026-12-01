@@ -1549,6 +1549,41 @@ const SimAdv = (() => {
 
   // ---------- coaching aids: call sheet, scouting, film ----------
   function expRating(cid, covDist) { const C = CON[cid]; if (!C.mat) return 0; return Object.entries(covDist).reduce((a, [k, v]) => a + v * C.mat[k], 0) / (Object.values(covDist).reduce((a, b) => a + b, 0) || 1); }
+  // what this roster does well (public stats and the public depth chart only)
+  const NFL = (p) => p && p.bb > 0 && p.bb <= 150;
+  function lean(T) {
+    const z = (x, m, s) => (x == null ? 0 : clamp((x - m) / s, -2, 2)), R = T.roster || {}, nm = (k) => (R[k] && R[k].n) || '';
+    const wr = ['WR1', 'WR2', 'SLOT'].find((k) => NFL(R[k]));
+    const air = z(T.pass_ypa, 7.46, 1.01) * (1 - 0.4 * clamp(z(T.run_share, 0.57, 0.07), 0, 2)) + (NFL(R.WR1) ? 0.8 : 0) + (NFL(R.WR2) || NFL(R.SLOT) ? 0.4 : 0);
+    const ground = z(T.rush_ypc, 4.36, 0.7) + (NFL(R.RB) ? 0.6 : 0), acc = z(T.comp_pct, 62.2, 5);
+    return { air, ground, acc, runLean: z(T.run_share, 0.57, 0.07), te: NFL(R.TE), qbRun: ['option', 'spread'].includes(T.style),
+      weak: z(T.rush_ypc, 4.36, 0.7) < -0.8 && z(T.pass_ypa, 7.46, 1.01) < -0.5, wr: wr && nm(wr), rb: NFL(R.RB) && nm('RB'), teN: nm('TE'), qb: nm('QB'), ypc: T.rush_ypc, ypa: T.pass_ypa };
+  }
+  function passFit(c, L) {
+    const f = CON[c].fam; let b = 0;
+    if (f === 'deep') b += 0.35 * L.air; else if (f === 'pa') b += 0.2 * L.ground + 0.15 * L.air;
+    else if (f === 'quick') b += 0.25 * L.acc + (L.weak ? 0.4 : 0); else if (f === 'screen') b += L.weak ? 0.5 : 0; else if (f === 'mid') b += 0.15 * L.acc;
+    if (L.te && (c === 'te_screen' || c === 'ycross')) b += 0.6;
+    return clamp(b, -0.8, 0.9);
+  }
+  const POWER = ['power', 'duo', 'counter', 'gt_counter', 'iso', 'trap'], ZONE = ['iz', 'oz', 'split_zone', 'toss', 'pin_pull'], QBR = ['qbpower', 'qb_draw', 'option'];
+  function runFit(c, L) {
+    if (POWER.includes(c)) return Math.max(0.3, 1 + 0.35 * L.ground); if (ZONE.includes(c)) return Math.max(0.5, 1 + 0.2 * L.ground);
+    if (QBR.includes(c)) return L.qbRun ? 1.6 : 0.6; if (c === 'jet') return Math.max(0.5, 1 + 0.3 * L.air); return 1;
+  }
+  function fitWhy(c, L) {
+    const f = CON[c].fam;
+    if (f === 'deep' && L.air >= 0.8) return L.wr ? `${L.wr} can win deep. ` : `Your passing game averages ${L.ypa} yards a throw. `;
+    if (L.te && (c === 'te_screen' || c === 'ycross') && L.teN) return `Gets the ball to ${L.teN}. `;
+    if ((f === 'quick' || f === 'screen') && L.weak) return 'Ball out fast to protect the QB. ';
+    if (f === 'pa' && L.ground >= 0.8) return 'Your run game sells the fake. ';
+    return null;
+  }
+  function runWhy(c, L) {
+    if (POWER.includes(c) && L.ground >= 0.8) return L.rb ? `Feed ${L.rb}: ` : `Your run game (${L.ypc} yards a carry): `;
+    if (QBR.includes(c) && L.qbRun) return `${L.qb || 'Your QB'} as a runner: `;
+    return null;
+  }
   function callSheet(g, side, bk) {
     const T = g[side], opp = g[other(side)], P = profile(T, bk), D = dprofile(opp, bk), r = Math.random, out = [];
     const topPers = Object.entries(P.pers).sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((p) => PERS[p] && formsFor(p, T).length);
@@ -1556,14 +1591,16 @@ const SimAdv = (() => {
     const fP = (P.form && Object.keys(P.form).find((f) => FORMS[f] && FORMS[f].pers.includes(persPass) && !FORMS[f].empty)) || defaultForm(r, persPass, T);
     const fR = (P.form && Object.keys(P.form).find((f) => FORMS[f] && FORMS[f].pers.includes(persRun) && !FORMS[f].empty)) || defaultForm(r, persRun, T);
     const topCov = Object.entries(D.cov).sort((a, b) => b[1] - a[1]);
-    const passes = Object.keys(CON).filter((c) => CON[c].mat && allowed(c, fP, T)).map((c) => [c, expRating(c, D.cov)]).sort((a, b) => b[1] - a[1]);
-    const why = (c) => { const best = topCov.filter(([k]) => CON[c].mat[k] >= 1)[0]; return best ? `Beats ${COV[best[0]].label}: they play it ${Math.round(100 * best[1])}% here` : 'Solid against their mix'; };
+    const L = lean(T), passes = Object.keys(CON).filter((c) => CON[c].mat && allowed(c, fP, T)).map((c) => [c, expRating(c, D.cov) + passFit(c, L)]).sort((a, b) => b[1] - a[1]);
+    const why = (c) => (fitWhy(c, L) || '') + whyCov(c);
+    const whyCov = (c) => { const best = topCov.filter(([k]) => CON[c].mat[k] >= 1)[0]; return best ? `Beats ${COV[best[0]].label}: they play it ${Math.round(100 * best[1])}% here` : 'Solid against their mix'; };
     const yd = bk === 'L' ? ['mid', 'deep', 'quick'] : bk === 's' || bk === 'gl' ? ['quick', 'pa'] : null;
-    let np = 0; for (const [c] of passes) { if (np >= (bk === 'L' ? 4 : 3)) break; if (yd && !yd.includes(CON[c].fam)) continue; out.push({ pers: persPass, form: fP, concept: c, why: why(c) }); np++; }
-    const runs = Object.entries(P.runc).sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((c) => CON[c] && allowed(c, fR, T));
+    const famN = {}; let np = 0; for (const [c] of passes) { if (np >= (bk === 'L' ? 4 : 3) + (L.runLean <= -0.7 ? 1 : 0)) break; if (yd && !yd.includes(CON[c].fam)) continue; const fm = CON[c].fam; if ((famN[fm] || 0) >= (fm === 'deep' ? (bk === 'L' || L.air >= 1.5 ? 2 : 1) : 2)) continue; famN[fm] = (famN[fm] || 0) + 1; out.push({ pers: persPass, form: fP, concept: c, why: why(c) }); np++; }
+    const rw = { ...P.runc }; if (L.qbRun) for (const c of ['qb_draw', 'option', 'qbpower']) rw[c] = rw[c] || 0.06;
+    const runs = Object.entries(rw).map(([k, v]) => [k, v * runFit(k, L)]).sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((c) => CON[c] && allowed(c, fR, T));
     if (bk === 's' || bk === 'gl') runs.unshift(...['qbpower', 'sneak'].filter((c) => allowed(c, fR, T) && !runs.includes(c)));
-    for (const c of runs.slice(0, bk === 'L' ? 1 : 3)) out.push({ pers: persRun, form: fR, concept: c, why: `${P.src === 'pff' ? 'One of your most-used runs' : 'Fits your offense'}: ${CON[c].beats}` });
-    if (bk !== 'gl') { const pa = passes.find(([c]) => CON[c].fam === 'pa' && allowed(c, fR, T)); if (pa && !(bk === 'L')) out.push({ pers: persRun, form: fR, concept: pa[0], why: 'Off your run look: ' + why(pa[0]).toLowerCase() }); }
+    for (const c of runs.slice(0, bk === 'L' ? 1 : 3 + (L.runLean >= 0.7 ? 1 : 0) - (L.runLean <= -0.7 ? 1 : 0))) out.push({ pers: persRun, form: fR, concept: c, why: (runWhy(c, L) || `${P.src === 'pff' ? 'One of your most-used runs' : 'Fits your offense'}: `) + CON[c].beats });
+    if (bk !== 'gl') { const pa = passes.find(([c]) => CON[c].fam === 'pa' && allowed(c, fR, T)); if (pa && !(bk === 'L') && !out.some((x) => x.concept === pa[0])) out.push({ pers: persRun, form: fR, concept: pa[0], why: 'Off your run look: ' + why(pa[0]).toLowerCase() }); }
     return out;
   }
   function scout(T, opp) { // what the advanced mode knows about a team's tendencies
