@@ -292,7 +292,6 @@ html body #dyn .arch { font:600 10.5px/1 var(--hd); letter-spacing:.06em; text-t
     <label class="toggle"><input type="checkbox" id="replayOn" checked> 🎞️ Animated replays: watch every snap as moving X's and O's, drawn from your side of the ball</label>
     <label class="toggle"><input type="checkbox" id="rxOn" checked> 🎬 Reaction clips: the Stadium Pulse on the road and coach reactions to goal-line scores, 3rd-down stops, 3-and-outs, picks, sacks, fumbles and big losses</label>
     <label class="toggle"><input type="checkbox" id="soundOn" checked> 🔊 Game-day sound: crowd noise, the ref's whistle, band riffs on big plays, a real drumline under the action, and a tap-to-play fight song after every touchdown (via Spotify)</label>
-    <label class="toggle"><input type="checkbox" id="paOn" checked> 🎙️ PA announcer reads the down and distance after each play</label>
     <p class="hint" id="proj"></p>
     <button class="btn" id="planBtn" style="width:100%;margin-top:6px">📋 Build a game plan for this matchup</button>
     <div id="planSetup" class="hidden" style="margin-top:10px"></div>
@@ -1911,7 +1910,7 @@ const SimReplay = (() => {
     const p = pick(); if (p.away === p.home) return alertBox('Pick two different teams.');
     g = E.init(D, p.home, p.away, { neutral: p.neutral, hfa: p.hfa, seed: (Math.random() * 1e9) | 0 });
     ADV = !!(A && $('advMode') && $('advMode').checked); AP = null; if (ADV) A.setup(g, { human: me === 'watch' ? null : me });
-    SND.on = $('soundOn').checked; SND.lastSit = ''; if (typeof speechSynthesis !== 'undefined' && SND.on) { try { const u0 = new SpeechSynthesisUtterance(' '); u0.volume = 0; speechSynthesis.speak(u0); } catch (_) {} } $('mute').textContent = SND.on ? '🔊' : '🔇'; SND.q4 = false; if (SND.on) { bedStart(); roar(2.5, 0.25); cadence(2); setTimeout(() => band('charge'), 2000); const fan = g[me === 'watch' ? 'home' : me], k = fan.songs && fan.songs.kickoff; if (k) setTimeout(() => playTrack(k.id, `🏟️ ${fan.name} takes the field! Tap ▶️ for ${k.t}`, 'event'), 300); }
+    SND.on = $('soundOn').checked; SND.lastSit = ''; $('mute').textContent = SND.on ? '🔊' : '🔇'; SND.q4 = false; if (SND.on) { bedStart(); roar(2.5, 0.25); cadence(2); setTimeout(() => band('charge'), 2000); const fan = g[me === 'watch' ? 'home' : me], k = fan.songs && fan.songs.kickoff; if (k) setTimeout(() => playTrack(k.id, `🏟️ ${fan.name} takes the field! Tap ▶️ for ${k.t}`, 'event'), 300); }
     if (SND.on) drumInit();
     $('drumCard').classList.toggle('hidden', !SND.on);
     coach = $('coachMode').checked; $('pbCard').classList.toggle('hidden', !coach); $('film').innerHTML = ''; $('report').classList.add('hidden');
@@ -2285,31 +2284,6 @@ const SimReplay = (() => {
     if (!g.hypeBag || !g.hypeBag.length) { g.hypeBag = HYPE.slice(); for (let i = g.hypeBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [g.hypeBag[i], g.hypeBag[j]] = [g.hypeBag[j], g.hypeBag[i]]; } } // new order every game
     const [id, t] = own && (own.always || Math.random() < 0.4) ? [own.id, own.t] : g.hypeBag.pop(); playTrack(id, `📣 3rd down, get loud! Tap ▶️ for ${t} (stops at the snap)`, 'hype'); SND.hype = true;
   }
-  // ---------- PA announcer (browser speech synthesis: deep and slow, like a stadium PA) ----------
-  const PA = { voice: null, ok: typeof speechSynthesis !== 'undefined' };
-  function paVoice() {
-    if (!PA.ok) return null; if (PA.voice) return PA.voice;
-    const vs = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)); if (!vs.length) return null;
-    const pref = [/Daniel/, /Google UK English Male/, /Microsoft (Guy|Davis|Christopher|Andrew|Eric|Roger|Steffan|David|Mark)/, /\bAaron\b|\bArthur\b|\bFred\b|\bAlex\b|\bTom\b|\bRalph\b/, /male/i];
-    for (const re of pref) { const v = vs.find((x) => re.test(x.name) && !/female/i.test(x.name)); if (v) return (PA.voice = v); }
-    return (PA.voice = vs[0]);
-  }
-  if (PA.ok) speechSynthesis.onvoiceschanged = () => { PA.voice = null; paVoice(); };
-  const NUM = ['', 'First', 'Second', 'Third', 'Fourth'];
-  function paSay(text) {
-    if (!PA.ok || !SND.on || !($('paOn') || {}).checked) return;
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text);
-    const v = paVoice(); if (v) u.voice = v; u.pitch = 0.45; u.rate = 0.86; u.volume = 1;
-    speechSynthesis.speak(u);
-  }
-  function paCall(fdTeam) {
-    if (!g || g.over || g.ko || g.pat || !g.down) return;
-    const goal = g.togo >= 100 - g.ball, d = NUM[g.down];
-    const dist = goal ? 'goal' : g.togo <= 0 ? 'inches' : g.togo >= 20 && g.down >= 2 ? `${g.togo}` : `${g.togo}`;
-    let t = fdTeam && g.down === 1 ? `${fdTeam}... first down! ${goal ? 'First and goal.' : ''}` : `${d} and ${dist}.`;
-    if (g.down === 4) t = `Fourth down... ${goal ? 'and goal' : 'and ' + dist}.`;
-    setTimeout(() => paSay(t), 1500); // after the whistle and the crowd
-  }
   function announce(entry) {
     if (SND.hype) { SND.hype = false; if (SND.kind === 'hype') stopSong(); } // 3rd-down anthems end at the snap, by design
     if (!SND.on || !g) return;
@@ -2356,7 +2330,6 @@ const SimReplay = (() => {
     if (fd && offHome) { roar(1.6, 0.25); setTimeout(() => (Math.random() < 0.4 ? cadence(1) : band(Math.random() < 0.5 ? 'firstDown' : 'charge')), 350); }
     const sit = `${g.down}|${g.togo}|${g.ball}|${g.poss}`;
     if (sit === SND.lastSit) return; SND.lastSit = sit;
-    paCall(fd ? g[entry.side].name : null);
     if (g.down === 3 && userOnDefense()) setTimeout(thirdDownHype, 900);
     else if (g.down === 3 && (() => { const dsd = other(g.poss), o = songsOf(dsd) && songsOf(dsd).third_down; if (!o || !(o.always || Math.random() < 0.4) || SND.lockUntil > Date.now()) return false;
       setTimeout(() => { playTrack(o.id, `📣 3rd down, ${g[dsd].name} gets loud! Tap ▶️ for ${o.t} (stops at the snap)`, 'hype'); SND.hype = true; }, 900); return true; })()) {}
@@ -2364,7 +2337,7 @@ const SimReplay = (() => {
   }
 
   $('songX').onclick = stopSong;
-  $('mute').onclick = () => { SND.on = !SND.on; $('mute').textContent = SND.on ? '🔊' : '🔇'; if (!SND.on) { idleStop(); stopSong(); bedStop(); if (PA.ok) speechSynthesis.cancel(); } else { bedStart(); idleArm(); } };
+  $('mute').onclick = () => { SND.on = !SND.on; $('mute').textContent = SND.on ? '🔊' : '🔇'; if (!SND.on) { idleStop(); stopSong(); bedStop(); } else { bedStart(); idleArm(); } };
 
   // ---------- players (public depth charts + NFL big board) ----------
   const POS = { QB: 'QB', RB: 'RB', WR1: 'WR', WR2: 'WR', SLOT: 'WR', TE: 'TE', EDGE: 'EDGE', EDGE2: 'EDGE', DT: 'DT', DT2: 'DT', LB: 'LB', LB2: 'LB', CB1: 'CB', CB2: 'CB', NB: 'nickel', S: 'S', S2: 'S', K: 'K', P: 'P' };
