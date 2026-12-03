@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="1796314338">
+<html lang="en" data-v="1796315088">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -91,6 +91,8 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
     <p><b>Board slot alone</b> (the gold mark) is what players picked where he sits on the consensus big board have earned since 2015. The grade starts there. A model trained on the 2015–2021 classes then adds or takes away up to about 5 points for his size, conference and college production.</p>
     <p><b>Why the nudges are small.</b> When we trained the model on 2015–2018 and tested it on 2019–2021, its read on who would beat their draft slot was barely better than chance, so its adjustments are scaled down to match:</p>
     <table id="caltab"><tr><th>2019–2021 classes, all positions</th><th>Rank correlation with pay</th></tr></table>
+    <p><b>Recent seasons count most.</b> Production comes from his last full season (60% or more of his team's games), and multi-season numbers weight last season fully, the one before by half and the one before that by a quarter. A season cut short by injury counts in proportion to the games he played, so a few snaps in a comeback year don't stand in for what he did when healthy.</p>
+    <p><b>Injuries.</b> The grade doesn't take points off for missed games. Among QBs, RBs, WRs and TEs drafted 2015–2021, the ones who missed a big part of their last college season out-earned their draft slot by about 8 percentile points: teams already mark injured players down on draft day, if anything too far. Missed games show as an Availability note for those four positions; the play-by-play doesn't log every game a defender or lineman plays, so they get none.</p>
     <p><b>Comparable players</b> are the three past draftees at his position closest on size, production and draft slot, with the pay percentile each one reached.</p>
     <p><b>Strengths and concerns</b> compare his college numbers with every player drafted at his position from 2015 to 2021. Defensive numbers are thin: the play-by-play misses many sacks, interceptions and breakups in some seasons, and has no tackles or snaps. Offensive linemen are graded on board slot, size and conference only.</p>
     <p><b>Not in here yet:</b> combine testing (February 2027), ages, medicals, interviews. Class years from rosters aren't shown because they don't reliably match eligibility.</p>
@@ -124,6 +126,7 @@ function card(p,showPos){
     <div class="ladwrap"><div class="ladder" role="img" aria-label="Grade ${p.g.toFixed(0)}, board slot alone ${p.e.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div>${nudge(p.f)}</div>
     <div class="gr">${p.g.toFixed(0)}<small>${tier(p.g)}</small></div>
   </summary><div class="body">
+    ${p.av?`<div style="grid-column:1/-1"><h4>Availability</h4><p>${esc(p.av)}</p></div>`:''}
     <div><h4>What could make him a good pro</h4>${up}${p.st||p.p==='OT'||p.p==='IOL'?'':'<p class="flat">No college stats found for him in the play-by-play.</p>'}</div>
     <div><h4>Concerns in the numbers</h4>${dn}</div>
     <div><h4>Comparable past players · pay percentile</h4>${comps}</div>
