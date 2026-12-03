@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-v="1796314338">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 Draft · The No Name Index</title>
+<meta name="description" content="The No Name Index: 2027 NFL Draft prospects ranked by position, with a grade, strengths, concerns and comparable past players.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the site's night-game scoreboard, but a scouting room's calm: facts first, no hype.
+   IDEA: a position-by-position draft board, each name a card you flip open for the file.
+   PICTURE: the grade ladder itself - one bar per prospect, the board's expectation marked on it.
+   COLOUR and TYPE: Horick Football Lab theme (navy night, neon cyan, orange, gold); Oswald labels, Inter body.
+   LAYOUT: title + finding, position tabs, ladder of cards, method notes at the foot. */
+:root{color-scheme:dark;--bg:#070b14;--panel:rgba(18,26,46,.9);--ink:#eef2ff;--mut:#8e9ab8;--line:rgba(130,160,230,.18);--neon:#3ee0ff;--acc:#ff7a1a;--gold:#ffcf4a;--ok:#35d07f;--bad:#ff5468}
+:root[data-theme=light]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:#05070d}
+body{margin:0;color:var(--ink);font:16px/1.55 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1200px 600px at 50% -200px,rgba(62,224,255,.13),transparent 60%),radial-gradient(900px 500px at 100% 0,rgba(255,122,26,.09),transparent 60%),linear-gradient(180deg,#0a1120 0%,#070b14 40%,#05070d 100%) fixed}
+.wrap{max-width:1040px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,14px) 64px}
+h1{font:700 clamp(30px,5vw,44px)/1.05 Oswald,"Arial Narrow",sans-serif;letter-spacing:.02em;margin:0 0 10px;text-wrap:balance;
+  background:linear-gradient(90deg,#fff 0%,#cfe9ff 45%,#ffc53d 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{max-width:68ch;color:#cdd6ef;margin:0 0 6px}
+.meta{color:var(--mut);font-size:13px;margin:0 0 22px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:4px;background:rgba(5,8,16,.75);border:1px solid var(--line);border-radius:14px;scrollbar-width:thin}
+.tabs button{flex:none;font:600 15px Oswald,sans-serif;letter-spacing:.05em;color:#aebbdc;background:none;border:1px solid transparent;border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer}
+.tabs button:hover{color:#fff;border-color:rgba(62,224,255,.35)}
+.tabs button[aria-selected=true]{background:linear-gradient(180deg,#ff9a3d,#e24c00);border-color:#ffb26b;color:#fff;box-shadow:0 0 14px rgba(255,106,0,.35)}
+.tabs button:focus-visible,.card summary:focus-visible,input:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);background:rgba(8,12,22,.85);border:1px solid rgba(130,160,230,.25);border-radius:10px;padding:10px 12px;min-height:44px}
+.site{display:flex;gap:6px;flex-wrap:wrap;padding:4px;margin:0 0 22px;background:rgba(5,8,16,.7);border:1px solid var(--line);border-radius:14px;width:fit-content;max-width:100%}
+.site a{font:600 14px Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#aebbdc;text-decoration:none;border:1px solid transparent;border-radius:10px;padding:8px 12px;min-height:40px;display:flex;align-items:center}
+.site a:hover{color:#fff;border-color:rgba(62,224,255,.35)}.site a.hot{background:linear-gradient(180deg,#ff9a3d,#e24c00);border-color:#ffb26b;color:#fff}
+.site a:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+.pos-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;margin:18px 0 10px}
+.pos-head h2{font:600 22px Oswald,sans-serif;letter-spacing:.04em;margin:0}
+.pos-head p{margin:2px 0 0;color:var(--mut);font-size:14px;max-width:70ch}
+.legend{font-size:13px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.list{display:grid;gap:8px}
+.card{background:linear-gradient(180deg,rgba(26,36,62,.88),rgba(14,20,36,.92));border:1px solid var(--line);border-radius:14px;box-shadow:0 0 0 1px rgba(62,224,255,.1),0 6px 22px rgba(0,0,0,.4)}
+.card summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:44px minmax(0,1.2fr) minmax(0,1.6fr) 64px;gap:12px;align-items:center;padding:10px 14px;min-height:56px}
+.card summary::-webkit-details-marker{display:none}
+.rk{font:700 22px Oswald,sans-serif;color:var(--gold);text-align:center;text-shadow:0 0 12px rgba(255,190,40,.4)}
+.nm b{display:block;font-weight:700;line-height:1.2}
+.nm span{font-size:13px;color:var(--mut)}
+.ladder{position:relative;height:14px;background:rgba(8,12,22,.75);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.ladder .fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#1f6fa8,var(--neon));border-radius:8px}
+.ladder .exp{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--gold);box-shadow:0 0 6px rgba(255,207,74,.8)}
+.gr{text-align:right;font:700 20px Oswald,sans-serif;font-variant-numeric:tabular-nums}
+.gr small{display:block;font:600 11px Inter,sans-serif;color:var(--mut);letter-spacing:0}
+.nudge{font-size:12px;font-weight:600;white-space:nowrap}
+.up{color:var(--ok)}.dn{color:var(--bad)}.flat{color:var(--mut)}
+.body{padding:4px 16px 16px 70px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 22px;border-top:1px solid var(--line)}
+.body h4{font:600 13px Oswald,sans-serif;letter-spacing:.06em;color:#9fe9ff;margin:12px 0 4px;text-transform:uppercase}
+.body ul{margin:0;padding-left:18px}.body li{margin:3px 0;font-size:14.5px}
+.body p{margin:0;font-size:14.5px}
+.comp{display:flex;justify-content:space-between;gap:8px;font-size:14.5px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.comp em{font-style:normal;color:var(--mut);white-space:nowrap}
+.empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px}
+.method{margin-top:34px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 18px}
+.method summary{cursor:pointer;font:600 17px Oswald,sans-serif;letter-spacing:.04em;padding:10px 0;min-height:44px}
+.method p,.method li{font-size:14.5px;color:#cdd6ef;max-width:75ch}
+.method table{border-collapse:collapse;font-size:14px;margin:6px 0 12px}.method td,.method th{padding:4px 10px;border-bottom:1px solid var(--line);text-align:left}.method td.n{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.card summary{grid-template-columns:34px minmax(0,1fr) 56px;row-gap:6px}.card summary .ladwrap{grid-column:2/4;grid-row:2}.body{padding:4px 14px 14px}.pos-head{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.ladder .fill{transition:width .5s ease-out}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="site" aria-label="Site"><a href="index.html">🏈 The No Name Index</a><a href="index.html#rankings-table">📊 Rankings</a><a href="index.html#ats">🎯 Picks</a><a href="sim.html">🎮 Game Sim</a><a href="draft.html" class="hot" aria-current="page">📋 Draft</a></nav>
+  <h1>2027 NFL Draft: rankings by position</h1>
+  <p class="lead">Each prospect's grade is the second-contract pay percentile that players at his position and board slot have earned, nudged a little by his college production and size. The nudges are small on purpose: in our backtest on the 2019–2021 classes, nothing in the public numbers predicted pay much better than where players were drafted.</p>
+  <p class="meta" id="meta">Loading the board…</p>
+  <div class="bar">
+    <div class="tabs" role="tablist" id="tabs" aria-label="Position"></div>
+    <input type="search" id="q" placeholder="Search a player or school" aria-label="Search a player or school" autocomplete="off">
+  </div>
+  <div class="pos-head">
+    <div><h2 id="ph"></h2><p id="pd"></p></div>
+    <div class="legend"><span><i style="background:var(--neon)"></i>Grade</span><span><i style="background:var(--gold);width:3px"></i>Board slot alone</span></div>
+  </div>
+  <div class="list" id="list"></div>
+
+  <details class="method" id="method">
+    <summary>How the grade works</summary>
+    <p><b>Grade (0–100).</b> The share of players at his position, from his draft class and the classes on either side, whom he is projected to out-earn on his second contract. 90 means a top-10% earner at the position, 50 the middle, 25 or lower a likely bust. Pay is average per year as a share of the cap.</p>
+    <p><b>Board slot alone</b> (the gold mark) is what players picked where he sits on the consensus big board have earned since 2015. The grade starts there. A model trained on the 2015–2021 classes then adds or takes away up to about 5 points for his size, conference and college production.</p>
+    <p><b>Why the nudges are small.</b> When we trained the model on 2015–2018 and tested it on 2019–2021, its read on who would beat their draft slot was barely better than chance, so its adjustments are scaled down to match:</p>
+    <table id="caltab"><tr><th>2019–2021 classes, all positions</th><th>Rank correlation with pay</th></tr></table>
+    <p><b>Comparable players</b> are the three past draftees at his position closest on size, production and draft slot, with the pay percentile each one reached.</p>
+    <p><b>Strengths and concerns</b> compare his college numbers with every player drafted at his position from 2015 to 2021. Defensive numbers are thin: the play-by-play misses many sacks, interceptions and breakups in some seasons, and has no tackles or snaps. Offensive linemen are graded on board slot, size and conference only.</p>
+    <p><b>Not in here yet:</b> combine testing (February 2027), ages, medicals, interviews. Class years from rosters aren't shown because they don't reliably match eligibility.</p>
+    <p><b>Sources:</b> consensus big board (Stick to the Model); college stats from cfbfastR-data (ESPN play-by-play); draft picks, combine and contracts from nflverse (contracts via OverTheCap).</p>
+  </details>
+</div>
+<script>
+{
+const POS=[['QB','Quarterbacks'],['RB','Running backs'],['WR','Wide receivers'],['TE','Tight ends'],['OT','Offensive tackles'],['IOL','Interior line'],['EDGE','Edge rushers'],['DL','Defensive line'],['LB','Linebackers'],['CB','Cornerbacks'],['S','Safeties']];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tabs=document.getElementById('tabs'),list=document.getElementById('list'),q=document.getElementById('q');
+let D=null,cur='QB';
+tabs.innerHTML=POS.map(([k])=>`<button role="tab" id="t-${k}" data-k="${k}" aria-selected="false">${k}</button>`).join('');
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b){q.value='';location.hash=b.dataset.k.toLowerCase();}});
+tabs.addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const i=POS.findIndex(p=>p[0]===cur),n=POS[(i+(e.key==='ArrowRight'?1:POS.length-1))%POS.length][0];location.hash=n.toLowerCase();document.getElementById('t-'+n).focus();});
+q.addEventListener('input',render);
+window.addEventListener('hashchange',route);
+function route(){const h=location.hash.slice(1).toUpperCase();cur=POS.some(p=>p[0]===h)?h:'QB';render();}
+const tier=g=>g>=80?'Top-earner track':g>=65?'Starter track':g>=50?'Rotation':'Long shot';
+function nudge(f){if(Math.abs(f)<0.5)return '<span class="nudge flat">on the board</span>';return `<span class="nudge ${f>0?'up':'dn'}">${f>0?'+':'−'}${Math.abs(f).toFixed(1)} vs board</span>`;}
+function card(p,showPos){
+  const comps=p.c.map(c=>`<div class="comp"><span>${esc(c[0])} <em>${c[1]}, pick ${c[2]}</em></span><b>${c[3]}</b></div>`).join('');
+  const up=p.up.length?`<ul>${p.up.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:'<p class="flat">No college number in the top 20% of past draftees at his position.</p>';
+  const dn=p.dn.length?`<ul>${p.dn.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:'<p class="flat">No college number in the bottom 20%.</p>';
+  let drivers=(D.positions[p.p]||[]).map(esc).join('; ');
+  if(drivers)drivers=drivers[0].toUpperCase()+drivers.slice(1)+'.';
+  const size=[p.h,p.w?p.w+' lb':''].filter(Boolean).join(', ');
+  return `<details class="card"><summary>
+    <div class="rk" aria-label="Position rank">${showPos?esc(p.p):p.r}</div>
+    <div class="nm"><b>${esc(p.n)}</b><span>${esc(p.s)} · board #${p.b}${size?' · '+esc(size):''}</span></div>
+    <div class="ladwrap"><div class="ladder" role="img" aria-label="Grade ${p.g.toFixed(0)}, board slot alone ${p.e.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div>${nudge(p.f)}</div>
+    <div class="gr">${p.g.toFixed(0)}<small>${tier(p.g)}</small></div>
+  </summary><div class="body">
+    <div><h4>What could make him a good pro</h4>${up}${p.st||p.p==='OT'||p.p==='IOL'?'':'<p class="flat">No college stats found for him in the play-by-play.</p>'}</div>
+    <div><h4>Concerns in the numbers</h4>${dn}</div>
+    <div><h4>Comparable past players · pay percentile</h4>${comps}</div>
+    <div><h4>What has tracked pay at ${esc(p.p)}</h4><p>${drivers||'Draft slot, size and conference only.'} <span class="flat">These are weak signals; see How the grade works.</span></p></div>
+  </div></details>`;
+}
+function render(){
+  if(!D)return;
+  for(const b of tabs.children)b.setAttribute('aria-selected',String(b.dataset.k===cur&&!q.value.trim()));
+  {const a=document.getElementById('t-'+cur);if(a&&!q.value.trim())tabs.scrollLeft=Math.max(0,a.offsetLeft-tabs.clientWidth/2+a.offsetWidth/2);}
+  const s=q.value.trim().toLowerCase();
+  let rows,head,desc;
+  if(s){rows=D.players.filter(p=>p.n.toLowerCase().includes(s)||p.s.toLowerCase().includes(s)).sort((a,b)=>b.g-a.g);head=`Search: ${rows.length} prospect${rows.length===1?'':'s'}`;desc='All positions, highest grade first. The left column shows each player\'s position.';}
+  else{rows=D.players.filter(p=>p.p===cur).sort((a,b)=>a.r-b.r);const nm=POS.find(p=>p[0]===cur)[1];
+    const up=rows.filter(p=>p.f>=1).sort((a,b)=>b.f-a.f)[0],dn=rows.filter(p=>p.f<=-1).sort((a,b)=>a.f-b.f)[0];
+    head=`${nm}: ${rows.length} on the board`;
+    desc=[up?`Model likes ${up.n} most vs. his board slot (+${up.f.toFixed(1)}).`:'',dn?`Least: ${dn.n} (−${Math.abs(dn.f).toFixed(1)}).`:'','Tap a player for his file.'].filter(Boolean).join(' ');}
+  document.getElementById('ph').textContent=head;document.getElementById('pd').textContent=desc;
+  list.innerHTML=rows.length?rows.map(p=>card(p,!!s)).join(''):'<div class="empty">No prospect matches that search.</div>';
+}
+fetch('draft_2027.json?v='+(document.documentElement.dataset.v||'')).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{
+  D=d;const c=d.cal;
+  document.getElementById('meta').textContent=`${d.players.length} prospects from the consensus big board · college stats through ${d.stats_through} · updated ${new Date(d.asof+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`;
+  document.getElementById('caltab').insertAdjacentHTML('beforeend',`<tr><td>Draft slot alone</td><td class="n">${c.slot_rho.toFixed(2)}</td></tr><tr><td>Grade (slot + scaled-down model)</td><td class="n">${c.grade_rho.toFixed(2)}</td></tr><tr><td>Model's read on beating the slot</td><td class="n">${c.resid_rho.toFixed(2)}</td></tr>`);
+  route();
+}).catch(()=>{document.getElementById('meta').textContent='The prospect data could not be loaded. Reload the page to try again.';});
+}
+</script>
+</body>
+</html>
