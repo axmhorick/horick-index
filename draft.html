@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="1796316092">
+<html lang="en" data-v="1796316764">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -95,6 +95,7 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
     <p><b>Injuries.</b> The grade doesn't take points off for missed games. Among QBs, RBs, WRs and TEs drafted 2015–2021, the ones who missed a big part of their last college season out-earned their draft slot by about 8 percentile points: teams already mark injured players down on draft day, if anything too far. Missed games show as an Availability note for those four positions; the play-by-play doesn't log every game a defender or lineman plays, so they get none.</p>
     <p><b>Background factors we tested.</b> Against second-contract pay beyond draft slot for the 2015–2021 classes: home state (the South, or Florida, Texas, Georgia and California), transferring, how good his college team was, and how many NFL players his school produces showed no link. Years in college did: players with fewer college seasons, mostly early declares, earned more than their slot, so it counts in the grade. The rest appear in each file as background only. Family background is not collected.</p>
     <p><b>Supporting cast.</b> Players from loaded rosters have slightly underperformed their draft slot: the quarter of 2015–2021 draftees with the most teammates drafted alongside them earned about 2 points less than their slot predicted, the quarter with the fewest about 2.5 more. It is clearest on defense; for quarterbacks it points the same way but there are too few to be sure. The grade includes it, using teammates in the board's top 260, and each file shows the count.</p>
+    <p><b>Our adjustments.</b> A few grades include our own scouting call on top of the model, such as a recovery that isn't complete. Each one is labeled in the player's file with the reason; the model's numbers are unchanged.</p>
     <p><b>Comparable players</b> are the three past draftees at his position closest on size, production and draft slot, with the pay percentile each one reached.</p>
     <p><b>Strengths and concerns</b> compare his college numbers with every player drafted at his position from 2015 to 2021. Defensive numbers are thin: the play-by-play misses many sacks, interceptions and breakups in some seasons, and has no tackles or snaps. Offensive linemen are graded on board slot, size and conference only.</p>
     <p><b>Not in here yet:</b> combine testing (February 2027), ages, medicals, interviews. Class years from rosters aren't shown because they don't reliably match eligibility.</p>
@@ -125,9 +126,10 @@ function card(p,showPos){
   return `<details class="card"><summary>
     <div class="rk" aria-label="Position rank">${showPos?esc(p.p):p.r}</div>
     <div class="nm"><b>${esc(p.n)}</b><span>${esc(p.s)} · board #${p.b}${size?' · '+esc(size):''}</span></div>
-    <div class="ladwrap"><div class="ladder" role="img" aria-label="Grade ${p.g.toFixed(0)}, board slot alone ${p.e.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div>${nudge(p.f)}</div>
+    <div class="ladwrap"><div class="ladder" role="img" aria-label="Grade ${p.g.toFixed(0)}, board slot alone ${p.e.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div>${nudge(p.f)}${p.ma?` <span class="nudge dn">· our adj ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</span>`:''}</div>
     <div class="gr">${p.g.toFixed(0)}<small>${tier(p.g)}</small></div>
   </summary><div class="body">
+    ${p.ma?`<div style="grid-column:1/-1"><h4>Our adjustment: ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</h4><p>${esc(p.mn)}</p></div>`:''}
     ${p.bg?`<div style="grid-column:1/-1"><h4>Background</h4><p>${esc(p.bg)}</p></div>`:''}
     ${p.av?`<div style="grid-column:1/-1"><h4>Availability</h4><p>${esc(p.av)}</p></div>`:''}
     <div><h4>What could make him a good pro</h4>${up}${p.st||p.p==='OT'||p.p==='IOL'?'':'<p class="flat">No college stats found for him in the play-by-play.</p>'}</div>
