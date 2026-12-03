@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="1796317826">
+<html lang="en" data-v="1796318476">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -73,7 +73,7 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
 <div class="wrap">
   <nav class="site" aria-label="Site"><a href="index.html">🏈 The No Name Index</a><a href="index.html#rankings-table">📊 Rankings</a><a href="index.html#ats">🎯 Picks</a><a href="sim.html">🎮 Game Sim</a><a href="draft.html" class="hot" aria-current="page">📋 Draft</a></nav>
   <h1>2027 NFL Draft: rankings by position</h1>
-  <p class="lead">Each prospect's grade is the second-contract pay percentile that players at his position and board slot have earned, nudged a little by his college production and size. The nudges are small on purpose: in our backtest on the 2019–2021 classes, nothing in the public numbers predicted pay much better than where players were drafted.</p>
+  <p class="lead">Each prospect's grade is the second-contract pay percentile that players at his position and board slot have earned, nudged a little by his college production and size. The nudges are small on purpose: in our backtest on the 2020–2022 classes, nothing in the public numbers predicted pay much better than where players were drafted.</p>
   <p class="meta" id="meta">Loading the board…</p>
   <div class="bar">
     <div class="tabs" role="tablist" id="tabs" aria-label="Position"></div>
@@ -88,9 +88,9 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
   <details class="method" id="method">
     <summary>How the grade works</summary>
     <p><b>Grade (0–100).</b> The share of players at his position, from his draft class and the classes on either side, whom he is projected to out-earn on his second contract. 90 means a top-10% earner at the position, 50 the middle, 25 or lower a likely bust. Pay is average per year as a share of the cap.</p>
-    <p><b>Board slot alone</b> (the gold mark) is what players picked where he sits on the consensus big board have earned since 2015. The grade starts there. A model trained on the 2015–2021 classes then adds or takes away up to about 5 points for his size, conference and college production.</p>
-    <p><b>Why the nudges are small.</b> When we trained the model on 2015–2018 and tested it on 2019–2021, its read on who would beat their draft slot was barely better than chance, so its adjustments are scaled down to match:</p>
-    <table id="caltab"><tr><th>2019–2021 classes, all positions</th><th>Rank correlation with pay</th></tr></table>
+    <p><b>Board slot alone</b> (the gold mark) is what players picked where he sits on the consensus big board have earned since 2015. Players drafted 2023–2024 who haven't signed a second contract yet count with a predicted one, estimated from their draft slot and how much they've played in the NFL so far (checked against real contracts: 0.77 rank correlation with three seasons of playing time, against 0.49 for draft slot alone). The grade starts there. A model trained on the 2015–2021 classes then adds or takes away up to about 5 points for his size, conference and college production.</p>
+    <p><b>Why the nudges are small.</b> When we trained the model on 2015–2019 and tested it on 2020–2022, its read on who would beat their draft slot was barely better than chance, so its adjustments are scaled down to match:</p>
+    <table id="caltab"><tr><th>2020–2022 classes, all positions</th><th>Rank correlation with pay</th></tr></table>
     <p><b>Recent seasons count most.</b> Production comes from his last full season (60% or more of his team's games), and multi-season numbers weight last season fully, the one before by half and the one before that by a quarter. A season cut short by injury counts in proportion to the games he played, so a few snaps in a comeback year don't stand in for what he did when healthy.</p>
     <p><b>Injuries.</b> The grade doesn't take points off for missed games. Among QBs, RBs, WRs and TEs drafted 2015–2021, the ones who missed a big part of their last college season out-earned their draft slot by about 8 percentile points: teams already mark injured players down on draft day, if anything too far. Missed games show as an Availability note for those four positions; the play-by-play doesn't log every game a defender or lineman plays, so they get none.</p>
     <p><b>Background factors we tested.</b> Against second-contract pay beyond draft slot for the 2015–2021 classes: home state (the South, or Florida, Texas, Georgia and California), transferring, how good his college team was, and how many NFL players his school produces showed no link. Years in college did: players with fewer college seasons, mostly early declares, earned more than their slot, so it counts in the grade. The rest appear in each file as background only. Family background is not collected.</p>
