@@ -87,7 +87,7 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
     <div><h2 id="ph"></h2><p id="pd"></p></div>
     <div class="legend"><span><i style="background:var(--neon)"></i>Grade</span><span><i style="background:var(--gold);width:3px"></i>Board slot alone</span></div>
   </div>
-  <div class="legend2">Colors: <span class="tier t5">great</span><span class="tier t4">good</span><span class="tier t3">average</span><span class="tier t2">below average</span><span class="tier t1">a weakness</span> <span>Percentiles turn green when good for the player, red when bad (for "lower is better" stats like turnover-worthy plays, a low number is green).</span></div>
+  <div class="legend2">Colors: <span class="tier t5">great</span><span class="tier t4">good</span><span class="tier t3">average</span><span class="tier t2">below average</span><span class="tier t1">a weakness</span> <span>Report ranks are against players at his position on this board: 1st = best (for "lower is better" stats like turnover-worthy plays, 1st = fewest). Green is good, red is bad.</span></div>
   <div class="list" id="list"></div>
 
   <details class="method" id="method">
@@ -128,6 +128,13 @@ const POS=[['QB','Quarterbacks'],['RB','Running backs'],['WR','Wide receivers'],
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tabs=document.getElementById('tabs'),list=document.getElementById('list'),q=document.getElementById('q');
 let D=null,cur='QB';
+const RK={};
+const RANK=(p,t)=>{const num=v=>{const x=parseFloat(String(v).replace('−','-'));return isNaN(x)?null:x;};const k=p.p+'|'+t[0];
+  if(!RK[k]){const vs=[];for(const q of D.players){if(q.p!==p.p)continue;for(const u of (q.qr?q.qr.t:[]).concat(q.rp||[])){if(u[0]===t[0]){const x=num(u[1]);if(x!=null)vs.push(x);}}}RK[k]=vs;}
+  const vs=RK[k],x=num(t[1]);if(x==null||!vs.length)return '';const lo=t[3]===0||t[3]===false;
+  const r=1+vs.filter(v=>lo?v<x:v>x).length,n=vs.length,dir=t[3]==null?null:1,pct=n>1?Math.round(100*(n-r)/(n-1)):50;
+  const tip=t[2]!=null?` title="${ORD(t[2])} percentile vs. drafted ${p.p}s' last college season"`:'';
+  return `<td class="n ${PC(pct,dir)}"${tip}>${vs.filter(v=>v===x).length>1?'T-':''}${ORD(r)}${t[3]==null?' most':''}<span class="ex">of ${n}</span></td>`;};
 tabs.innerHTML=POS.map(([k])=>`<button role="tab" id="t-${k}" data-k="${k}" aria-selected="false">${k}</button>`).join('');
 tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b){q.value='';location.hash=b.dataset.k.toLowerCase();}});
 tabs.addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const i=POS.findIndex(p=>p[0]===cur),n=POS[(i+(e.key==='ArrowRight'?1:POS.length-1))%POS.length][0];location.hash=n.toLowerCase();document.getElementById('t-'+n).focus();});
@@ -160,10 +167,10 @@ function card(p,showPos){
     <div><h4>Concerns in the numbers</h4>${dn}</div>
     <div><h4>Comparable past players · pay percentile</h4>${comps}</div>
     ${p.rp&&p.p!=='QB'?(()=>{const T=(D.pt||{})[p.p]||(D.pt||{}).ALL,A=(D.pt||{}).ALL,pa=p.pa,pl=p.p+'s';
-      const rowH=p.rp.map(t=>`<tr><td>${esc(t[0])}${POSX[t[0]]?`<span class="ex">${esc(POSX[t[0]])}</span>`:''}</td><td class="n">${esc(t[1])}</td><td class="n ${PC(t[2],t[3])}">${t[2]==null?'':ORD(t[2])}${t[4]==='fbs'?'<span class="ex">vs FBS</span>':''}</td></tr>`).join('');
+      const rowH=p.rp.map(t=>`<tr><td>${esc(t[0])}${POSX[t[0]]?`<span class="ex">${esc(POSX[t[0]])}</span>`:''}</td><td class="n">${esc(t[1])}</td>${RANK(p,t)}</tr>`).join('');
       const sz=Object.entries(p.rn||{}).map(([k,v])=>`${v} ${k==='u'?'carries':'targets'}${k==='c'?' against':''}`).join(', ');
-      return `<div style="grid-column:1/-1"><h4>${esc(p.p)} report · 2026 PFF${sz?` (${sz})`:''}</h4><table class="qbt"><tr><th style="text-align:left">Trait<span class="ex">what it measures</span></th><th>2026<span class="ex">his season</span></th><th>Percentile<span class="ex">vs. drafted ${esc(pl)}' last college season (or 2026 FBS ${esc(pl)} where marked); green good, red bad</span></th></tr>${rowH}</table></div>`;})():''}
-    ${p.qr?`<div style="grid-column:1/-1"><h4>QB report · 2026 PFF passing and charting</h4><table class="qbt"><tr><th style="text-align:left">Trait<span class="ex">what it measures</span></th><th>2026<span class="ex">his season</span></th><th>vs. drafted QBs<span class="ex">percentile; green = good, red = bad</span></th></tr>${p.qr.t.map(t=>`<tr${/moving in the pocket|on rhythm/.test(t[0])?' class="k"':''}><td>${esc(t[0])}${QBX[t[0]]?`<span class="ex">${esc(QBX[t[0]])}</span>`:''}</td><td class="n">${esc(t[1])}</td><td class="n ${PC(t[2],t[3])}">${t[2]==null?'':ORD(t[2])}</td></tr>`).join('')}</table><p class="meta" style="margin:6px 0 0">${p.qr.db||0} dropbacks, ${p.qr.ch||0} charted throws${p.qr.gm?' in '+p.qr.gm+' games':''}.${p.qr.bl?' Season cut short: small sample, and his grade adjustment blends in his 2025 charting.':''} Percentile among QBs drafted 2016–2025, in their last college season (higher = more of it). ◆ = tracked NFL pay beyond draft slot: moving in the pocket (more is better) and throwing on rhythm (less is better).</p></div>`:''}
+      return `<div style="grid-column:1/-1"><h4>${esc(p.p)} report · 2026 PFF${sz?` (${sz})`:''}</h4><table class="qbt"><tr><th style="text-align:left">Trait<span class="ex">what it measures</span></th><th>2026<span class="ex">his season</span></th><th>Rank<span class="ex">among ${esc(pl)} on this board; 1st = best; green good, red bad</span></th></tr>${rowH}</table></div>`;})():''}
+    ${p.qr?`<div style="grid-column:1/-1"><h4>QB report · 2026 PFF passing and charting</h4><table class="qbt"><tr><th style="text-align:left">Trait<span class="ex">what it measures</span></th><th>2026<span class="ex">his season</span></th><th>Rank<span class="ex">among QBs on this board; 1st = best; green good, red bad</span></th></tr>${p.qr.t.map(t=>`<tr${/moving in the pocket|on rhythm/.test(t[0])?' class="k"':''}><td>${esc(t[0])}${QBX[t[0]]?`<span class="ex">${esc(QBX[t[0]])}</span>`:''}</td><td class="n">${esc(t[1])}</td>${RANK(p,t)}</tr>`).join('')}</table><p class="meta" style="margin:6px 0 0">${p.qr.db||0} dropbacks, ${p.qr.ch||0} charted throws${p.qr.gm?' in '+p.qr.gm+' games':''}.${p.qr.bl?' Season cut short: small sample, and his grade adjustment blends in his 2025 charting.':''} Rank among QBs on this board with 2026 charting (1st = best; for style stats like time to throw, 1st = most). Hover a rank for his percentile against QBs drafted 2016–2025. ◆ = tracked NFL pay beyond draft slot: moving in the pocket (more is better) and throwing on rhythm (less is better).</p></div>`:''}
     ${p.pc?`<div><h4>Played like (PFF, last college season) · pay percentile</h4>${pcomps}<p class="meta" style="margin:4px 0 0">Drafted 2022–2025 players whose PFF ratings (and charting for QBs, alignment for linemen and pass rushers) in their final college season looked most like his 2025. * = pay estimated from early NFL snaps.</p></div>`:''}
     ${p.al?`<div style="grid-column:1/-1"><h4>Where he lines up</h4><p>${esc(p.al)}.</p></div>`:''}
     <div><h4>What has tracked pay at ${esc(p.p)}</h4><p>${drivers||'Draft slot, size and conference only.'} <span class="flat">These are weak signals; see How the grade works.</span></p></div>
