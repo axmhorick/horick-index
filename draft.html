@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="1796319165">
+<html lang="en" data-v="1796320805">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -98,6 +98,8 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
     <p><b>Opponents and school level.</b> Production is also measured against the defenses a player faced: each game's yards count for more against a defense that allows few, and less against one that allows many. Players from outside the top division (FBS) get a small boost: from 2015 to 2021 they earned about 6.5 points more than their draft slot predicted. After the February combine, skipping most drills will count against a player; invitees who did two or fewer drills earned about 5.6 points less than their slot.</p>
     <p><b>Our adjustments.</b> A few grades include our own scouting call on top of the model, such as a recovery that isn't complete. Each one is labeled in the player's file with the reason; the model's numbers are unchanged.</p>
     <p><b>Size.</b> Bigger isn't automatically better. Among 2015–2022 draftees, height mattered for offensive tackles (the shortest third earned well below their draft slot), and taller tight ends and heavier running backs did slightly better. At quarterback the shorter third beat their slot, and at other positions size showed no pattern, so size is only called a strength or concern for tackles, tight ends and running backs.</p>
+    <p><b>Quarterbacks who run.</b> Among QBs drafted 2015–2022, college rushing yards per game was the one passing-era trait that predicted NFL pay beyond draft slot, and it held up when tested on later classes. Accuracy, interceptions and yards per attempt matter too, but teams already price them in on draft day. QB grades include a running adjustment of up to ±10 points, shown in each quarterback's file.</p>
+    <p><b>Skill profiles.</b> Each file lists what the player does best and worst this season, by position (for example pass protection vs. run blocking, or throwing from a clean pocket vs. under pressure), as tiers against players at his position, from charted play-by-play data. They describe; they don't move the grade, because there isn't charting from past seasons to measure how much each skill matters in the NFL.</p>
     <p><b>Comparable players</b> are the three past draftees at his position closest on size, production and draft slot, with the pay percentile each one reached.</p>
     <p><b>Strengths and concerns</b> compare his college numbers with every player drafted at his position from 2015 to 2021. Defensive numbers are thin: the play-by-play misses many sacks, interceptions and breakups in some seasons, and has no tackles or snaps. Offensive linemen are graded on board slot, size and conference only.</p>
     <p><b>Not in here yet:</b> combine testing (February 2027), ages, medicals, interviews. Class years from rosters aren't shown because they don't reliably match eligibility.</p>
@@ -131,6 +133,7 @@ function card(p,showPos){
     <div class="ladwrap"><div class="ladder" role="img" aria-label="Grade ${p.g.toFixed(0)}, board slot alone ${p.e.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div>${nudge(p.f)}${p.ma?` <span class="nudge dn">· our adj ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</span>`:''}</div>
     <div class="gr">${p.g.toFixed(0)}<small>${tier(p.g)}</small></div>
   </summary><div class="body">
+    ${p.pp?(()=>{const by=t=>p.pp.filter(x=>t.includes(x[1])).map(x=>esc(x[0])+(x[2]?' (small sample)':''));const S=by(['elite']),V=by(['very good']),O=by(['solid']),B=by(['below average']),W=by(['a weakness']);const line=(l,a)=>a.length?`<li><b>${l}:</b> ${a.join(', ')}</li>`:'';return `<div style="grid-column:1/-1"><h4>Skill profile (2026 play-by-play charting)</h4><ul>${line('Elite',S)}${line('Very good',V)}${line('Solid',O)}${line('Below average',B)}${line('A weakness',W)}</ul><p class="flat">Compared with players at his position across college football this season. Elite = top 10%, very good = top 25%, below average = bottom 40%, a weakness = bottom 15%. Shown for context; it doesn't change the grade.</p></div>`;})():''}
     ${p.ma?`<div style="grid-column:1/-1"><h4>Our adjustment: ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</h4><p>${esc(p.mn)}</p></div>`:''}
     ${p.bg?`<div style="grid-column:1/-1"><h4>Background</h4><p>${esc(p.bg)}</p></div>`:''}
     ${p.av?`<div style="grid-column:1/-1"><h4>Availability</h4><p>${esc(p.av)}</p></div>`:''}
