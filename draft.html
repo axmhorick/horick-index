@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="1796347548">
+<html lang="en" data-v="1796348305">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -81,7 +81,7 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
   <p class="meta" id="meta">Loading the board…</p>
   <div class="bar">
     <div class="tabs" role="tablist" id="tabs" aria-label="Position"></div>
-    <div class="tabs" id="pool" role="group" aria-label="Players shown"><button data-pool="0">Draft eligible</button><button data-pool="1">All players</button></div>
+    <div class="tabs" id="pool" role="group" aria-label="Players shown"><button data-pool="0">Draft eligible</button><button data-pool="1">Not draft eligible</button></div>
     <input type="search" id="q" placeholder="Search a player or school" aria-label="Search a player or school" autocomplete="off">
   </div>
   <div class="pos-head">
@@ -107,7 +107,7 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
     <p><b>Quarterbacks who run.</b> Among QBs drafted 2015–2022, college rushing yards per game was the one passing-era trait that predicted NFL pay beyond draft slot, and it held up when tested on later classes. Accuracy, interceptions and yards per attempt matter too, but teams already price them in on draft day. QBs without 2026 PFF charting still get this running adjustment (up to ±10); the rest get the creation adjustment below, which absorbs it.</p>
     <p><b>Quarterbacks: creating off-script.</b> We tested 29 PFF passing and charting traits for QBs drafted 2016–2025 (real second contracts for 2016–2022). The overall PFF passing grade, accuracy, big-time throws and turnover-worthy plays were already priced into where QBs were drafted. What beat draft slot: the share of throws made after moving in the pocket (more is better) and the share made on rhythm from the original launch point (less is better). Together, tested one draft class at a time, they lifted the QB grade's match with pay from 0.65 to 0.70. That beats college rushing yards (0.68), which they absorb: a QB who creates off-script tends to run too. QBs with 2026 charting get this adjustment, from −10 to +10, in place of the rushing one. It's scaled down for QBs with fewer than 300 charted throws (about the fewest of any drafted QB's last college season), since a part-time season's rates are noisy: 200 charted throws count two-thirds. Each QB file shows a full PFF report and comps back to the 2016 class.</p>
     <p><b>Run-heavy and option QBs.</b> Option and service-academy quarterbacks drop back on only about 20–25% of their snaps, against about 54% for a typical FBS starter, and every QB drafted since 2016 came from an offense with 20+ dropbacks a game. Their scrambles, moved-pocket throws and rushing yards come from a scheme NFL teams don't run, so the creation and rushing adjustments can't give them a boost (a negative one still counts). They're marked "run-heavy offense". The rule: dropbacks under 30% of his snaps, or any service academy QB.</p>
-    <p><b>All players.</b> The "All players" switch mixes in the best freshmen and sophomores at each position (2026 PFF grade, 400+ snaps, roughly half a starter's season so far, up to 100 per position), graded by the same model as if they were in this draft and ranked where that grade puts them. The consensus big board doesn't rank underclassmen, so they start from the same late-board baseline as eligible players beyond the board: their order comes from production, PFF ratings and, for QBs, the creation adjustment, and they can't climb above players with strong board slots. Report ranks then count them too. Class years come from team rosters, so a redshirt can be listed as a sophomore and still be draft eligible.</p>
+    <p><b>Not draft eligible.</b> The "Not draft eligible" switch lists the best freshmen and sophomores at each position instead (2026 PFF grade, 400+ snaps, roughly half a starter's season so far; up to 100 per position), with the same PFF reports, charting and comps. They get no draft grade: the consensus board doesn't rank them and many have part-season samples, so a grade would be guesswork. They're listed by PFF grade, and report ranks compare them with each other. Class years come from team rosters, so a redshirt listed as a sophomore can still be draft eligible.</p>
     <p><b>Beyond the consensus board.</b> Each position goes 100 deep. Players past the consensus big board are juniors and older with the best 2026 PFF grades (400+ snaps, roughly half a starter's season so far) at their position. The model treats them like late-board players, whose expected pay is the same as the end of the draft, so their order comes from their college production, PFF ratings and, for QBs, the creation adjustment.</p>
     <p><b>PFF play ratings.</b> For players drafted 2022–2025, PFF's per-play ratings from their college seasons (added up per game and ranked within the position) predicted second-contract pay beyond draft slot at every position except QB. A top-third player out-earned his slot by about 5 points and a bottom-third player trailed it by about 2, and this held for players who have already signed second contracts. We don't have 2026 ratings in that form yet, so each prospect's 2025 percentile adjusts his grade: +2.4 at most for the best, down to −4 for the weakest, from the average drafted player at the 70th percentile.</p>
     <p><b>PFF comps and alignment.</b> "Played like" lists drafted players from 2022–2025 whose PFF ratings (overall, pass plays, run plays), QB charting (catchable throws, going past the first read, tight-window accuracy, pressure) or alignment for linemen and pass rushers in their last college season most resembled the prospect's 2025. "Where he lines up" comes from 2026 pass plays. One alignment pattern has tracked NFL pay: edge rushers who lined up wide (6-technique or wider) most of the time trailed their draft slot (rank correlation −0.33, p 0.002, 82 players). Alignment doesn't change the grade.</p>
@@ -130,16 +130,16 @@ const QBX={"PFF passing grade per dropback": "PFF grades every play from −2 to
 const POS=[['QB','Quarterbacks'],['RB','Running backs'],['WR','Wide receivers'],['TE','Tight ends'],['OT','Offensive tackles'],['IOL','Interior line'],['EDGE','Edge rushers'],['DL','Defensive line'],['LB','Linebackers'],['CB','Cornerbacks'],['S','Safeties']];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tabs=document.getElementById('tabs'),list=document.getElementById('list'),q=document.getElementById('q');
-let D=null,cur='QB',ALL=false;try{ALL=localStorage.getItem('draftAll')==='1';}catch(e){}
+let D=null,cur='QB',ALL=false;try{ALL=localStorage.getItem('draftNE')==='1';}catch(e){}
 const pool=document.getElementById('pool');
 const setPool=()=>{for(const b of pool.children)b.setAttribute('aria-pressed',String((b.dataset.pool==='1')===ALL));};
-pool.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ALL=b.dataset.pool==='1';try{localStorage.setItem('draftAll',ALL?'1':'0');}catch(e){}setPool();render();});
+pool.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ALL=b.dataset.pool==='1';try{localStorage.setItem('draftNE',ALL?'1':'0');}catch(e){}setPool();render();});
 setPool();
-const POOLTXT=pl=>ALL?`all ${pl} shown, eligible or not`:`draft-eligible ${pl} on this board`;
+const POOLTXT=pl=>ALL?`freshman and sophomore ${pl} shown`:`draft-eligible ${pl} on this board`;
 const CLS=u=>u===1?'Freshman':'Sophomore';
 const RK={};
 const RANK=(p,t)=>{const num=v=>{const x=parseFloat(String(v).replace('−','-'));return isNaN(x)?null:x;};const k=p.p+'|'+t[0]+'|'+(ALL?1:0);
-  if(!RK[k]){const vs=[];for(const q of D.players){if(q.p!==p.p||(q.u&&!ALL))continue;for(const u of (q.qr?q.qr.t:[]).concat(q.rp||[])){if(u[0]===t[0]){const x=num(u[1]);if(x!=null)vs.push(x);}}}RK[k]=vs;}
+  if(!RK[k]){const vs=[];for(const q of D.players){if(q.p!==p.p||(!!q.u)!==ALL)continue;for(const u of (q.qr?q.qr.t:[]).concat(q.rp||[])){if(u[0]===t[0]){const x=num(u[1]);if(x!=null)vs.push(x);}}}RK[k]=vs;}
   const vs=RK[k],x=num(t[1]);if(x==null||!vs.length)return '';const lo=t[3]===0||t[3]===false;
   const r=1+vs.filter(v=>lo?v<x:v>x).length,n=vs.length,dir=t[3]==null?null:1,pct=n>1?Math.round(100*(n-r)/(n-1)):50;
   const tip=t[2]!=null?` title="${ORD(t[2])} percentile vs. drafted ${p.p}s' last college season"`:'';
@@ -162,22 +162,22 @@ function card(p,showPos){
   if(drivers)drivers=drivers[0].toUpperCase()+drivers.slice(1)+'.';
   const size=[p.h,p.w?p.w+' lb':''].filter(Boolean).join(', ');
   return `<details class="card${U?' ne':''}"><summary>
-    <div class="rk" aria-label="${U?'Not draft eligible, rank if eligible':'Position rank'}">${U?`<span class="nerk">${showPos?esc(p.p)+'<br>':''}${p.u===1?'FR':'SO'}</span>${showPos?'':`<span class="nern">${p.ra}</span>`}`:showPos?esc(p.p):ALL?p.ra:p.r}</div>
+    <div class="rk" aria-label="${U?'Not draft eligible':'Position rank'}">${U?`<span class="nerk">${showPos?esc(p.p)+'<br>':''}${p.u===1?'FR':'SO'}</span>${showPos?'':`<span class="nern">${p.r}</span>`}`:showPos?esc(p.p):p.r}</div>
     <div class="nm"><b>${esc(p.n)}${U?' <span class="neb">Not draft eligible</span>':''}</b><span>${esc(p.s)} · ${U?CLS(p.u):p.b>1000?'<span class="beyond">beyond the consensus board</span>':'board #'+p.b}${size?' · '+esc(size):''}${p.pf?' · PFF <span class="'+PC(p.pf[2],1)+'">'+p.pf[0].toFixed(0)+'</span>':''}${p.rh?' · <span class="rhv">run-heavy offense</span>':''}</span></div>
-    ${U?`<div class="ladwrap"><div class="ladder" role="img" aria-label="Grade if eligible ${p.g.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div><span class="nudge" style="color:#ffb15c;white-space:normal">Not eligible until 2028+ · grade if he were</span></div><div class="gr" style="color:#ffb15c">${p.g.toFixed(0)}<small style="color:#ffb15c">if eligible</small></div>`:`    <div class="ladwrap"><div class="ladder" role="img" aria-label="Grade ${p.g.toFixed(0)}, board slot alone ${p.e.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div>${nudge(p.f)}${p.ma?` <span class="nudge dn">· our adj ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</span>`:''}</div>
+    ${U?`<div class="ladwrap"><span class="nudge" style="color:#ffb15c;white-space:normal">Not in the 2027 draft (usually eligible 2028 or later) · no draft grade</span></div><div class="gr" style="color:#ffb15c">${p.pg.toFixed(0)}<small style="color:#ffb15c">PFF grade</small></div>`:`    <div class="ladwrap"><div class="ladder" role="img" aria-label="Grade ${p.g.toFixed(0)}, board slot alone ${p.e.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div>${nudge(p.f)}${p.ma?` <span class="nudge dn">· our adj ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</span>`:''}</div>
     <div class="gr ${p.g>=80?'c5':p.g>=65?'c4':p.g>=50?'c3':p.g>=35?'c2':'c1'}">${p.g.toFixed(0)}<small>${tier(p.g)}</small></div>
 `}
   </summary><div class="body">
-    ${U?`<div class="nebar"><b>Not draft eligible</b> · ${CLS(p.u)}, not in the 2027 draft (usually eligible 2028 or later). The grade is what the model would give him as a 2027 prospect. Scouts' consensus board doesn't rank underclassmen, so he starts from the same late-board baseline as eligible players beyond the board; his production, PFF ratings and (for QBs) creation move him from there.</div>`:''}
+    ${U?`<div class="nebar"><b>Not draft eligible</b> · ${CLS(p.u)}, not in the 2027 draft (usually eligible 2028 or later). No draft grade: these players are listed by 2026 PFF grade, and the stats and ranks below are for scouting only.`:''}
     ${p.pp?(()=>{const by=t=>p.pp.filter(x=>t.includes(x[1])).map(x=>esc(x[0])+(x[2]?' (small sample)':''));const S=by(['elite']),V=by(['very good']),O=by(['solid']),B=by(['below average']),W=by(['a weakness']);const line=(l,a)=>a.length?`<li><span class="tier ${TCL[l.toLowerCase()]}">${l}</span>${a.join(', ')}</li>`:'';return `<div style="grid-column:1/-1"><h4>Skill profile (2026 play-by-play charting)</h4><ul>${line('Elite',S)}${line('Very good',V)}${line('Solid',O)}${line('Below average',B)}${line('A weakness',W)}</ul><p class="flat">Compared with players at his position across college football this season. Elite = top 10%, very good = top 25%, below average = bottom 40%, a weakness = bottom 15%. Shown for context; it doesn't change the grade.</p></div>`;})():''}
     ${p.pf?`<div style="grid-column:1/-1"><h4>PFF grade</h4><p>Grade from PFF play grades: <b>${p.pf[0].toFixed(1)}</b>${p.pf[2]!=null?', <span class="'+PC(p.pf[2],1)+'">'+ORD(p.pf[2])+' percentile</span> among '+esc(p.pf[3])+'s with 200+ snaps':''} · ${p.pf[1]} snaps through Nov 13${p.pf[1]<200?' (small sample)':''}. Shown for context. The grade's PFF adjustment uses his 2025 play rating instead (all positions but QB); see How the grade works.</p></div>`:''}
     ${p.p25?`<div style="grid-column:1/-1"><h4>2025 season, every snap (PFF play feed)</h4><p>${p.p25[0]} snaps${p.p25[1]!=null?`; net play rating <span class="${PC(p.p25[1],1)}">${ORD(p.p25[1])} percentile</span> among ${esc(p.p)}s with 300+ snaps`:' (under 300 snaps, no percentile)'}${p.p25[2]?`. Lined up: ${esc(p.p25[2])}`:''}.</p></div>`:''}
     ${p.ma?`<div style="grid-column:1/-1"><h4>Our adjustment: ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</h4><p>${esc(p.mn)}</p></div>`:''}
     ${p.bg?`<div style="grid-column:1/-1"><h4>Background</h4><p>${esc(p.bg)}</p></div>`:''}
     ${p.av?`<div style="grid-column:1/-1"><h4>Availability</h4><p>${esc(p.av)}</p></div>`:''}
-    <div><h4>What could make him a good pro</h4>${up}${p.st||p.p==='OT'||p.p==='IOL'?'':'<p class="flat">No college stats found for him in the play-by-play.</p>'}</div>
+    ${U?'':`<div><h4>What could make him a good pro</h4>${up}${p.st||p.p==='OT'||p.p==='IOL'?'':'<p class="flat">No college stats found for him in the play-by-play.</p>'}</div>
     <div><h4>Concerns in the numbers</h4>${dn}</div>
-    <div><h4>Comparable past players · pay percentile</h4>${comps}</div>
+    <div><h4>Comparable past players · pay percentile</h4>${comps}</div>`}
     ${p.rp&&p.p!=='QB'?(()=>{const T=(D.pt||{})[p.p]||(D.pt||{}).ALL,A=(D.pt||{}).ALL,pa=p.pa,pl=p.p+'s';
       const rowH=p.rp.map(t=>`<tr><td>${esc(t[0])}${POSX[t[0]]?`<span class="ex">${esc(POSX[t[0]])}</span>`:''}</td><td class="n">${esc(t[1])}</td>${RANK(p,t)}</tr>`).join('');
       const sz=Object.entries(p.rn||{}).map(([k,v])=>`${v} ${k==='u'?'carries':'targets'}${k==='c'?' against':''}`).join(', ');
@@ -185,7 +185,7 @@ function card(p,showPos){
     ${p.qr?`<div style="grid-column:1/-1"><h4>QB report · 2026 PFF passing and charting</h4><table class="qbt"><tr><th style="text-align:left">Trait<span class="ex">what it measures</span></th><th>2026<span class="ex">his season</span></th><th>Rank<span class="ex">among ${POOLTXT('QBs')}; 1st = best; green good, red bad</span></th></tr>${p.qr.t.map(t=>`<tr${/moving in the pocket|on rhythm/.test(t[0])?' class="k"':''}><td>${esc(t[0])}${QBX[t[0]]?`<span class="ex">${esc(QBX[t[0]])}</span>`:''}</td><td class="n">${esc(t[1])}</td>${RANK(p,t)}</tr>`).join('')}</table><p class="meta" style="margin:6px 0 0">${p.qr.db||0} dropbacks, ${p.qr.ch||0} charted throws${p.qr.gm?' in '+p.qr.gm+' games':''}.${p.qr.bl?' Season cut short: small sample, and his grade adjustment blends in his 2025 charting.':''} Rank among the QBs shown with 2026 charting (1st = best; for style stats like time to throw, 1st = most). Hover a rank for his percentile against QBs drafted 2016–2025. ◆ = tracked NFL pay beyond draft slot: moving in the pocket (more is better) and throwing on rhythm (less is better).</p></div>`:''}
     ${p.pc?`<div><h4>Played like (PFF, last college season) · pay percentile</h4>${pcomps}<p class="meta" style="margin:4px 0 0">Drafted 2022–2025 players whose PFF ratings (and charting for QBs, alignment for linemen and pass rushers) in their final college season looked most like his 2025. * = pay estimated from early NFL snaps.</p></div>`:''}
     ${p.al?`<div style="grid-column:1/-1"><h4>Where he lines up</h4><p>${esc(p.al)}.</p></div>`:''}
-    <div><h4>What has tracked pay at ${esc(p.p)}</h4><p>${drivers||'Draft slot, size and conference only.'} <span class="flat">These are weak signals; see How the grade works.</span></p></div>
+    ${U?'':`<div><h4>What has tracked pay at ${esc(p.p)}</h4><p>${drivers||'Draft slot, size and conference only.'} <span class="flat">These are weak signals; see How the grade works.</span></p></div>`}
   </div></details>`;
 }
 function render(){
@@ -193,19 +193,19 @@ function render(){
   for(const b of tabs.children)b.setAttribute('aria-selected',String(b.dataset.k===cur&&!q.value.trim()));
   {const a=document.getElementById('t-'+cur);if(a&&!q.value.trim())tabs.scrollLeft=Math.max(0,a.offsetLeft-tabs.clientWidth/2+a.offsetWidth/2);}
   const s=q.value.trim().toLowerCase();
-  let rows,head,desc,urows=[];const BASE=D.players.filter(p=>ALL||!p.u);
-  if(s){rows=BASE.filter(p=>p.n.toLowerCase().includes(s)||p.s.toLowerCase().includes(s)).sort((a,b)=>b.g-a.g);head=`Search: ${rows.length} player${rows.length===1?'':'s'}`;desc=`${ALL?'All players':'Draft-eligible prospects'}, highest grade first${ALL?' (freshmen and sophomores graded as if eligible)':''}. The left column shows each player's position.`;}
-  else{rows=BASE.filter(p=>p.p===cur).sort((a,b)=>ALL?a.ra-b.ra:a.r-b.r);const nu=rows.filter(p=>p.u).length;const nm=POS.find(p=>p[0]===cur)[1];
-    const up=rows.filter(p=>p.f>=1&&!p.u).sort((a,b)=>b.f-a.f)[0],dn=rows.filter(p=>p.f<=-1&&!p.u).sort((a,b)=>a.f-b.f)[0];
-    head=ALL?`${nm}: ${rows.length-nu} eligible + ${nu} freshmen and sophomores`:`${nm}: top ${rows.length}`;
-    desc=[up?`Model likes ${up.n} most vs. his board slot (+${up.f.toFixed(1)}).`:'',dn?`Least: ${dn.n} (−${Math.abs(dn.f).toFixed(1)}).`:'',ALL?'Orange cards are freshmen and sophomores, ranked where their grade would put them if they were in this draft.':'','Tap a player for his file.'].filter(Boolean).join(' ');}
+  let rows,head,desc,urows=[];const BASE=D.players.filter(p=>ALL?p.u:!p.u);
+  if(s){rows=BASE.filter(p=>p.n.toLowerCase().includes(s)||p.s.toLowerCase().includes(s)).sort((a,b)=>ALL?b.pg-a.pg:b.g-a.g);head=`Search: ${rows.length} player${rows.length===1?'':'s'}`;desc=`${ALL?'Freshmen and sophomores, highest 2026 PFF grade first':'Draft-eligible prospects, highest grade first'}. The left column shows each player's position.`;}
+  else{rows=BASE.filter(p=>p.p===cur).sort((a,b)=>a.r-b.r);const nm=POS.find(p=>p[0]===cur)[1];
+    const up=rows.filter(p=>p.f>=1).sort((a,b)=>b.f-a.f)[0],dn=rows.filter(p=>p.f<=-1).sort((a,b)=>a.f-b.f)[0];
+    head=ALL?`${nm}: ${rows.length} not draft eligible`:`${nm}: top ${rows.length}`;
+    desc=ALL?`Freshmen and sophomores with 400+ snaps this season, by 2026 PFF grade${cur==='QB'?' (run-heavy option QBs last)':''}. Not in the 2027 draft and no draft grade. Tap a player for his PFF file.`:[up?`Model likes ${up.n} most vs. his board slot (+${up.f.toFixed(1)}).`:'',dn?`Least: ${dn.n} (−${Math.abs(dn.f).toFixed(1)}).`:'','Tap a player for his file.'].filter(Boolean).join(' ');}
   document.getElementById('ph').textContent=head;document.getElementById('pd').textContent=desc;
   list.innerHTML=(rows.length?rows.map(p=>card(p,!!s)).join(''):'<div class="empty">No prospect matches that search.</div>')+
     '';
 }
 fetch('draft_2027.json?v='+(document.documentElement.dataset.v||'')).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{
   D=d;const c=d.cal;
-  const EL=d.players.filter(p=>!p.u);document.getElementById('meta').textContent=`${EL.length} prospects: ${EL.filter(p=>p.b<1000).length} from the consensus big board, the rest the best draft-eligible players by 2026 PFF grade (up to 100 per position), plus ${d.players.length-EL.length} freshmen and sophomores under All players · college stats through ${d.stats_through} · updated ${new Date(d.asof+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`;
+  const EL=d.players.filter(p=>!p.u);document.getElementById('meta').textContent=`${EL.length} prospects: ${EL.filter(p=>p.b<1000).length} from the consensus big board, the rest the best draft-eligible players by 2026 PFF grade (up to 100 per position), plus ${d.players.length-EL.length} freshmen and sophomores under Not draft eligible · college stats through ${d.stats_through} · updated ${new Date(d.asof+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`;
   document.getElementById('caltab').insertAdjacentHTML('beforeend',`<tr><td>Draft slot alone</td><td class="n">${c.slot_rho.toFixed(2)}</td></tr><tr><td>Grade (slot + scaled-down model)</td><td class="n">${c.grade_rho.toFixed(2)}</td></tr><tr><td>Model's read on beating the slot</td><td class="n">${c.resid_rho.toFixed(2)}</td></tr>`);
   route();
 }).catch(()=>{document.getElementById('meta').textContent='The prospect data could not be loaded. Reload the page to try again.';});
