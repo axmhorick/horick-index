@@ -3034,6 +3034,7 @@ const SimReplay = (() => {
   // ---- NIL budgets: The Athletic's estimates for 68 programs ($M per year, midpoint of each range); rough guesses for everyone else ----
   const G5_TOP = new Set(['Boise St.', 'Memphis', 'Liberty', 'JMU', 'Tulane', 'UNLV', 'USF', 'North Texas', 'Toledo', 'Navy', 'Army', 'Texas St.', 'App. St.']);
   const nilOf = (t) => (Y.nil && Y.nil[t] != null ? +Y.nil[t] : G5_TOP.has(t) ? 5 : 3);
+  const ACAD = new Set(['Army', 'Navy', 'Air Force']), isAcad = (t) => ACAD.has(t); // service academies: no NIL, no revenue sharing
   const nilSrc = (t) => (Y.nil && Y.nil[t] != null ? 'estimate from The Athletic' : 'our rough estimate');
   // ---- real 2027 recruiting class (Rivals/On3 top 200): rank -> rating -> stars ----
   const realRating = (rk) => rk <= 5 ? 98 : rk <= 7 ? 96 : rk === 8 ? 95 : rk === 9 ? 94 : rk <= 16 ? 93 : rk <= 42 ? 92 : rk <= 76 ? 91 : 90;
@@ -3540,7 +3541,7 @@ const SimReplay = (() => {
     const picks = runDraft(gone.filter((x) => x.dr).map((x) => x.p)); S.draftDec = null;
     // backups who aren't starting may hit the portal
     S.roster = keep; const d = depth(); const starters = new Set(SLOTS.map((s) => d[s].st).filter(Boolean).map((p) => p.id));
-    for (const p of keep.slice()) { if (p.cls > 3) continue; const risk = (0.02 + Math.max(0, 60 - (p.m ?? 70)) / 120 + (p.tamper ? 0.25 : 0) + (p.promiseBroken ? 0.3 : 0) + (p.sad === S.year ? 0.25 : 0) + (!starters.has(p.id) && p.ovr >= 70 ? 0.05 : 0)) * (1 - Math.min(0.5, nilOf(S.team) / 100)) * (p.per ? (0.7 + p.per.amb / 30) * (1.25 - p.per.loy / 40) : 1); if (R() < risk) { gone.push({ p, why: p.m < 45 ? 'unhappy: entered the transfer portal' : p.tamper ? 'left for a bigger NIL offer' : 'entered the transfer portal' }); S.roster = S.roster.filter((x) => x !== p); } }
+    for (const p of keep.slice()) { if (p.cls > 3) continue; const risk = (0.02 + Math.max(0, 60 - (p.m ?? 70)) / 120 + (p.tamper ? 0.25 : 0) + (p.promiseBroken ? 0.3 : 0) + (p.sad === S.year ? 0.25 : 0) + (!starters.has(p.id) && p.ovr >= 70 ? 0.05 : 0)) * (isAcad(S.team) ? 0.35 : 1 - Math.min(0.5, nilOf(S.team) / 100)) * (p.per ? (0.7 + p.per.amb / 30) * (1.25 - p.per.loy / 40) : 1); if (R() < risk) { gone.push({ p, why: p.m < 45 ? 'unhappy: entered the transfer portal' : p.tamper ? 'left for a bigger NIL offer' : 'entered the transfer portal' }); S.roster = S.roster.filter((x) => x !== p); } }
     const don = seasonDonations(); const staffMove = staffCarousel();
     const pr = prestige(), base = teamBaseOvr((rating(S.team) + TM(S.team).base) / 2);
     const portal = []; for (let i = 0; i < 24; i++) { const g = pickOne(FIELD); const rp = i < 18 ? realTransfer(g) : null; const c = rp ? rp.c : 2 + Math.floor(R() * 2); portal.push(mkPlayer(rp ? rp.n : fakeName(), g, c, clamp(base - 4 + gauss() * 6 + (R() < 0.2 ? 8 : 0), 60, 94), { tr: true, from: rp ? rp.t : '', h: rp ? rp.h : undefined, w: rp ? rp.w : undefined, num: rp ? String(rp.num || '') : undefined, rl: rp ? 1 : 0 })); }
@@ -3620,7 +3621,8 @@ const SimReplay = (() => {
     if (kind === 'home') { if (!contactPeriod()) return 'In-home visits open in the December contact period (the last weeks of the season).'; if (p.ih) return 'You already visited his home.'; p.ih = 1; p.mi += Math.round((8 + (posRec(grpOf(p.pos)) - 65) / 4) * eff); if (p.st === 'me') p.cs = clamp((p.cs ?? 60) + 12, 0, 100); }
     if (kind === 'visit' && p.st === 'me' && !p.vis) { const hg = myHomeGame(); if (!hg || hg.res) return 'Visits happen at your home games.'; p.vis = 1; p.cs = clamp((p.cs ?? 60) + 15, 0, 100); p.wk.visit = 1; S.rec.used += COST.visit; save(); return ''; }
     if (kind === 'call') p.mi += Math.round((3 + Math.floor(R() * 4)) * eff);
-    if (kind === 'nil') { const fit = p.pref === 'NIL money' ? 1.6 : 1; p.mi += Math.round((4 + Math.min(8, nilOf(S.team) / 6)) * fit * eff); }
+    if (kind === 'nil' && isAcad(S.team)) { const fit = p.pref === 'NIL money' ? 0.3 : p.pref === 'Playing time' ? 1.3 : 1.1; p.mi += Math.round(7 * fit * eff); } // service pitch: a degree, leadership, a career after football
+    else if (kind === 'nil') { const fit = p.pref === 'NIL money' ? 1.6 : 1; p.mi += Math.round((4 + Math.min(8, nilOf(S.team) / 6)) * fit * eff); }
     if (kind === 'visit') { const mg = currentGames().find((g) => g.a === S.team || g.h === S.team); if (!mg || mg.h !== S.team || mg.n || mg.res) return 'Visits happen at your home games: invite him before a home game.'; if (p.vis) return 'He already took his official visit.'; p.vis = 1; p.visW = true; p.mi += (S.prog ? (S.prog.fac.stadium - 3) * 2 : 0) + Math.round(10 * eff) + (p.pref === 'Big stage' ? 6 : 0) + (mg.label || rankOf(mg.a) <= 25 ? 4 : 0); }
     if (kind === 'scout') { if (know(p) >= 100) return 'You already know everything about him.'; scoutMore(p, 18 + (sr('SD') - 60) / 3); }
     if (kind === 'visit') scoutMore(p, 25); if (kind === 'offer') scoutMore(p, 5);
@@ -3687,7 +3689,7 @@ const SimReplay = (() => {
     fillRoster(S.roster, teamBaseOvr(TM(S.team).base) - 4, true); // walk-ons join as freshmen
     if (S.year === Y.year && Y.recruits) { // everyone you didn't sign picks a school: weighted by program pull and NIL money
       const mine = new Set(O.signed.filter((p) => p.real).map((p) => p.n)); const fixed = new Map(O.elsewhere || []); const teams = Object.keys(S.teams).filter((t) => t !== S.team);
-      const w0 = teams.map((t) => Math.pow(prestigeOf(t) / 50, 5) * nilOf(t)); const pts = {}, dest = [];
+      const w0 = teams.map((t) => Math.pow(prestigeOf(t) / 50, 5) * nilOf(t) * (isAcad(t) ? 0.05 : 1)); const pts = {}, dest = [];
       for (const [rk, n, ps] of Y.recruits) { let t = S.team; const hh = fakeHome(n).hs, w = teams.map((tt, i) => w0[i] * (1 + 0.6 * proximity(tt, hh))); if (fixed.has(n)) t = fixed.get(n); else if (!mine.has(n)) { let x = R() * w.reduce((a, b) => a + b, 0); t = teams[teams.length - 1]; for (let i = 0; i < teams.length; i++) { x -= w[i]; if (x <= 0) { t = teams[i]; break; } } } pts[t] = (pts[t] || 0) + (201 - rk); if (rk <= 15) dest.push([rk, n, ps, t]); }
       const ord = Object.entries(pts).sort((a, b) => b[1] - a[1]);
       O.classes = { top: ord.slice(0, 15), dest, mine: pts[S.team] || 0, rankMine: ord.findIndex(([t]) => t === S.team) + 1 };
@@ -3735,7 +3737,7 @@ const SimReplay = (() => {
   const staffPool = () => +(6 + nilOf(S.team) * 0.2).toFixed(1);
   const staffCost = () => Object.values(S.prog.staff).reduce((t, c) => t + (c ? c.sal : 0), 0) + posCost();
   const sr = (k) => (S && S.prog && S.prog.staff[k] ? S.prog.staff[k].r : 65);
-  const budget = () => +(nilOf(S.team) + (S.prog ? S.prog.bonus : 0)).toFixed(1); // rev share + collective + booster bonus ($M a year)
+  const budget = () => isAcad(S.team) ? 0 : +(nilOf(S.team) + (S.prog ? S.prog.bonus : 0)).toFixed(1); // rev share + collective + booster bonus ($M a year)
   const payroll = () => S.roster.reduce((t, p) => t + (p.pay || 0), 0);
   const hours = () => Math.round(90 + (sr('RC') - 70));
   function mkCoach(role, r) { r = Math.round(clamp(r, 45, 97)); return { role, n: fakeName(), r, sal: staffSal(r), yrs: 0 }; }
@@ -3891,7 +3893,7 @@ const SimReplay = (() => {
     return { left: out, market, hunt: huntList() };
   }
   function hireCoach(c) { if (c.grp) return hirePos(c); const cur = S.prog.staff[c.role]; const buy = cur ? +(cur.sal * 0.5).toFixed(2) : 0; if (staffCost() - (cur ? cur.sal : 0) + c.sal > staffPool() + 1e-9) return 'That salary doesn\'t fit your staff pool.'; if (buy > S.prog.fund + 1e-9) return 'You can\'t cover the buyout from the facilities fund.'; S.prog.fund = +(S.prog.fund - buy).toFixed(2); S.prog.staff[c.role] = c; S.offseason.staff.market = S.offseason.staff.market.filter((x) => x !== c); S.news.unshift(`✍️ Hired ${c.n}${c.from && c.from !== S.team ? ' from ' + c.from : ''} as ${STAFF_ROLES[c.role].toLowerCase()} (${c.r}).`); return ''; }
-  function retentionList() { return S.roster.filter((p) => p.ovr >= 74 && p.cls <= 3 && value(p) > (p.pay || 0) * 1.4).sort((a, b) => value(b) - value(a)).slice(0, 12); }
+  function retentionList() { if (isAcad(S.team)) return []; return S.roster.filter((p) => p.ovr >= 74 && p.cls <= 3 && value(p) > (p.pay || 0) * 1.4).sort((a, b) => value(b) - value(a)).slice(0, 12); }
   function resolveRetention() {
     const O = S.offseason; const keep = new Set(O.raises || []);
     for (const p of retentionList()) { if (keep.has(p.id)) { p.pay = value(p); p.m = clamp(p.m + 8, 5, 100); } else if (R() < 0.35 + (p.tamper ? 0.25 : 0)) { S.roster = S.roster.filter((q) => q !== p); O.gone.push({ n: p.n, pos: p.pos, ovr: p.ovr, cls: clsText(p), why: 'entered the portal for a bigger NIL deal' }); O.retLost = (O.retLost || 0) + 1; } }
@@ -3901,7 +3903,7 @@ const SimReplay = (() => {
   function upgrade(k) { const P = S.prog, c = FAC_COST(P.fac[k]); if (P.fac[k] >= 5) return 'Already top of the line.'; if (P.fund < c) return 'Not enough in the facilities fund.'; P.fund = +(P.fund - c).toFixed(1); P.fac[k]++; S.news.unshift(`🏗️ Upgraded ${FAC[k]} to level ${P.fac[k]}.`); save(); return ''; }
   function lobbyAD() { const P = S.prog; if (P.lobbied) return 'You already asked this year.'; P.lobbied = true; if (R() < S.ad.sec / 110) { const g = +(0.5 + nilOf(S.team) * 0.05).toFixed(1); P.fund = +(P.fund + g).toFixed(1); S.news.unshift(`🤝 The AD found ${money(g)} for facilities.`); return `The AD said yes: +${money(g)}.`; } S.ad.sec = clamp(S.ad.sec - 5, 0, 100); return 'The AD said no, and wasn\'t thrilled you asked.'; }
   const CAMPS = { elite: ['⭐ Elite camp', 0.3, 'Top prospects get a long look: 3- and 4-stars on next year\'s board start more interested.'], satellite: ['🚌 Satellite camp tour', 0.2, 'Every prospect starts a little warmer, and you find 3 under-the-radar gems.'], ov: ['🎉 Big official-visit weekend', 0.5, 'Your 6 best targets start much warmer.'], none: ['😴 Skip camps', 0, 'Save the money.'] };
-  function seasonDonations() { const P = S.prog, T = TM(S.team); const don = +((P.boost / 100) * (0.15 * nilOf(S.team) + 1.5) + T.w * 0.15).toFixed(1); P.fund = +(P.fund + don * 0.6).toFixed(1); P.bonus = +(don * 0.4).toFixed(1); P.lastDon = don; return don; }
+  function seasonDonations() { const P = S.prog, T = TM(S.team); const don = +((P.boost / 100) * (0.15 * nilOf(S.team) + 1.5) + T.w * 0.15).toFixed(1); P.fund = +(P.fund + don * (isAcad(S.team) ? 1 : 0.6)).toFixed(1); P.bonus = isAcad(S.team) ? 0 : +(don * 0.4).toFixed(1); P.lastDon = don; return don; }
   function academicsCheck() {
     const out = [];
     for (const p of S.roster) { p.gpa = +clamp(p.gpa + gauss() * 0.15 + 0.03 * (S.prog.fac.academic - 3), 1.5, 4).toFixed(2); p.inel = 0;
@@ -4081,7 +4083,7 @@ const SimReplay = (() => {
     const sad = S.roster.filter((p) => (p.m ?? 70) < 42 && p.ovr >= 68 && p.reqK !== S.year).sort((a, b) => b.ovr - a.ovr)[0];
     if (sad && R() < 0.6) { sad.reqK = S.year; const why = sad.per && sad.per.amb >= 14 ? 'He thinks he should be starting and wants to know where he stands.' : 'He has been down lately and wants to talk about his role.'; mail({ from: `${sad.pos} ${sad.n}`, ic: '🙋', subj: `${sad.n} wants a word`, body: why, act: { type: 'talk', pid: sad.id }, opts: ['💬 Sit down with him'] }); }
     const ask = S.roster.filter((p) => p.per && p.per.amb >= 14 && p.ovr >= 76 && value(p) > (p.pay || 0) * 1.6 && p.askK !== S.year)[0];
-    if (ask && R() < 0.12) { ask.askK = S.year; const amt = value(ask); mail({ from: `${ask.pos} ${ask.n}'s agent`, ic: '💼', subj: `${ask.n} wants a new NIL deal`, body: `He's playing at a ${ask.ovr} level and making ${money(ask.pay || 0)}. They're asking for ${money(amt)} a year. Your payroll is ${money(payroll())} of ${money(budget())}.`, act: { type: 'raise', pid: ask.id, amt }, opts: [`💵 Pay him ${money(amt)}`, '🙅 Not now'] }); }
+    if (ask && !isAcad(S.team) && R() < 0.12) { ask.askK = S.year; const amt = value(ask); mail({ from: `${ask.pos} ${ask.n}'s agent`, ic: '💼', subj: `${ask.n} wants a new NIL deal`, body: `He's playing at a ${ask.ovr} level and making ${money(ask.pay || 0)}. They're asking for ${money(amt)} a year. Your payroll is ${money(payroll())} of ${money(budget())}.`, act: { type: 'raise', pid: ask.id, amt }, opts: [`💵 Pay him ${money(amt)}`, '🙅 Not now'] }); }
     if (S.phase === 'regular') { const d = depth(); for (const g of FIELD) { const ss = SLOTS.filter((s) => GROUP[s] === g), sts = ss.map((s) => d[s].st).filter(Boolean); if (!sts.length) continue; const worst = sts.slice().sort((a, b) => slotVal(a) - slotVal(b))[0]; const bk = S.roster.filter((p) => p.pos === g && !sts.includes(p) && !p.inj && !p.susp && !p.inel).sort((a, b) => slotVal(b) - slotVal(a))[0]; if (bk && slotVal(bk) >= slotVal(worst) + 3 && bk.sugK !== key) { bk.sugK = key; const off = OFFP.has(g); mail({ from: coachName(off ? 'OC' : 'DC'), ic: '📈', subj: `${bk.n} has earned a look at ${g}`, body: `${bk.pos} ${bk.n} (${bk.ovr}, ${fitLab(bk)[1].toLowerCase()}) has outplayed ${worst.n} (${worst.ovr}, ${fitLab(worst)[1].toLowerCase()}) in practice. I'd start him.`, act: { type: 'promote', pid: bk.id, over: worst.id }, opts: ['✅ Start him', '✋ Keep the depth chart'] }); break; } } }
     if (S.phase === 'regular' && S.wi > 0 && S.wi % 4 === 0) { const v = S.ad.sec; mail({ from: 'Athletic director', ic: '🏛️', subj: 'Checking in', body: v >= 75 ? 'The board is thrilled with where the program is headed. Keep it up.' : v >= 50 ? 'We\'re on track. The goals we set in August still stand.' : v >= 30 ? 'I\'ll be honest: some people upstairs are getting restless. We need results.' : 'I\'m getting calls every day. If things don\'t turn around, I won\'t be able to protect you.', cat: 'ad' }); }
   }
@@ -4115,6 +4117,7 @@ const SimReplay = (() => {
     else if (k === 'role') { if (st) { dm = 2; txt = 'He knows he\'s the guy.'; } else if (q.loy >= 13) { dm = 5; txt = 'He says he\'ll be ready when his number is called.'; } else if (q.amb >= 14) { dm = -5; txt = 'He doesn\'t accept a backup role. 😠'; } else { dm = 1; txt = 'He accepts it.'; } }
     else if (k === 'pt') { if (p.promise) return 'You already promised him playing time.'; p.promise = 1; dm = 10; txt = st ? 'He\'s glad to hear he\'ll keep starting.' : 'He\'s delighted. If he isn\'t starting by midseason, he\'ll remember this.'; }
     else if (k === 'effort') { if (q.pro >= 14) { dm = 3; p.push = 1; txt = 'He takes it to heart and puts in extra work (a boost to his offseason development).'; } else if (q.tmp <= 7) { dm = -10; txt = 'He\'s furious with your comments. 😡'; } else { dm = -2; txt = 'He takes it on board, grudgingly.'; } }
+    else if (k === 'nil' && isAcad(S.team)) { dm = 0; txt = 'He\'s a service member: no NIL deals or pay at an academy. He knew that when he signed up.'; }
     else if (k === 'nil') { const v = value(p); if ((p.pay || 0) >= v * 0.9) { dm = 2; txt = `He's happy with his deal (${money(p.pay || 0)}).`; } else if (payroll() - (p.pay || 0) + v <= budget() + 0.05) { p.pay = v; dm = 12; txt = `Deal done: he now makes ${money(v)}.`; S.news.unshift(`💵 New deal: ${p.n} now makes ${money(v)}.`); } else { dm = q.amb >= 14 ? -6 : -2; txt = `He wants ${money(v)}, and there's no room in your budget.`; } }
     p.m = clamp(Math.round((p.m ?? 70) + dm * vol), 5, 100); save();
     return `${p.n}: ${txt}`;
@@ -4657,7 +4660,7 @@ const SimReplay = (() => {
     if (S.contract) h += `<details class="sec"><summary>📝 Your contract</summary><div class="pl">Salary<span class="o">${money(S.contract.sal)} a year</span></div><div class="pl">Years left<span class="o">${S.contract.yrs}</span></div><div class="pl">Buyout<span class="o">${money(buyout())}</span></div><p class="hint">Win big and your AD offers extensions; bigger programs call when you're winning (and pay your buyout).</p></details>`;
     return h;
   }
-  function addBids(list) { const rich = Object.keys(S.teams).filter((t) => t !== S.team).sort((a, b) => nilOf(b) - nilOf(a)).slice(0, 30); for (const p of list) if (R() < 0.3 && p.ovr >= 68) p.bid = { t: pickOne(rich), amt: +(askPortal(p) * (1.25 + R() * 0.5)).toFixed(2) }; }
+  function addBids(list) { const rich = Object.keys(S.teams).filter((t) => t !== S.team && !isAcad(t)).sort((a, b) => nilOf(b) - nilOf(a)).slice(0, 30); for (const p of list) if (R() < 0.3 && p.ovr >= 68) p.bid = { t: pickOne(rich), amt: +(askPortal(p) * (1.25 + R() * 0.5)).toFixed(2) }; }
   const matched = (p) => !!(S.offseason && (S.offseason.match || []).includes(p.id));
   const portalCost = (p) => (p.bid && matched(p) ? p.bid.amt : askPortal(p));
   const portalChance = (p) => chancePortal(p) * (p.bid && !matched(p) ? 0.45 : 1);
@@ -4693,7 +4696,8 @@ const SimReplay = (() => {
     if (kind === 'ext') { S.contract.sal = +(S.contract.sal * 1.3).toFixed(1); S.contract.yrs = 6; S.ad.sec = clamp(S.ad.sec + 8, 0, 100); rv.sec = S.ad.sec; rv.extDone = 1; S.news.unshift(`✍️ ${S.coach} signs an extension through ${S.year + 6}.`); }
     const d = (S.draftDec || []).find((x) => x.id === id), p = d && byId(id);
     if (kind === 'pitch' && d && !d.talked) { d.talked = 1; d.pr = clamp(d.pr - (0.1 + ((p.per ? p.per.loy : 11) - 11) / 60 + (S.ad.sec >= 60 ? 0.04 : 0)), 0.03, 0.97); }
-    if (kind === 'nil' && d && !d.nil) { const v = +(value(p) * 1.3).toFixed(2); if (payroll() - (p.pay || 0) + v > budget() + 0.05) rv.msg = 'There\'s no room in your budget for that offer.'; else { p.pay = v; d.nil = 1; d.pr = clamp(d.pr - 0.22, 0.03, 0.97); } }
+    if (kind === 'nil' && d && !d.nil && isAcad(S.team)) rv.msg = 'Academies can\'t pay players. Talk to him about his service commitment instead.';
+    else if (kind === 'nil' && d && !d.nil) { const v = +(value(p) * 1.3).toFixed(2); if (payroll() - (p.pay || 0) + v > budget() + 0.05) rv.msg = 'There\'s no room in your budget for that offer.'; else { p.pay = v; d.nil = 1; d.pr = clamp(d.pr - 0.22, 0.03, 0.97); } }
     save();
   }
 
@@ -4808,7 +4812,7 @@ const SimReplay = (() => {
       ${slots().length ? '<button class="btn" id="dynSaves" style="width:100%;margin-top:6px">📁 My saved dynasties</button>' : ''}
       <button class="btn" id="dynBack">⬅️ Back to single games</button>`;
     { const sv = $('dynSaves'); if (sv) sv.onclick = () => { newMode = false; showMenu = true; render(); }; }
-    const info = () => { const n = $('dynTeam').value, t = D.teams[n]; $('dynTeamInfo').textContent = `${n}: ${t.record} this season, No. ${t.rank} in the No Name Index. NIL budget about ${money(nilOf(n))} a year (${nilSrc(n)}). ${t.roster ? 'Real depth chart to start.' : 'Starts with a generated roster (no depth chart on file).'}`; };
+    const info = () => { const n = $('dynTeam').value, t = D.teams[n]; $('dynTeamInfo').textContent = `${n}: ${t.record} this season, No. ${t.rank} in the No Name Index. ${isAcad(n) ? 'Service academy: no NIL or revenue sharing (players are cadets and midshipmen).' : `NIL budget about ${money(nilOf(n))} a year (${nilSrc(n)}).`} ${t.roster ? 'Real depth chart to start.' : 'Starts with a generated roster (no depth chart on file).'}`; };
     $('dynTeam').value = 'Penn St.' in D.teams ? 'Penn St.' : names[0]; info(); $('dynTeam').onchange = info;
     $('dynGo').onclick = () => { curId = null; newMode = false; tab = 'home'; view = null; offTab = 'off'; newDynasty($('dynTeam').value, $('dynCoach').value.trim() || 'Coach'); markConf(); save(); render(); };
     $('dynBack').onclick = backToSingle;
@@ -4950,7 +4954,7 @@ const SimReplay = (() => {
     const B = S.rec.board, mg = currentGames().find((g) => g.a === S.team || g.h === S.team), homeNext = mg && mg.h === S.team && !mg.n && !mg.res;
     const row = (p) => {
       const lead = p.mi >= p.ci ? 'you' : p.ct, pct = (v) => Math.max(0, Math.min(100, v));
-      const btns = p.st === 'me' && !p.signed ? commitBtns(p, homeNext) : p.st !== 'open' ? '' : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${p.off ? '' : `<button data-ra="offer:${p.id}">📩 Offer</button>`}<button data-ra="scout:${p.id}" ${p.wk.scout || know(p) >= 100 ? 'disabled' : ''}>🔍 Scout 5h</button><button data-ra="call:${p.id}" ${p.wk.call ? 'disabled' : ''}>📞 Call 5h</button><button data-ra="nil:${p.id}" ${p.wk.nil ? 'disabled' : ''}>💰 NIL pitch 10h</button>${homeNext && !p.vis ? `<button data-ra="visit:${p.id}">🏟️ Official visit 15h</button>` : ''}${homeNext && !p.uv ? `<button data-ra="unof:${p.id}">🎟️ Game-day visit 8h</button>` : ''}${contactPeriod() && !p.ih ? `<button data-ra="home:${p.id}">🏠 In-home visit 12h</button>` : ''}${p.off && !p.promise ? `<button data-ra="promise:${p.id}" title="Promise he'll start. Big boost, but if he isn't starting by midseason he'll be unhappy">🤝 Promise PT</button>` : ''}</div>`;
+      const btns = p.st === 'me' && !p.signed ? commitBtns(p, homeNext) : p.st !== 'open' ? '' : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${p.off ? '' : `<button data-ra="offer:${p.id}">📩 Offer</button>`}<button data-ra="scout:${p.id}" ${p.wk.scout || know(p) >= 100 ? 'disabled' : ''}>🔍 Scout 5h</button><button data-ra="call:${p.id}" ${p.wk.call ? 'disabled' : ''}>📞 Call 5h</button><button data-ra="nil:${p.id}" ${p.wk.nil ? 'disabled' : ''}>${isAcad(S.team) ? '🎖️ Service pitch' : '💰 NIL pitch'} 10h</button>${homeNext && !p.vis ? `<button data-ra="visit:${p.id}">🏟️ Official visit 15h</button>` : ''}${homeNext && !p.uv ? `<button data-ra="unof:${p.id}">🎟️ Game-day visit 8h</button>` : ''}${contactPeriod() && !p.ih ? `<button data-ra="home:${p.id}">🏠 In-home visit 12h</button>` : ''}${p.off && !p.promise ? `<button data-ra="promise:${p.id}" title="Promise he'll start. Big boost, but if he isn't starting by midseason he'll be unhappy">🤝 Promise PT</button>` : ''}</div>`;
       return `<div class="pl${p.off && p.st === 'open' ? ' offd' : ''}" style="display:block;padding:6px 0"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="stars">${'★'.repeat(p.stars)}</span> <b>${esc(p.pos)}</b> <a class="pf" data-pf="${p.id}">${esc(p.n)}</a>${archTag(p)}${p.off && p.st === 'open' ? ' <span class="offtag">📩 OFFERED</span>' : ''}${p.rank ? ` <span class="hint">No. ${p.rank}</span>` : ''}<span class="o">${p.st === 'me' ? '✅ ' : ''}${ovrTxt(p)} ${potTxt(p)}</span></div>
         ${p.st === 'open' ? `<div class="hint">${p.town ? esc(fromTxt(p)) + ' · ' : ''}${p.top && p.top.length ? 'considering ' + esc([S.team, ...p.top.filter((t) => t !== S.team)].slice(0, 4).join(', ')) + ' · ' : ''}${p.hs ? esc(proxTag(p).replace(/^📍 \w+ · /, '📍 ')) + ' · ' : ''}🔍 ${know(p)}% scouted · wants: ${esc(p.pref)} ${p.off ? '' : ' · no offer yet'}${p.vis ? ' · visited' : ''}${p.promise ? ' · 🤝 promised PT' : ''}${p.gem ? ' · 💎 camp find' : ''} · leader: ${esc(lead)}${predictions(p) ? ' · ' + predictions(p) : ''} · ask ${money(askRecruit(p))}${p.full ? ' · <b>your class is full at ' + esc(p.pos) + '</b>' : ''}</div>
         <div style="display:grid;grid-template-columns:52px 1fr 34px;gap:4px;align-items:center;font-size:11px"><span>You</span><div class="meter"><div style="width:${pct(p.mi)}%;background:var(--accent)"></div></div><span>${p.mi}</span><span>${esc(p.ct.length > 8 ? p.ct.slice(0, 8) + '…' : p.ct)}</span><div class="meter"><div style="width:${pct(p.ci)}%;background:var(--muted)"></div></div><span>${p.ci}</span></div>` : ''}${btns}</div>`;
@@ -4994,6 +4998,7 @@ const SimReplay = (() => {
       '<p class="hint">Real names: each school\'s 2026 staff from its Wikipedia season article (on-field coaches only). Tap a coach for his profile. Ratings are our estimates.</p>';
   }
   function budgetUI() {
+    if (isAcad(S.team)) return `<p class="hint">🎖️ Service academy: cadets and midshipmen are service members, so there's no NIL money and no revenue sharing. Nobody on the roster is paid, transfers in are rare, and your pitch to recruits is a degree, leadership and a career after football. Booster money goes to facilities instead.</p><div class="pl"><b>Payroll</b><span class="o">${money(0)}</span></div>`;
     const B = budget(), rc = revCap(), rs = Math.min(B, rc), col = Math.max(0, B - rs), top = S.roster.slice().sort((a, b) => (b.pay || 0) - (a.pay || 0)).slice(0, 8);
     return `<p class="hint">Under the House settlement, schools can share up to ${money(rc)} a year directly with players; the rest of a roster budget comes from NIL collectives and boosters. Budget source: ${nilSrc(S.team)}.</p>
       <div class="pl">🏫 Revenue sharing<span class="o">${money(rs)}</span></div><div class="pl">🤝 Collective NIL<span class="o">${money(col)}</span></div>${S.prog.bonus ? `<div class="pl">🎁 Booster bonus this year<span class="o">${money(S.prog.bonus)}</span></div>` : ''}<div class="pl"><b>Payroll</b><span class="o">${money(payroll())} of ${money(B)}</span></div>
