@@ -853,6 +853,7 @@ const SimEngine = (() => {
     else if (g.down === 4) { entry.text += ' Turnover on downs.'; entry.type = 'turnover'; tick(g, secs); if (!g.over) changePoss(g, dside, 100 - g.ball, null); return entry; }
     else { g.down += 1; g.togo -= y; }
     secs = Math.round(secs * (STYLES[g[side].style || 'balanced'].tempo) * (TEMPO[(g[side].plan || {}).tempo] || 1));
+    if (g.milk && g.milk[side] && ['run', 'comp', 'sack'].includes(entry.res)) secs = Math.min(45, Math.max(secs, Math.round(secs * 1.35))); // 🐢 milk the clock: snap it with 1-2 seconds left on the play clock
     tick(g, g.clockHook ? g.clockHook(g, side, entry, secs) : secs);
     return entry;
   }
@@ -1595,6 +1596,7 @@ const SimAdv = (() => {
     if (g.human === side) return;
     const lead = g.score[side] - g.score[other(side)];
     g.hurry[side] = (g.qtr === 4 && g.clock <= 300 && lead < 0) || (g.qtr === 2 && g.clock <= 120 && g.ball >= 25);
+    (g.milk = g.milk || {})[side] = !g.hurry[side] && g.qtr === 4 && lead > 0 && g.clock <= 720; // protect a 4th-quarter lead
   }
   function useTO(g, s, why) { if (!g.timeouts || g.timeouts[s] <= 0) return false; g.timeouts[s]--; g.log.push({ q: g.qtr, clock: g.clock, text: `⏱️ Timeout, ${g[s].name}${why ? ' (' + why + ')' : ''}. ${g.timeouts[s]} left.`, type: 'info' }); return true; }
   function clockHook(g, side, e, secs) {
@@ -2125,6 +2127,7 @@ const SimReplay = (() => {
         if (!g.ot) html += `<button class="btn" data-o="punt">🦵 Punt<small>Flip the field</small></button>`;
         if (fgDist <= 65) html += `<button class="btn" data-o="field_goal">🎯 Field goal (${fgDist} yds)<small>~${Math.round(p * 100)}% to make</small></button>`;
       }
+      html += `<label class="milk-tog" style="grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0 0"><input type="checkbox" id="milkClk" ${(g.milk || {})[me] ? 'checked' : ''}> 🐢 Milk the clock: snap it with the play clock almost out (about ${'35'}% more time off per play when the clock keeps running)</label>`;
     } else if (userOnDefense() && pend && pend.play === 'punt') {
       $('callTitle').textContent = `🦵 ${g[g.poss].name} is punting: your return call`;
       const R = g[me];
@@ -2756,7 +2759,7 @@ const SimReplay = (() => {
   function toolsHTML(off) {
     const n = g.timeouts[me]; let h = `<div class="adv-tools"><label><input type="checkbox" id="advTO" ${g.toPend[me] ? 'checked' : ''} ${n ? '' : 'disabled'}> ⏱️ Timeout after the play (${n} left)</label>`;
     if (off) {
-      h += `<label><input type="checkbox" id="advHurry" ${g.hurry[me] ? 'checked' : ''}> ⚡ Hurry-up (no huddle)</label>`;
+      h += `<label><input type="checkbox" id="advHurry" ${g.hurry[me] ? 'checked' : ''}> ⚡ Hurry-up (no huddle)</label><label><input type="checkbox" id="advMilk" ${(g.milk || {})[me] ? 'checked' : ''}> 🐢 Milk the clock</label>`;
       const late = (g.qtr === 2 || g.qtr === 4) && g.clock <= 180 && !g.ot;
       if (late && g.down < 4) h += `<button class="btn" data-aspike="1">🛑 Spike it</button>`;
       if (late) h += `<button class="btn" data-akneel="1">🧎 Kneel</button>`;
@@ -2909,10 +2912,12 @@ const SimReplay = (() => {
     if (ds.ast) { snapAdv(AP.oc, null); return true; }
     return false;
   }
+  document.addEventListener('change', (e) => { if (e.target.id === 'milkClk' && g) (g.milk = g.milk || {})[me] = e.target.checked; });
   document.addEventListener('change', (e) => {
     const t = e.target; if (!ADV || !g || !AP) return;
     if (t.id === 'advTO') g.toPend[me] = t.checked;
-    else if (t.id === 'advHurry') g.hurry[me] = t.checked;
+    else if (t.id === 'advHurry') { g.hurry[me] = t.checked; if (t.checked) { (g.milk = g.milk || {})[me] = false; const m = document.getElementById('advMilk'); if (m) m.checked = false; } }
+    else if (t.id === 'advMilk') { (g.milk = g.milk || {})[me] = t.checked; if (t.checked) { g.hurry[me] = false; const h = document.getElementById('advHurry'); if (h) h.checked = false; } }
     else if (['abP', 'abF', 'abC'].includes(t.id)) { AP.build[{ abP: 'pers', abF: 'form', abC: 'concept' }[t.id]] = t.value; AP.buildOpen = true; renderCalls(); }
   });
   const advSim = (fn) => { const h = g.human; g.human = null; try { return fn(); } finally { g.human = h; } }; // when you sim, the AI runs your clock too
