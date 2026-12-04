@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="1796345589">
+<html lang="en" data-v="1796346256">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -81,7 +81,7 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
   <p class="meta" id="meta">Loading the board…</p>
   <div class="bar">
     <div class="tabs" role="tablist" id="tabs" aria-label="Position"></div>
-    <div class="tabs" id="pool" role="group" aria-label="Players shown"><button data-v="1796345589">Draft eligible</button><button data-v="1">All players</button></div>
+    <div class="tabs" id="pool" role="group" aria-label="Players shown"><button data-v="1796346256">Draft eligible</button><button data-v="1">All players</button></div>
     <input type="search" id="q" placeholder="Search a player or school" aria-label="Search a player or school" autocomplete="off">
   </div>
   <div class="pos-head">
@@ -164,7 +164,7 @@ function card(p,showPos){
   return `<details class="card${U?' ne':''}"><summary>
     <div class="rk" aria-label="${U?'Not draft eligible':'Position rank'}">${U?`<span class="nerk">${showPos?esc(p.p)+'<br>':''}${p.u===1?'FR':'SO'}</span>`:showPos?esc(p.p):p.r}</div>
     <div class="nm"><b>${esc(p.n)}${U?' <span class="neb">Not draft eligible</span>':''}</b><span>${esc(p.s)} · ${U?CLS(p.u):p.b>1000?'<span class="beyond">beyond the consensus board</span>':'board #'+p.b}${size?' · '+esc(size):''}${p.pf?' · PFF <span class="'+PC(p.pf[2],1)+'">'+p.pf[0].toFixed(0)+'</span>':''}${p.rh?' · <span class="rhv">run-heavy offense</span>':''}</span></div>
-    ${U?`<div class="ladwrap"><span class="nudge flat">${CLS(p.u)}: not draft eligible yet (usually 2028 or later)</span></div><div class="gr" style="color:var(--mut)"><span style="color:#ff8c2a">N/A</span><small>no draft grade</small></div>`:`    <div class="ladwrap"><div class="ladder" role="img" aria-label="Grade ${p.g.toFixed(0)}, board slot alone ${p.e.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div>${nudge(p.f)}${p.ma?` <span class="nudge dn">· our adj ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</span>`:''}</div>
+    ${U?`<div class="ladwrap"><span class="nudge flat" style="white-space:normal">${CLS(p.u)}: not draft eligible yet (usually 2028 or later)</span></div><div class="gr" style="color:var(--mut)"><span style="color:#ff8c2a">N/A</span><small>no draft grade</small></div>`:`    <div class="ladwrap"><div class="ladder" role="img" aria-label="Grade ${p.g.toFixed(0)}, board slot alone ${p.e.toFixed(0)}"><div class="fill" style="width:${Math.max(2,p.g)}%"></div><div class="exp" style="left:calc(${p.e}% - 1px)"></div></div>${nudge(p.f)}${p.ma?` <span class="nudge dn">· our adj ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</span>`:''}</div>
     <div class="gr ${p.g>=80?'c5':p.g>=65?'c4':p.g>=50?'c3':p.g>=35?'c2':'c1'}">${p.g.toFixed(0)}<small>${tier(p.g)}</small></div>
 `}
   </summary><div class="body">
