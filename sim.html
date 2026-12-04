@@ -3585,12 +3585,13 @@ const SimReplay = (() => {
     for (const p of board) {
       const [a, b] = win[p.stars], cands = order.slice(a, Math.max(a + 1, Math.min(b, order.length))), local = p.hs ? cands.filter((t) => proximity(t, p.hs) >= 2) : [];
       { // his top schools: programs at his level, with a pull toward ones near home
-        const wt = cands.map((t) => (p.hs ? footK(t, p.hs) : 0.3) * Math.pow(prestigeOf(t) / 60, 2) * Math.pow(nilOf(t), p.stars >= 4 ? 1.3 : 0.4)), top = []; // blue-chips chase the big brands (NIL money tracks them)
+        const wt = cands.map((t) => (p.hs ? footK(t, p.hs) : 0.3) * Math.pow(prestigeOf(t) / 60, 2) * Math.pow(nilOf(t), p.stars >= 4 ? 1.3 : 0.4) * Math.exp(0.25 * recFit(p, t))), top = []; // blue-chips chase the big brands (NIL money tracks them)
         for (let k = 0; k < 3 && top.length < cands.length; k++) { let x = R() * wt.reduce((u, v, i) => u + (top.includes(cands[i]) ? 0 : v), 0); for (let i = 0; i < cands.length; i++) { if (top.includes(cands[i])) continue; x -= wt[i]; if (x <= 0) { top.push(cands[i]); break; } } }
         p.top = top; p.ct = top[0] || pickOne(cands);
       }
       p.mi = Math.round(clamp(25 + (pr - NEED_PR[p.stars]) * 0.5 + gauss() * 8 + (p.hs ? PROX_INT[proximity(S.team, p.hs)] * proxK() : 0), 0, 70)); p.ci = Math.round(clamp(30 + gauss() * 10, 5, 60));
-      p.st = 'open'; p.off = false; p.vis = 0; p.wk = {}; p.pref = pickOne(['Playing time', 'NIL money', 'Winning', 'Big stage']);
+      p.st = 'open'; p.off = false; p.vis = 0; p.wk = {}; p.pref = pickOne(['Playing time', 'NIL money', 'Winning', 'Big stage', 'Scheme fit']);
+      { const k = p.pref === 'Scheme fit' ? 2 : 1; p.mi = Math.round(clamp(p.mi + 3 * k * recFit(p), 0, 75)); p.ci = Math.round(clamp(p.ci + 3 * k * recFit(p, p.ct), 5, 65)); }
     }
     const camp = S.prog && S.prog.camp; if (camp) { // summer camps pay off on the new board
       for (const p of board) { if (camp === 'elite' && (p.stars === 3 || p.stars === 4)) p.mi += 8; if (camp === 'satellite') p.mi += 4; }
@@ -3652,6 +3653,7 @@ const SimReplay = (() => {
       const wf = p.pref === 'Winning' ? 2 : 1;
       if (res === 'W') p.mi += 1.5 * wf + (p.visW ? 8 : 0); else if (res === 'L') p.mi -= 2 * wf;
       if (p.pref === 'Playing time' && thin(p.pos)) p.mi += 2;
+      { const k = p.pref === 'Scheme fit' ? 2 : 1; if (p.off) p.mi += 0.5 * k * recFit(p); p.ci += Math.round(0.5 * k * recFit(p, p.ct)); }
       if (p.off && S.prog) p.mi += (S.prog.fac.recruit - 2) * 0.5;
       if (!Object.keys(p.wk).length && p.mi > 30) p.mi -= 1;
       p.visW = false; p.mi = Math.round(clamp(p.mi, 0, 110));
@@ -4037,6 +4039,19 @@ const SimReplay = (() => {
     S.tac = { off: ENG2OFF[eng] || 'pro', def: confOf(S.team) === 'Big 12' || eng === 'airraid' ? 'nickel' : '43', fo: 100, fd: 100 };
   }
   const offS = () => OFF_S[(S.tac || {}).off] || OFF_S.pro, defS = () => DEF_S[(S.tac || {}).def] || DEF_S['43'];
+  function schemeOf(t) { // the schemes another program runs (from its real style); yours come from S.tac
+    if (t === S.team && S.tac) return { off: S.tac.off, def: S.tac.def };
+    let eng = 'balanced'; try { eng = E.styleKey(D.teams[t] || {}, NAT); } catch (e) {}
+    return { off: ENG2OFF[eng] || 'pro', def: confOf(t) === 'Big 12' || eng === 'airraid' ? 'nickel' : eng === 'option' ? '335' : '43' };
+  }
+  function fitFor(p, sc) { // how well his best traits match what a scheme asks of his position
+    if (!p.at || !POS_ATTR[p.pos]) return 0; const key = (OFFP.has(p.pos) ? OFF_S[sc.off] || OFF_S.pro : DEF_S[sc.def] || DEF_S['43']).key[p.pos]; if (!key) return 0;
+    const all = Object.keys(POS_ATTR[p.pos]), avg = all.reduce((t, k) => t + p.at[k], 0) / all.length;
+    return key.reduce((t, k) => t + (p.at[k] ?? avg), 0) / key.length - avg;
+  }
+  const recFit = (p, t) => { genExtra(p); return clamp(fitFor(p, schemeOf(t || S.team)), -3, 3); };
+  const fitWord = (f) => f >= 1.8 ? '🟢 natural fit' : f >= 0.6 ? '🟢 good fit' : f > -0.6 ? '🟡 fits OK' : f > -1.8 ? '🟠 awkward fit' : '🔴 poor fit';
+  const schemeName = (p, t) => { const sc = schemeOf(t || S.team); return OFFP.has(p.pos) ? (OFF_S[sc.off] || OFF_S.pro).n : (DEF_S[sc.def] || DEF_S['43']).n; };
   function fitPts(p) { // how well his best traits match what your scheme asks of his position
     if (!p.at) return 0; const off = OFFP.has(p.pos);
     const key = (off ? offS() : defS()).key[p.pos]; if (!key || !S.tac) return 0;
@@ -4914,7 +4929,7 @@ const SimReplay = (() => {
         <div class="h3">💬 Talk to him</div>${talkMsg ? `<p><b>${esc(talkMsg)}</b></p>` : ''}<div style="display:flex;flex-wrap:wrap;gap:4px">${Object.entries(TALKS).map(([q, t]) => `<button class="btn" data-talk="${q}" style="padding:5px 9px">${t}</button>`).join('')}</div>
         <p class="hint">How he takes it depends on his personality, his role and his mood. One conversation per player per week.</p>`;
     } else if (S.rec && S.rec.board.includes(p) && p.st === 'open') {
-      h += `<p class="hint">${p.town ? esc(fromTxt(p)) + '. ' : ''}${p.hs ? esc(proxTag(p)) + '. ' : ''}${p.top ? 'Top schools: ' + esc(p.top.join(', ')) + ' (and you). ' : ''}Interest: you ${p.mi} · ${esc(p.ct)} ${p.ci}. Wants: ${esc(p.pref)}.</p><button class="btn" data-ra="scout:${p.id}" ${p.wk.scout || k >= 100 ? 'disabled' : ''}>🔍 Send a scout (5h)</button>`;
+      h += `<p class="hint">${p.town ? esc(fromTxt(p)) + '. ' : ''}${p.hs ? esc(proxTag(p)) + '. ' : ''}${p.top ? 'Top schools: ' + esc(p.top.join(', ')) + ' (and you). ' : ''}Interest: you ${p.mi} · ${esc(p.ct)} ${p.ci}. Wants: ${esc(p.pref)}. Scheme fit: ${fitWord(recFit(p))} in your ${esc(schemeName(p))}; ${fitWord(recFit(p, p.ct)).replace(/^\S+ /, '')} in ${esc(nm(p.ct))}'s ${esc(schemeName(p, p.ct))}${p.pref === 'Scheme fit' ? ' (this matters most to him)' : ''}.</p><button class="btn" data-ra="scout:${p.id}" ${p.wk.scout || k >= 100 ? 'disabled' : ''}>🔍 Send a scout (5h)</button>`;
     }
     return h + '</div>';
   }
@@ -4956,7 +4971,7 @@ const SimReplay = (() => {
       const lead = p.mi >= p.ci ? 'you' : p.ct, pct = (v) => Math.max(0, Math.min(100, v));
       const btns = p.st === 'me' && !p.signed ? commitBtns(p, homeNext) : p.st !== 'open' ? '' : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${p.off ? '' : `<button data-ra="offer:${p.id}">📩 Offer</button>`}<button data-ra="scout:${p.id}" ${p.wk.scout || know(p) >= 100 ? 'disabled' : ''}>🔍 Scout 5h</button><button data-ra="call:${p.id}" ${p.wk.call ? 'disabled' : ''}>📞 Call 5h</button><button data-ra="nil:${p.id}" ${p.wk.nil ? 'disabled' : ''}>${isAcad(S.team) ? '🎖️ Service pitch' : '💰 NIL pitch'} 10h</button>${homeNext && !p.vis ? `<button data-ra="visit:${p.id}">🏟️ Official visit 15h</button>` : ''}${homeNext && !p.uv ? `<button data-ra="unof:${p.id}">🎟️ Game-day visit 8h</button>` : ''}${contactPeriod() && !p.ih ? `<button data-ra="home:${p.id}">🏠 In-home visit 12h</button>` : ''}${p.off && !p.promise ? `<button data-ra="promise:${p.id}" title="Promise he'll start. Big boost, but if he isn't starting by midseason he'll be unhappy">🤝 Promise PT</button>` : ''}</div>`;
       return `<div class="pl${p.off && p.st === 'open' ? ' offd' : ''}" style="display:block;padding:6px 0"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="stars">${'★'.repeat(p.stars)}</span> <b>${esc(p.pos)}</b> <a class="pf" data-pf="${p.id}">${esc(p.n)}</a>${archTag(p)}${p.off && p.st === 'open' ? ' <span class="offtag">📩 OFFERED</span>' : ''}${p.rank ? ` <span class="hint">No. ${p.rank}</span>` : ''}<span class="o">${p.st === 'me' ? '✅ ' : ''}${ovrTxt(p)} ${potTxt(p)}</span></div>
-        ${p.st === 'open' ? `<div class="hint">${p.town ? esc(fromTxt(p)) + ' · ' : ''}${p.top && p.top.length ? 'considering ' + esc([S.team, ...p.top.filter((t) => t !== S.team)].slice(0, 4).join(', ')) + ' · ' : ''}${p.hs ? esc(proxTag(p).replace(/^📍 \w+ · /, '📍 ')) + ' · ' : ''}🔍 ${know(p)}% scouted · wants: ${esc(p.pref)} ${p.off ? '' : ' · no offer yet'}${p.vis ? ' · visited' : ''}${p.promise ? ' · 🤝 promised PT' : ''}${p.gem ? ' · 💎 camp find' : ''} · leader: ${esc(lead)}${predictions(p) ? ' · ' + predictions(p) : ''} · ask ${money(askRecruit(p))}${p.full ? ' · <b>your class is full at ' + esc(p.pos) + '</b>' : ''}</div>
+        ${p.st === 'open' ? `<div class="hint">${p.town ? esc(fromTxt(p)) + ' · ' : ''}${p.top && p.top.length ? 'considering ' + esc([S.team, ...p.top.filter((t) => t !== S.team)].slice(0, 4).join(', ')) + ' · ' : ''}${p.hs ? esc(proxTag(p).replace(/^📍 \w+ · /, '📍 ')) + ' · ' : ''}🔍 ${know(p)}% scouted · wants: ${esc(p.pref)} · ${fitWord(recFit(p))} for you ${p.off ? '' : ' · no offer yet'}${p.vis ? ' · visited' : ''}${p.promise ? ' · 🤝 promised PT' : ''}${p.gem ? ' · 💎 camp find' : ''} · leader: ${esc(lead)}${predictions(p) ? ' · ' + predictions(p) : ''} · ask ${money(askRecruit(p))}${p.full ? ' · <b>your class is full at ' + esc(p.pos) + '</b>' : ''}</div>
         <div style="display:grid;grid-template-columns:52px 1fr 34px;gap:4px;align-items:center;font-size:11px"><span>You</span><div class="meter"><div style="width:${pct(p.mi)}%;background:var(--accent)"></div></div><span>${p.mi}</span><span>${esc(p.ct.length > 8 ? p.ct.slice(0, 8) + '…' : p.ct)}</span><div class="meter"><div style="width:${pct(p.ci)}%;background:var(--muted)"></div></div><span>${p.ci}</span></div>` : ''}${btns}</div>`;
     };
     const pf = S.rec.pf || '', sb = S.rec.sb || 'best', NS = recNeeds(), gi = (g) => GROUPS.indexOf(g);
