@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="1796435618">
+<html lang="en" data-v="1796435650">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -219,7 +219,7 @@ function render(){
 fetch('draft_2027.json?v='+(document.documentElement.dataset.v||'')).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{
   D=d;const c=d.cal;
   d.players.filter(p=>!p.u).sort((a,b)=>b.g-a.g||a.r-b.r).forEach((p,i)=>{p.ov=i+1;});
-  const EL=d.players.filter(p=>!p.u);document.getElementById('meta').textContent=`${EL.length} prospects: ${EL.filter(p=>p.b<1000).length} ranked on one board (100 per position: the consensus big board's players plus the best of the rest by 2026 PFF grade), plus ${d.players.length-EL.length} freshmen and sophomores under Not draft eligible · college stats through ${d.stats_through} · updated ${new Date(d.asof+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`;
+  const EL=d.players.filter(p=>!p.u);document.getElementById('meta').textContent=`${EL.length} prospects: ${EL.filter(p=>p.b<1000).length} ranked on one board (100 per position: the consensus big board's players plus the best of the rest by how they have played in 2026), plus ${d.players.length-EL.length} freshmen and sophomores under Not draft eligible · college stats through ${d.stats_through} · updated ${new Date(d.asof+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`;
   document.getElementById('caltab').insertAdjacentHTML('beforeend',`<tr><td>Draft slot alone</td><td class="n">${c.slot_rho.toFixed(2)}</td></tr><tr><td>Grade (slot + scaled-down model)</td><td class="n">${c.grade_rho.toFixed(2)}</td></tr><tr><td>Model's read on beating the slot</td><td class="n">${c.resid_rho.toFixed(2)}</td></tr>`);
   route();
 }).catch(()=>{document.getElementById('meta').textContent='The prospect data could not be loaded. Reload the page to try again.';});
