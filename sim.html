@@ -3810,6 +3810,7 @@ const SimReplay = (() => {
     careerDraftCredit();
     const O = S.offseason, C = S.car, gone = (O.gone || []).filter((g) => careerOwns(g.pos));
     let h = `<div class="h2">🗓️ ${S.year} offseason · ${esc(S.team)}</div><p class="hint">${esc(C.hc)} runs the offseason: the transfer portal, signing day and staff hires. Here's what it means for you.</p>`;
+    h += followUI();
     h += `<div class="gm"><b>👋 Leaving your ${C.role === 'POS' ? 'room' : 'side of the ball'}</b>${gone.length ? gone.map((g) => `<div class="pl"><span>${esc(g.pos)} ${esc(g.n)}</span><span class="o">${esc(g.why)}</span></div>`).join('') : '<p class="hint">Nobody.</p>'}</div>`;
     h += `<div class="gm"><b>📰 Around the program</b><ul class="news">${S.news.slice(0, 8).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
     h += `<button class="btn primary" id="cNext" style="width:100%">➡️ On to the ${S.year + 1} season</button>`;
@@ -4564,10 +4565,48 @@ const SimReplay = (() => {
     save();
   }
   function takeJob(team) {
+    try { followCapture(team); } catch (e) { console.error(e); }
     const keepAd = S.ad.sec; S.team = team; S.roster = RR[team] ? realRoster(team, rating(team)) : fakeRoster(rating(team)); if (S.aw && S.aw.stars) delete S.aw.stars[team]; nextId = Math.max(nextId, S.nextId || 0); initTac(); autoDepth(); S.base = rosterAvgs(); const keepFund = S.prog ? S.prog.fund : 0; initProg(); S.prog.fund = Math.max(S.prog.fund, keepFund * 0.3);
     { const lu = S.lure && S.lure.team === team ? S.lure : null; if (S.contract) S.news.unshift(S.review && S.review.fired ? `💼 You collect a ${money(buyout())} buyout from your old school.` : `💼 ${team} pays your ${money(buyout())} buyout.`); initContract(lu ? lu.sal : 0); S.lure = null; }
     S.ad.sec = Math.max(55, Math.min(70, keepAd)); S.boss = null; ensureBoss(); if (S.fans) S.fans.mood = 64; if (S.pipe) for (const x of Object.values(S.pipe)) x.lv = Math.round(x.lv / 2); ensurePipes(); S.news.unshift(`✍️ ${S.coach} is the new head coach at ${team}${hcOf(team) ? `, replacing ${hcOf(team)}` : ''}.`);
   }
+  // ---- 🚚 players who follow you to a new job, and players you move on ----
+  const followCap = () => { const r = (S.car && S.car.role) || 'HC'; return r === 'HC' ? { inv: 8, push: 6 } : r === 'POS' || r === 'ST' ? { inv: 3, push: 2 } : { inv: 5, push: 3 }; };
+  function followCapture(team) {
+    const from = S.team; if (!from || from === team || !S.roster) return;
+    const rp = (S.car && S.car.rep != null) ? S.car.rep : 55, dP = (prestigeOf(team) - prestigeOf(from)) / 150; let st = new Set(); try { const d = depth(); st = new Set(SLOTS.map((x) => d[x] && d[x].st).filter(Boolean).map((q) => q.id)); } catch (e) {}
+    const L = S.roster.filter((q) => careerOwns(q.pos) && !(q.cls >= 4 && !q.rsYr))
+      .sort((a, b) => b.ovr - a.ovr).slice(0, 12).map((q) => { const loy = q.per ? q.per.loy : 11;
+        const ch = clamp(0.25 + ((q.m ?? 70) - 60) / 200 + (st.has(q.id) ? 0.1 : 0) + (rp - 50) / 300 + dP - (loy - 11) / 40 + ((S.car && S.car.role === 'HC') ? 0.05 : 0), 0.05, 0.85);
+        return { p: JSON.parse(JSON.stringify(q)), ch: +ch.toFixed(2), st: '' }; });
+    S.follow = { from, to: team, year: S.year, list: L, used: 0, pushed: 0, pushLog: [] };
+  }
+  function followInvite(i) {
+    const F = S.follow, x = F && F.list[i]; if (!x || x.st) return; const cap = followCap();
+    if (F.used >= cap.inv) return; if (S.roster.length >= ROSTER_MAX) { x.st = 'no room'; return; }
+    F.used++; if (R() < x.ch) { const q = x.p; q.id = nextId++; q.tr = true; q.follow = F.from; q.m = clamp((q.m ?? 70) + 8, 0, 100); try { setupPlayer(q); } catch (e) {} S.roster.push(q); x.st = 'joined';
+      S.news.unshift(`🚚 ${q.pos} ${q.n} follows ${S.coach} from ${F.from} to ${S.team.replace(/\.$/, '')}.`); try { autoDepth(); } catch (e) {} }
+    else { x.st = 'staying'; S.news.unshift(`🏠 ${x.p.pos} ${x.p.n} is staying at ${F.from.replace(/\.$/, '')}.`); }
+  }
+  function followPush(id) {
+    const F = S.follow; if (!F) return; const cap = followCap(); if (F.pushed >= cap.push) return;
+    const q = S.roster.find((z) => z.id === id); if (!q) return; F.pushed++; F.pushLog.push(`${q.pos} ${q.n}`);
+    S.roster = S.roster.filter((z) => z.id !== id); for (const z of S.roster) if (z.pos === q.pos) z.m = clamp((z.m ?? 70) - 2, 0, 100);
+    if (S.car && S.car.role !== 'HC' && S.car.trust != null) S.car.trust = clamp(S.car.trust - 2, 0, 100);
+    S.news.unshift(`🚪 ${q.pos} ${q.n} enters the transfer portal after a talk with the new staff.`); try { autoDepth(); } catch (e) {}
+  }
+  function followUI() {
+    const F = S.follow; if (!F || F.to !== S.team || F.year !== S.year || !S.offseason) return ''; const cap = followCap(), O = S.offseason;
+    let h = `<div class="gm"><b>🚚 Bring players with you from ${esc(F.from)}</b><p class="hint">Players you coached there who might transfer to follow you. ${cap.inv - F.used} invitation${cap.inv - F.used === 1 ? '' : 's'} left. Their odds depend on how much they like you, playing time, your reputation, the new school and their loyalty to ${esc(F.from)}.</p>`;
+    h += F.list.length ? F.list.map((x, i) => `<div class="pl" style="flex-wrap:wrap"><span>${esc(x.p.pos)} ${esc(x.p.n)} <span class="hint">${x.p.ovr} · ${esc(clsText(x.p))}</span></span><span class="o">${x.st ? (x.st === 'joined' ? '✅ joined' : x.st === 'staying' ? '❌ staying' : '⛔ ' + x.st) : `${Math.round(x.ch * 100)}% <button class="btn" data-follow="${i}" style="padding:4px 8px"${F.used >= cap.inv ? ' disabled' : ''}>📞 Invite</button>`}</span></div>`).join('') : '<p class="hint">No one eligible.</p>';
+    h += `</div>`;
+    if (O.step !== 'done') {
+      const mine = S.roster.filter((q) => careerOwns(q.pos)).sort((a, b) => a.ovr - b.ovr).slice(0, 8);
+      h += `<div class="gm"><b>🚪 Move players on at ${esc(S.team)}</b><p class="hint">Ask players at ${S.car && S.car.role !== 'HC' ? 'your positions' : 'the bottom of the roster'} to find a new school, to make room. ${cap.push - F.pushed} left. Their teammates at that position take it a little personally${S.car && S.car.role !== 'HC' ? ', and so does the head coach' : ''}.</p>${F.pushLog.length ? `<p class="hint">Moved on: ${esc(F.pushLog.join(', '))}</p>` : ''}${mine.map((q) => `<div class="pl"><span>${esc(q.pos)} ${esc(q.n)} <span class="hint">${q.ovr} · ${esc(clsText(q))}</span></span><button class="btn" data-fpush="${q.id}" style="padding:4px 8px"${F.pushed >= cap.push ? ' disabled' : ''}>Ask him to transfer</button></div>`).join('')}</div>`;
+    }
+    return h;
+  }
+  document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-follow],[data-fpush]'); if (!b || !S) return; if (b.dataset.follow != null) followInvite(+b.dataset.follow); else followPush(+b.dataset.fpush); save(); render(); });
   function jobOffers(better) {
     const order = Object.keys(S.teams).sort((a, b) => rating(b) - rating(a)); const me = order.indexOf(S.team);
     const pool = better ? order.slice(Math.max(0, me - 40), Math.max(1, me - 8)) : order.slice(Math.min(order.length - 1, me + 15), Math.min(order.length, me + 60));
@@ -6054,6 +6093,7 @@ const SimReplay = (() => {
   }
   function renderOffSteps() {
     const O = S.offseason; let h = `<div class="h2">🗓️ ${S.year} offseason · ${esc(S.team)}</div><div class="hint" style="margin:-4px 0 6px">📅 ${({ departures: 'January', staff: 'January · coaching carousel', retention: 'January · contracts', portal: 'January transfer portal window (Jan 2-16)', recruiting: 'February · national signing day', done: 'February', facilities: 'March · spring practice', summer: 'June · camps and official visits' })[O.step] || ''}</div><p class="hint">Recruiting pull: ${O.prestige}/100 (from your rating, wins, conference and NIL money). Roster: ${S.roster.length}/${ROSTER_MAX}. Most programs sign ${CLASS_LO}-${CLASS_HI} high schoolers a year plus transfers.</p>${O.trips != null && (O.step === 'portal' || O.step === 'recruiting') ? `<p class="hint">🔍 Scouting trips left: <b>${O.trips}</b>. Tap 🔍 next to a player to see him up close (ratings show as ranges until you do). Tap info for his profile.</p>` : ''}<p class="hint">💰 NIL pool for new players: ${money(O.pool)} (your ${money(budget())} budget minus current payroll). Left: <b id="dynPool">${money(O.pool - (O.commits || []).reduce((t, p) => t + askRecruit(p), 0) - spent(O.pickedPortal, O.portal, portalCost) - spent(O.pickedRec, O.recruits, askRecruit))}</b>${(O.commits || []).length ? ' (after your in-season commits)' : ''}</p>`;
+    h += followUI();
     if (O.step === 'departures') {
       h += `<div class="gm"><b>👋 Leaving the program</b>${O.gone.length ? O.gone.map((x) => `<div class="pl">${esc(x.pos)} ${esc(x.n)} <span class="hint">${esc(x.cls)} · ${esc(x.why)}</span><span class="o">${x.ovr}</span></div>`).join('') : '<p class="hint">Nobody. Everyone is back.</p>'}</div>
         ${O.draft && O.draft.length ? `<div class="gm"><b>📺 NFL Draft</b>${O.draft.map((x) => `<div class="pl">${rdTxt(x.rd)}, pick ${x.pick}: ${esc(x.pos)} ${esc(x.n)}<span class="o">${esc(x.team)}</span></div>`).join('')}</div>` : ''}
