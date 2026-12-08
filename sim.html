@@ -5704,6 +5704,16 @@ const SimReplay = (() => {
     if (!S.contract) { initContract(); save(); }
     if (S.prof && !S.prof.ageY) { S.prof.ageY = S.year; save(); }
     if (S.car && S.car.role && S.car.role !== 'HC' && !S.salFix) { S.salFix = 1; initContract(); if (S.prog) careerPlace(); save(); }
+    if (!S.followFill) { S.followFill = 1; try {
+      const last = (S.hist || [])[0], from = last && last.year === S.year ? last.team : null;
+      if (S.phase === 'offseason' && from && from !== S.team && !(S.follow && S.follow.to === S.team && S.follow.year === S.year) && RR[from]) {
+        const yrs = S.year - 2026, old = realRoster(from, rating(from)).map((q) => Object.assign(q, { cls: q.cls + yrs + 1 }))
+          .filter((q) => q.cls <= 4 && careerOwns(q.pos)).sort((a, b) => b.ovr - a.ovr).slice(0, 12);
+        const rp = (S.car && S.car.rep != null) ? S.car.rep : 55, dP = (prestigeOf(S.team) - prestigeOf(from)) / 150;
+        S.follow = { from, to: S.team, year: S.year, used: 0, pushed: 0, pushLog: [], list: old.map((q) => { q.cls = Math.max(1, q.cls - 1); const loy = q.per ? q.per.loy : 11; return { p: JSON.parse(JSON.stringify(q)), ch: +clamp(0.3 + (rp - 50) / 300 + dP - (loy - 11) / 40, 0.05, 0.8).toFixed(2), st: '' }; }) };
+        S.news.unshift(`🚚 Players from ${from.replace(/\.$/, '')} might follow you: invite them from the offseason screen.`);
+      }
+    } catch (e) { console.error(e); } save(); }
     if (!S.honFix) { S.honFix = 1; if (S.res && S.res.hon && isCareer() && S.car.role !== 'HC') { const hc = new Set((S.car.hist || []).filter((c) => c.role === 'head coach').map((c) => c.year + c.team)); S.res.hon = S.res.hon.filter((x) => hc.has(x.yr + x.team) || x.team !== S.team || careerOwns(x.pos)); } save(); }
     if (!S.standFill) { S.standFill = 1; try { const ly = S.phase === 'offseason' || S.phase === 'review' ? S.year : S.year - 1; if ((S.hist || []).some((h) => h.year === ly)) standoutsSeason(ly); } catch (e) { console.error(e); } save(); }
     if (!S.findFill) { S.findFill = 1; try {
