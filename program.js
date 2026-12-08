@@ -107,7 +107,7 @@ function pgBuild(r) {
     <div class="pg-eyebrow">${e(th.eyebrow || '')}</div>
     <h2 class="pg-title" style="font-family:'${e(th.font)}',serif;font-size:min(${size}px, ${(size / 6.2).toFixed(1)}vw);color:${pgLum(panel) < 0.12 ? panel : accT}">${th.lines.map(e).join('<br>')}</h2>
     <div class="pg-hero" style="background:${panel};border-color:${ink}"><svg aria-hidden="true" viewBox="0 0 560 250" preserveAspectRatio="xMidYMax slice">${th.svg || ''}${pgMascots(r, th)}</svg>${stamp}</div>
-    ${th.tag ? `<div class="pg-quip">“${e(th.tag)}”</div>` : ''}
+    ${th.tag ? `<div class="pg-quip">${e(th.tag)}</div>` : ''}
     <div class="pg-vs">${side(r.away, A, ca)}<div class="pg-at" style="color:${accT}">${+r.neutral ? 'vs.' : 'at'}</div>${side(r.home, H, ch)}</div>
     <div class="pg-info"><span>${e(dateL)}</span><span style="color:${accT}">Kickoff ${e(kick)} ET</span><span>${e(where)}</span></div>
     ${tp ? `<div class="pg-line-note">${e(tp.emoji)} ${e(tp.name)} on the line</div>` : ''}
