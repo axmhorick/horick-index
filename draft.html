@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="1796740829">
+<html lang="en" data-v="1796741106">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -93,6 +93,7 @@ input[type=search]{flex:1 1 220px;font:16px Inter,sans-serif;color:var(--ink);ba
     <div class="legend"><span><i style="background:var(--neon)"></i>No Name grade</span></div>
   </div>
   <div class="legend2">Colors: <span class="tier t5">great</span><span class="tier t4">good</span><span class="tier t3">average</span><span class="tier t2">below average</span><span class="tier t1">a weakness</span> <span>Report ranks are against players at his position on this board: 1st = best (for "lower is better" stats like turnover-worthy plays, 1st = fewest). Green is good, red is bad.</span></div>
+  <div class="rdleg" style="font-size:12.5px;color:var(--mut);margin:-6px 0 12px">Round chips: <span class="rdb" style="margin-left:2px">Scouts: Rd 2</span> where he's expected to be drafted (consensus big board) · <span class="rdv up">Us: Rd 1</span> the round his No Name grade is worth, when we disagree (green: we like him more, red: less) · <span class="rdb">Rd 1 · scouts &amp; us</span> we agree.</div>
   <div class="list" id="list"></div>
 
   <details class="method" id="method">
@@ -170,10 +171,10 @@ function tstat(p){
 // (his spot on our overall board, same cut-offs), shown when it differs: green = value pick, red = likely over-drafted.
 const RCUT=[32,64,100,135,176,220,257];
 const rdOf=n=>{if(!n||n>=1000)return 0;const i=RCUT.findIndex(c=>n<=c);return i<0?0:i+1;};
-function rdChips(p){const r=rdOf(p.b),v=rdOf(p.ov);
-  let h=r?`<span class="rdb${r===1?' r1':''}" title="Projected round from his consensus big board rank (#${p.b})">Rd ${r}</span>`:`<span class="rdb fa" title="Outside the top 257 on the consensus board">Undrafted FA</span>`;
-  if(v!==r&&!(v===0&&r===0)){const better=(v||8)<(r||8);h+=`<span class="rdv ${better?'up':'dn'}" title="The round his No Name grade is worth (No. ${p.ov} on our board)">${v?'value Rd '+v:'value: undrafted'}</span>`;}
-  return h;}
+function rdChips(p){const r=rdOf(p.b),v=rdOf(p.ov),t=n=>n?'Rd '+n:'undrafted';
+  if(v===r)return `<span class="rdb${r===1?' r1':''}${r?'':' fa'}" title="Scouts (consensus big board #${p.b<1000?p.b:'—'}) and the No Name grade agree">${r?'Rd '+r:'Undrafted'} · scouts &amp; us</span>`;
+  const better=(v||8)<(r||8);
+  return `<span class="rdb${r===1?' r1':''}${r?'':' fa'}" title="Where scouts expect him to go: consensus big board #${p.b<1000?p.b:'—'}">Scouts: ${t(r)}</span><span class="rdv ${better?'up':'dn'}" title="The round his No Name grade is worth (No. ${p.ov} on our board)">Us: ${t(v)}</span>`;}
 function card(p,showPos){
   const pcomps=(p.pc||[]).map(c=>`<div class="comp"><span>${esc(c[0])} <em>${c[1]}, pick ${c[2]}</em></span><b class="${PC(c[3],1)}">${c[3]}${c[4]?'*':''}</b></div>`).join('');
   const U=!!p.u;
@@ -220,7 +221,7 @@ function render(){
   if(s){rows=BASE.filter(p=>p.n.toLowerCase().includes(s)||p.s.toLowerCase().includes(s)).sort((a,b)=>ALL?(a.pg!=null?b.pg-a.pg:a.r-b.r):b.g-a.g);head=`Search: ${rows.length} player${rows.length===1?'':'s'}`;desc=`${ALL?'Freshmen and sophomores, by how they have played this season':'Draft-eligible prospects, highest grade first'}. The left column shows each player's position.`;}
   else if(cur==='BOARD'){rows=ALL?BASE.slice().sort((a,b)=>a.pg!=null&&b.pg!=null?b.pg-a.pg:a.r-b.r||a.p.localeCompare(b.p)):BASE.slice().sort((a,b)=>a.ov-b.ov);const n=ALL?rows.length:Math.min(rows.length,BOARDN);rows=rows.slice(0,n);
     head=ALL?`Not draft eligible: ${n} freshmen and sophomores`:`The No Name Big Board: top ${n}`;
-    desc=ALL?'Freshmen and sophomores with 400+ snaps this season. Not in the 2027 draft and no draft grade. Tap a player for his file.':`Every draft-eligible prospect in one order, by the No Name grade. The tag under each name is his rank at his position. The gold chip is the round he's projected to go in (from the consensus big board); a second chip shows the round his No Name grade is worth when it's different: green means a value pick, red means he's likely to go earlier than he's worth. The position tabs go 100 deep. Tap a player for his file.`;}
+    desc=ALL?'Freshmen and sophomores with 400+ snaps this season. Not in the 2027 draft and no draft grade. Tap a player for his file.':`Every draft-eligible prospect in one order, by the No Name grade. The tag under each name is his rank at his position. Round chips: "Scouts" is where he's expected to be drafted (consensus big board), "Us" is the round his No Name grade is worth when that's different. The position tabs go 100 deep. Tap a player for his file.`;}
   else{rows=BASE.filter(p=>p.p===cur).sort((a,b)=>a.r-b.r);const nm=POS.find(p=>p[0]===cur)[1];
     head=ALL?`${nm}: ${rows.length} not draft eligible`:`${nm}: top ${rows.length}`;
     desc=ALL?`Freshmen and sophomores with 400+ snaps this season, by how they have played this season${cur==='QB'?' (run-heavy option QBs last)':''}. Not in the 2027 draft and no draft grade. Tap a player for his file.`:`Ranked by the No Name grade; "No Name #" is his spot on the overall Big Board. Tap a player for his file.`;}
