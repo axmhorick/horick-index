@@ -10,7 +10,7 @@ import sys
 V = '1'
 LOADER = ("function openMatchup(r) { // 📖 game program (program.js in the repo root)\n"
           "  if (window.pgOpen) return window.pgOpen(r);\n"
-          "  const s = document.createElement('script'); s.src = (/\\/private\\//.test(location.pathname) ? '../' : '') + 'program.js?v=" + V + "';\n"
+          "  const s = document.createElement('script'); s.src = (/\\/private\\//.test(location.pathname) ? '../' : '') + 'program.js?v=' + Math.floor(Date.now() / 3e5);\n"
           "  s.onload = () => window.pgOpen && window.pgOpen(r); document.head.append(s);\n}\n")
 def cut(s, a, b):
     i = s.index(a); j = s.index(b, i); return s[:i] + s[j:]

@@ -15,7 +15,7 @@ let pgArtLoad = null;
 function pgLoadArt() {
   if (window.PROGRAM_ART) return Promise.resolve();
   if (pgArtLoad) return pgArtLoad;
-  pgArtLoad = new Promise((res) => { const s = document.createElement('script'); s.src = (/\/private\//.test(location.pathname) ? '../' : '') + 'program_art.js?v=3'; s.onload = res; s.onerror = res; document.head.append(s); setTimeout(res, 2500); });
+  pgArtLoad = new Promise((res) => { const s = document.createElement('script'); s.src = (/\/private\//.test(location.pathname) ? '../' : '') + 'program_art.js?v=' + Math.floor(Date.now() / 3e5); s.onload = res; s.onerror = res; document.head.append(s); setTimeout(res, 2500); });
   return pgArtLoad;
 }
 function pgFonts(extra) {
