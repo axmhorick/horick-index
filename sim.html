@@ -560,6 +560,31 @@ const SimEngine = (() => {
     return { kind: 'comp', yards: Math.round(y), fumble: r() < 0.011 };
   }
 
+  // ---- special teams plans (Dec 8): read from team.stp when a team carries one (the dynasty's teams); none = old behavior
+  const STP = (t) => (t && t.stp) || {};
+  function stFgMax(O) { return { safe: 45, long: 57 }[STP(O).fg] || 52; }
+  function stFake(g, O, k) {
+    const f = STP(O).fake; if (!f || f === 'never') return k;
+    let ch = f === 'gutsy' ? (g.togo <= 5 && g.ball >= 25 && g.ball <= 75 ? 0.16 : 0) : (g.togo <= 3 && g.ball >= 30 && g.ball <= 65 ? 0.07 : 0);
+    if (k === 'field_goal') ch *= g.togo <= 3 ? 0.6 : 0;
+    if (!ch || g.rng() >= ch) return k;
+    g.fakeNote = k === 'punt' ? 1 : 2; return g.rng() < 0.5 ? 'outside_run' : 'short_pass';
+  }
+  function stPuntRet(g, dside, r) {
+    const pr = STP(g[dside]).pr;
+    if (pr === 'fair') return 'fair'; if (pr === 'return') return r() < 0.12 ? 'fair' : 'return';
+    if (pr === 'block' && g.togo >= 6 && r() < 0.6) return 'block';
+    return r() < 0.38 ? 'fair' : 'return';
+  }
+  function stPuntGross(g, side, gross, r) {
+    const pu = STP(g[side]).punt;
+    if (pu === 'distance') return gross + 2;
+    if (pu === 'directional') return gross - 3;
+    if (pu === 'pin' && g.ball >= 42 && g.ball <= 66) return Math.round(90 - g.ball + r() * 9 - 2);
+    return gross;
+  }
+  const stPuntRetF = (g, side) => ({ distance: 1.2, directional: 0.6, pin: 0.8 })[STP(g[side]).punt] || 1;
+  const stKoF = (g, k, rv, dir) => (dir ? 0.7 : 1) * (STP(g[rv]).kr === 'attack' ? 1.12 : 1);
   function fgProb(g, side) {
     const dist = 100 - g.ball + 17, st = g[side].st || 0;
     return Math.max(0.03, Math.min(0.99, 1.02 - Math.max(0, dist - 22) * 0.019 + st * 0.03 - (dist > 50 ? (dist - 50) * 0.03 : 0)));
@@ -641,18 +666,20 @@ const SimEngine = (() => {
   function aiKick(g) {
     const k = g.ko.kicker, diff = g.score[k] - g.score[other(k)];
     if (g.qtr >= 4 && g.clock < 240 && diff < 0 && diff >= -16 && g.ko.from === 35) return 'ko_onside';
-    if (g.rng() < 0.015 && g.ko.from === 35) return 'ko_onside'; // the surprise onside
+    const SP = STP(g[k]); if (g.rng() < ({ never: 0, gambler: 0.05 }[SP.onside] ?? 0.015) && g.ko.from === 35) return 'ko_onside'; // the surprise onside
+    if (SP.ko === 'squib' && g.rng() < 0.85) return 'ko_squib'; if (SP.ko === 'direct') { g.koDir = 1; return 'ko_deep'; }
     if ((g[other(k)].st || 0) - (g[k].st || 0) > 1.5 && g.rng() < 0.35) return 'ko_squib';
     return 'ko_deep';
   }
   function aiRecv(g) {
     const k = g.ko.kicker, diff = g.score[k] - g.score[other(k)];
-    return g.qtr >= 4 && g.clock < 240 && diff < 0 && diff >= -16 ? 'ko_hands' : 'ko_return';
+    return g.qtr >= 4 && g.clock < 240 && diff < 0 && diff >= -16 ? 'ko_hands' : STP(g[other(k)]).kr === 'safe' ? 'ko_kneel' : 'ko_return';
   }
   function resolveKick(g, kc, rc) {
     const r = g.rng, k = g.ko.kicker, rv = other(k), K = g[k], R = g[rv], from = g.ko.from;
     if (!['ko_deep', 'ko_squib', 'ko_onside'].includes(kc)) kc = aiKick(g);
     if (!['ko_return', 'ko_kneel', 'ko_hands'].includes(rc)) rc = aiRecv(g);
+    const dirK = g.koDir; g.koDir = 0;
     const entry = { q: g.qtr, clock: g.clock, dd: from === 20 ? 'Free kick' : 'Kickoff', off: K.name, play: OFF_PLAYS[kc].label, def: DEF_CALLS[rc].label, side: k,
       offKey: kc, defKey: rc, down: 0, togo: 0, ball0: from, yards: 0, retSide: rv, retRole: 'SLOT', type: 'play' };
     g.ko = null;
@@ -664,13 +691,13 @@ const SimEngine = (() => {
       if (r() < p) { entry.res = 'ko_onside_rec'; entry.type = 'turnover'; entry.text = `${K.name} ONSIDE KICK... RECOVERED by ${K.name}!`; g.log.push(entry); tick(g, 4); if (!g.over) startPossession(g, k, spot, null); return entry; }
       entry.res = 'ko_onside_lost'; entry.text = `${K.name} tries the onside kick; ${R.name} recovers.`; return done(100 - spot, 4);
     }
-    if (r() < 0.02 && kc === 'ko_deep') { entry.res = 'ko_oob'; entry.text = `${K.name} kicks it out of bounds. ${R.name} takes over at the 35.`; return done(35, 0); }
+    if (r() < (dirK ? 0.07 : 0.02) && kc === 'ko_deep') { entry.res = 'ko_oob'; entry.text = `${K.name} kicks it out of bounds. ${R.name} takes over at the 35.`; return done(35, 0); }
     // where it lands, from the receiving team's view (≤0 = in the end zone)
     const land = kc === 'ko_squib' ? Math.round(14 + r() * 14) : Math.round(100 - (from + 57 + r() * 14 + stK * 1.2));
     if (kc === 'ko_deep' && (land <= -2 || (rc === 'ko_kneel' && land <= 0))) { entry.res = 'ko_tb'; entry.text = `${K.name} kicks deep into the end zone. Touchback.`; return done(25, 0); }
     if (kc === 'ko_deep' && rc === 'ko_kneel' && land <= 25) { entry.res = 'ko_fc'; entry.text = `${K.name} kicks to the ${Math.max(1, land)}. Fair catch: ${R.name} starts at the 25.`; return done(25, 0); }
     const muff = r() < (kc === 'ko_squib' ? 0.03 : 0.009);
-    let ry = Math.round(rexp(r, (kc === 'ko_squib' ? 9 : 19) * (1 + 0.07 * (stR - stK))) * (r() < 0.008 ? 2.6 : 1));
+    let ry = Math.round(rexp(r, (kc === 'ko_squib' ? 9 : 19) * (1 + 0.07 * (stR - stK)) * stKoF(g, k, rv, dirK)) * (r() < 0.008 ? 2.6 : 1));
     const catchAt = Math.max(-4, land);
     if (muff) { const spot = Math.max(1, catchAt + Math.round(r() * 6)); entry.res = 'ko_fumble'; entry.type = 'turnover'; entry.text = `${K.name} kicks off... FUMBLE on the return! ${K.name} recovers!`; g.log.push(entry); tick(g, 6); if (!g.over) startPossession(g, k, 100 - spot, null); return entry; }
     const end = catchAt + ry;
@@ -695,8 +722,8 @@ const SimEngine = (() => {
         : (g.togo <= 2 && g.ball >= 40) || (late && lead < 0) || (g.togo <= 1 && g.ball >= 30);
       if (g.ot && lead < 0 && fgDist > 0) { if (lead >= -3 && fgDist <= 50) return 'field_goal'; }
       else if (goForIt && !(fgDist <= 45 && g.togo > 2 && (!late || lead >= -3))) {/* go */}
-      else if (fgDist <= 52 && (!late || lead >= -3)) return 'field_goal';
-      else if (!goForIt) return 'punt';
+      else if (fgDist <= stFgMax(O) && (!late || lead >= -3)) return stFake(g, O, 'field_goal');
+      else if (!goForIt) return stFake(g, O, 'punt');
     }
     const P = O.plan, sk = sitKey(g);
     if (P && P.script && P.script[sk] && !(late && Math.abs(lead) > 0) && r() < (P.stick ?? 0.7)) { const c = P.script[sk]; if (c !== 'qb_sneak' || g.togo <= 3) return c; }
@@ -757,9 +784,10 @@ const SimEngine = (() => {
     const dd = `${['', '1st', '2nd', '3rd', '4th'][g.down]} & ${g.togo >= 100 - g.ball ? 'goal' : g.togo} at ${yl()}`;
     const entry = { q: g.qtr, clock: g.clock, dd, off, play: OFF_PLAYS[play].label, def: DEF_CALLS[defCall].label, side,
       offKey: play, defKey: defCall, down: g.down, togo: g.togo, ball0: g.ball, lead: g.score[side] - g.score[dside], yards: 0, res: '' };
+    if (g.fakeNote) { entry.play = (g.fakeNote === 2 ? 'Fake field goal: ' : 'Fake punt: ') + entry.play; entry.fake = 1; g.fakeNote = 0; }
     let secs = 30;
     if (play === 'punt') { // punt + return. g.retCall: 'return' | 'fair' | 'block' (receiving team's choice)
-      const RS = g[dside], ret = g.retCall || (r() < 0.38 ? 'fair' : 'return'); g.retCall = null;
+      const RS = g[dside], ret = g.retCall || stPuntRet(g, dside, r); g.retCall = null;
       const stK = g[side].st || 0, stR = RS.st || 0;
       entry.res = 'punt'; entry.retCall = ret; entry.retSide = dside; entry.retRole = 'SLOT'; entry.type = 'play'; S.punts++;
       if (r() < (ret === 'block' ? 0.07 : 0.006)) { // blocked
@@ -768,7 +796,7 @@ const SimEngine = (() => {
         else { entry.text = `${off} punt is BLOCKED! ${RS.name} takes over at the ${spot >= 50 ? 'their own ' + (100 - spot) : 'opp ' + spot}.`; g.log.push(entry); tick(g, 8); if (!g.over) changePoss(g, dside, 100 - spot, null); }
         return entry;
       }
-      const gross = Math.round(38 + r() * 12 + stK * 1.5 - (ret === 'block' ? 2 : 0));
+      const gross = stPuntGross(g, side, Math.round(38 + r() * 12 + stK * 1.5 - (ret === 'block' ? 2 : 0)), r);
       let nb = g.ball + gross;
       if (nb >= 100) { entry.text = `${off} punts into the end zone. Touchback.`; g.log.push(entry); tick(g, 10); if (!g.over) changePoss(g, dside, 20, null); return entry; }
       const deep = nb >= 90; // inside their 10: let it go / fair catch
@@ -780,7 +808,7 @@ const SimEngine = (() => {
         g.log.push(entry); tick(g, 10); if (!g.over) changePoss(g, dside, 100 - nb, null); return entry;
       }
       if (r() < 0.022) { entry.res = 'punt_muff'; entry.text = `${off} punts ${gross} yards. MUFFED on the return! ${off} recovers!`; entry.type = 'turnover'; g.log.push(entry); tick(g, 10); if (!g.over) startPossession(g, side, nb, null); return entry; }
-      let ry = Math.round(rexp(r, 8.5 * (1 + 0.08 * (stR - stK))) * (r() < 0.045 ? 3.5 : 1));
+      let ry = Math.round(rexp(r, 8.5 * (1 + 0.08 * (stR - stK)) * stPuntRetF(g, side)) * (r() < 0.045 ? 3.5 : 1));
       const recv = 100 - nb; // receiver's yard line
       if (recv + ry >= 100) { entry.res = 'punt_td'; entry.yards = 100 - recv; entry.text = `${off} punts ${gross} yards. Returned ${100 - recv} yards for a TOUCHDOWN!`; g.log.push(entry); score(g, dside, 7, `${RS.name} punt return TD`); tick(g, 14); if (!g.over) kickoff(g, dside, 35); return entry; }
       entry.yards = ry; entry.res = 'punt_ret';
@@ -3381,7 +3409,7 @@ const SimReplay = (() => {
       const d = depth(), ro = {};
       const pl = (p) => p ? { n: p.n, num: p.num, c: clsText(p), bb: p.bb || (p.ovr >= 92 ? 40 : p.ovr >= 88 ? 150 : 0), note: '' } : null;
       for (const s of SLOTS) { const x = pl(d[s].st); if (!x) continue; const b = pl(d[s].bk); if (b && b.n !== x.n) x.b = b; const c = pl(d[s].th); if (c && x.b && c.n !== x.n && c.n !== x.b.n) x.t3 = c; ro[s] = x; } // third string rotates in too
-      obj.roster = ro; engStyle(obj);
+      obj.roster = ro; engStyle(obj); stApply(obj);
     }
     return obj;
   }
@@ -3625,12 +3653,12 @@ const SimReplay = (() => {
   // ==== 🧗 Coaching career: start as a position coach or coordinator and climb (Dec 7) ====
   const CAR_OFF = ['QB', 'RB', 'WR', 'TE', 'OT', 'IOL'], CAR_DEF = ['EDGE', 'DT', 'LB', 'CB', 'S'];
   const isCareer = () => !!(S && S.car && S.car.role !== 'HC');
-  const carSide = () => !S.car ? null : S.car.role === 'OC' ? 'off' : S.car.role === 'DC' ? 'def' : S.car.grp ? (OFFG.includes(S.car.grp) ? 'off' : 'def') : null;
-  const careerOwns = (pos) => !isCareer() ? true : S.car.role === 'POS' ? grpOf(pos) === S.car.grp : (S.car.role === 'OC' ? CAR_OFF : CAR_DEF).includes(pos);
+  const carSide = () => !S.car ? null : S.car.role === 'OC' ? 'off' : S.car.role === 'DC' ? 'def' : S.car.role === 'ST' ? 'st' : S.car.grp ? (OFFG.includes(S.car.grp) ? 'off' : 'def') : null;
+  const careerOwns = (pos) => !isCareer() ? true : S.car.role === 'POS' ? grpOf(pos) === S.car.grp : S.car.role === 'ST' ? (pos === 'K' || pos === 'P') : (S.car.role === 'OC' ? CAR_OFF : CAR_DEF).includes(pos);
   const careerR = () => Math.round(clamp(55 + S.car.rep * 0.38 + profPos(), 50, 96));
-  const myHours = () => (S.car.role === 'POS' ? 20 : 30) + (S.car.focus === 'rec' ? 12 : 0) + Math.round(profHours() / 2);
+  const myHours = () => (S.car.role === 'POS' || S.car.role === 'ST' ? 20 : 30) + (S.car.focus === 'rec' ? 12 : 0) + Math.round(profHours() / 2);
   const roleTxt = (c) => { c = c || S.car; return c.role === 'HC' ? 'head coach' : c.role === 'POS' ? PGRP[c.grp].toLowerCase() + ' coach' : STAFF_ROLES[c.role].toLowerCase(); };
-  const carFocus = () => S.car.role === 'POS' ? { tech: ['🛠️ Technique', 'Drill fundamentals: your players develop faster.'], film: ['🎞️ Film study', 'Prep for this opponent: a small edge on game day.'], energy: ['🔥 Energy', 'Keep the room fired up: morale and effort go up.'], rec: ['📞 Recruiting', 'More time on the road: 12 extra recruiting hours.'] }
+  const carFocus = () => S.car.role === 'ST' ? ST_FOCUS : S.car.role === 'POS' ? { tech: ['🛠️ Technique', 'Drill fundamentals: your players develop faster.'], film: ['🎞️ Film study', 'Prep for this opponent: a small edge on game day.'], energy: ['🔥 Energy', 'Keep the room fired up: morale and effort go up.'], rec: ['📞 Recruiting', 'More time on the road: 12 extra recruiting hours.'] }
     : { plan: ['📋 Game plan', 'Build the plan for this opponent: a real edge for your side on game day.'], install: ['🧩 Install', 'Your scheme gets learned faster.'], young: ['🌱 Young players', 'Extra reps for freshmen and sophomores on your side.'], rec: ['📞 Recruiting', '12 extra recruiting hours.'] };
   function careerStart(v) {
     if (!v || v === 'HC') { S.car = { role: 'HC', rep: 60, hist: [] }; return; }
@@ -3649,12 +3677,12 @@ const SimReplay = (() => {
   }
   function careerSnap() { S.car.base = {}; for (const p of S.roster) if (careerOwns(p.pos)) S.car.base[p.id] = p.ovr; S.car.dev = 0; }
   function careerAdj() {
-    const pa = profAdj(); if (!isCareer() || !S.car) return pa;
+    const pa = profAdj(); if (!isCareer() || !S.car || S.car.role === 'ST') return pa;
     const f = S.car.focus, v = S.car.role === 'POS' ? (f === 'film' ? 0.3 : 0) : (f === 'plan' ? 0.4 + (careerR() - 70) / 40 : 0);
     return carSide() === 'off' ? { off: v + pa.off, def: pa.def } : { off: pa.off, def: v + pa.def };
   }
   function careerWeek(mg, res) {
-    if (!isCareer()) return; const f = S.car.focus, mine = S.roster.filter((p) => careerOwns(p.pos)), t = (careerR() - 65) / 300;
+    if (!isCareer()) return; careerGameReport(mg, res); careerDrillWeek(); const f = S.car.focus, mine = S.roster.filter((p) => careerOwns(p.pos)), t = (careerR() - 65) / 300;
     if (S.rec) S.rec.my = 0;
     for (const p of mine) {
       let ch = 0; if (f === 'tech') ch = 0.1 + t + (S.prof && S.prof.type === 'dev' ? 0.04 : 0); else if (f === 'young' && p.cls <= 2) ch = 0.14 + t;
@@ -3669,21 +3697,21 @@ const SimReplay = (() => {
     if (!L.some(([k]) => k === tab)) tab = 'home';
     return L;
   }
-  const careerSchemeOk = (side) => !isCareer() || (S.car.role !== 'POS' && (/^o/.test(side) ? 'off' : 'def') === carSide());
+  const careerSchemeOk = (side) => !isCareer() || (S.car.role !== 'POS' && S.car.role !== 'ST' && (/^o/.test(side) ? 'off' : 'def') === carSide());
   const sideRank = (side) => { const L = Object.entries(S.teams).filter(([, T]) => T.w + T.l > 0).map(([n, T]) => [n, (side === 'off' ? T.pf : T.pa) / (T.w + T.l)]).sort((a, b) => side === 'off' ? b[1] - a[1] : a[1] - b[1]); const i = L.findIndex(([n]) => n === S.team); return i < 0 ? null : { rk: i + 1, v: L[i][1], n: L.length }; };
   function careerCard() {
     if (!isCareer()) return ''; const C = S.car;
     return `<div class="gm" style="margin-bottom:8px"><b>🧗 ${esc(S.coach)}, ${esc(roleTxt())}</b><div class="hint">Working for head coach ${esc(C.hc)} · year ${C.yrs} at ${esc(S.team)} · your staff rating ${careerR()}</div><div class="hint" style="margin:4px 0 2px">⭐ Reputation: ${Math.round(C.rep)}/100 · ${C.rep >= 80 ? 'head coaching material' : C.rep >= 65 ? 'a rising name' : C.rep >= 50 ? 'getting noticed' : 'paying your dues'}</div>${meter2(C.rep)}</div>`;
   }
   function careerWeekUI() {
-    const C = S.car, F = carFocus(), mine = S.roster.filter((p) => careerOwns(p.pos)).sort((a, b) => b.ovr - a.ovr), sr2 = carSide() ? sideRank(carSide()) : null;
+    const C = S.car, F = carFocus(), mine = S.roster.filter((p) => careerOwns(p.pos)).sort((a, b) => b.ovr - a.ovr), sr2 = carSide() && carSide() !== 'st' ? sideRank(carSide()) : null;
     const gain = (p) => { const b = C.base && C.base[p.id]; return b != null && p.ovr > b ? ` <span style="color:var(--good)">+${p.ovr - b}</span>` : ''; };
-    return `<div class="gm"><b>🧑‍🏫 Your week: ${esc(C.role === 'POS' ? PGRP[C.grp] + ' room' : (C.role === 'OC' ? 'the offense' : 'the defense'))}</b>
+    return `<div class="gm"><b>🧑‍🏫 Your week: ${esc(C.role === 'POS' ? PGRP[C.grp] + ' room' : (C.role === 'OC' ? 'the offense' : C.role === 'ST' ? 'special teams' : 'the defense'))}</b>
       ${C.role !== 'POS' && sr2 ? `<div class="hint">Your ${carSide() === 'off' ? 'offense scores' : 'defense allows'} ${sr2.v.toFixed(1)} points a game: No. ${sr2.rk} of ${sr2.n}.</div>` : ''}
       <div class="hint" style="margin-top:4px">This week's focus</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0">${Object.entries(F).map(([k, [l]]) => `<button class="btn${C.focus === k ? ' primary' : ''}" data-cfocus="${k}" style="padding:8px">${l}</button>`).join('')}</div>
       <p class="hint">${esc(F[C.focus] ? F[C.focus][1] : '')} ${C.dev ? `Your players have gained ${C.dev} rating point${C.dev > 1 ? 's' : ''} from your work this season.` : ''}</p>
       <div class="hint">${C.role === 'POS' ? 'Your players' : 'Your top players'}</div>${mine.slice(0, C.role === 'POS' ? 10 : 8).map((p) => `<div class="pl"><span>${esc(p.pos)} <a class="pf" data-pf="${p.id}">${esc(p.n)}</a>${statusIcons(p)}</span><span class="o">${p.ovr}${gain(p)}</span></div>`).join('')}
-      <p class="hint">🎯 Recruiting: ${myHours()} hours a week of your own for ${esc(C.role === 'POS' ? PGRP[C.grp].toLowerCase() : C.role === 'OC' ? 'offensive' : 'defensive')} prospects (Recruiting tab); the rest of the staff works the other positions. ${esc(C.hc)} runs practice, the depth chart, discipline, the budget${C.role === 'POS' ? ' and calls every play' : ` and the ${carSide() === 'off' ? 'defense' : 'offense'}`}.</p></div>`;
+      <p class="hint">🎯 Recruiting: ${myHours()} hours a week of your own for ${esc(C.role === 'POS' ? PGRP[C.grp].toLowerCase() : C.role === 'OC' ? 'offensive' : 'defensive')} prospects (Recruiting tab); the rest of the staff works the other positions. ${esc(C.hc)} runs practice, the depth chart, discipline, the budget${C.role === 'POS' || C.role === 'ST' ? ' and calls every play' : ` and the ${carSide() === 'off' ? 'defense' : 'offense'}`}.</p>${careerExtrasUI()}</div>`;
   }
   // ---- December: your review, the job market, the head coach's fate ----
   function careerReview() {
@@ -3694,8 +3722,9 @@ const SimReplay = (() => {
     const mine = S.roster.filter((p) => careerOwns(p.pos)), gains = mine.filter((p) => C.base && C.base[p.id] != null).map((p) => p.ovr - C.base[p.id]), avg = gains.length ? gains.reduce((a, b) => a + b, 0) / gains.length : 0;
     add(clamp((avg - (C.role === 'POS' ? 1 : 0.3)) * 2.5, -4, 6), `player development (${avg >= 0 ? '+' : ''}${avg.toFixed(1)} a player)`);
     const hon = mine.filter((p) => (p.hon || []).some((x) => x.startsWith(String(S.year)))).length; if (hon) add(Math.min(8, hon * 2.5), `${hon} of your players won honors`);
-    if (C.role !== 'POS') { const r = sideRank(carSide()); if (r) add(clamp((r.n / 3 - r.rk) / 8, -6, 7), `your ${carSide() === 'off' ? 'offense' : 'defense'} ranked No. ${r.rk} nationally`); }
-    const com = S.rec ? S.rec.board.filter((p) => p.st === 'me' && careerOwns(p.pos)) : []; if (com.length) add(Math.min(5, com.reduce((t, p) => t + (p.stars >= 5 ? 1.5 : p.stars === 4 ? 0.8 : 0.3), 0)), `${com.length} commit${com.length > 1 ? 's' : ''} at your positions`);
+    careerRevExtras(add);
+    if (C.role !== 'POS' && C.role !== 'ST') { const r = sideRank(carSide()); if (r) add(clamp((r.n / 3 - r.rk) / 8, -6, 7), `your ${carSide() === 'off' ? 'offense' : 'defense'} ranked No. ${r.rk} nationally`); }
+    const com = S.rec ? S.rec.board.filter((p) => p.st === 'me' && careerOwnsP(p)) : []; if (com.length) add(Math.min(5, com.reduce((t, p) => t + (p.stars >= 5 ? 1.5 : p.stars === 4 ? 0.8 : 0.3), 0)), `${com.length} commit${com.length > 1 ? 's' : ''} at your positions`);
     add(1.5, 'another year of experience');
     const rep0 = C.rep; C.rep = clamp(Math.round(C.rep + d), 0, 100);
     // the head coach: fired, hired away or staying
@@ -3748,12 +3777,14 @@ const SimReplay = (() => {
     let h = `<div class="h2">🏁 ${S.year} season review</div><div class="big">${esc(S.team)} ${T.w}-${T.l}</div><p>${esc(rv.result)} · Final rank: ${T.rank <= 25 ? '#' + T.rank : 'unranked'} · 🏆 National champion: <b>${esc(rv.champion)}</b></p>
       <div class="gm"><b>🧗 Your year as ${esc(roleTxt())}</b>${cr.lines.map((l) => `<div>${esc(l)}</div>`).join('')}<div class="hint" style="margin:6px 0 2px">Reputation: ${cr.rep0} → ${cr.rep}</div>${meter2(cr.rep)}</div>`;
     if (cr.hcNews) h += `<div class="gm"><b>🧢 Head coach news</b><p>${esc(cr.hcNews)}</p></div>`;
-    h += `<div class="gm"><b>📞 The job market</b>${cr.offers.length ? cr.offers.map((o, i) => `<button class="btn${o.role === 'HC' ? ' primary' : ''}" data-cjob="${i}" style="width:100%;margin:4px 0;text-align:left">✍️ ${esc(offerTxt(o))} <span class="hint">(${esc(confOf(o.team))})</span></button>`).join('') : '<p class="hint">No calls this year. Keep building your name: develop players, win and recruit.</p>'}
+    h += careerRetentionUI();
+    h += `<div class="gm"><b>📞 The job market</b>${cr.offers.length ? cr.offers.map((o, i) => `<button class="btn${o.role === 'HC' ? ' primary' : ''}" data-cjob="${i}"${o.fail ? ' disabled' : ''} style="width:100%;margin:4px 0;text-align:left">${o.fail ? '❌' : '✍️'} ${esc(offerTxt(o))} <span class="hint">(${esc(confOf(o.team))}${o.fail ? ', went another direction' : ', interview'})</span></button>`).join('') : '<p class="hint">No calls this year. Keep building your name: develop players, win and recruit.</p>'}
       ${cr.out ? '' : `<button class="btn" id="cStay" style="width:100%;margin-top:6px">🏠 Stay at ${esc(S.team)}</button>`}
-      <p class="hint">Bigger position jobs come first, then coordinator jobs (often at a smaller school), then Group of 5 head coaching jobs, then the Power 4. Take a head coaching job and you run the whole program from then on.</p></div>`;
+      <p class="hint">Every job starts with an interview. Bigger position jobs come first, then coordinator jobs (often at a smaller school), then Group of 5 head coaching jobs, then the Power 4. Take a head coaching job and you run the whole program from then on.</p></div>`;
     if (C.hist.length > 1) h += `<details class="sec"><summary>📜 Your coaching career</summary>${C.hist.map((x) => `<div class="pl"><span>${x.year} · ${esc(x.team)} · ${esc(x.role)}</span><span class="o">${esc(x.rec)} · ⭐${x.rep}</span></div>`).join('')}</details>`;
     box.innerHTML = h;
-    box.querySelectorAll('[data-cjob]').forEach((b) => b.onclick = () => { careerMove(cr.offers[+b.dataset.cjob]); startOffseason(); save(); render(); });
+    box.querySelectorAll('[data-cjob]').forEach((b) => b.onclick = () => careerInterview(cr, +b.dataset.cjob));
+    box.querySelectorAll('[data-cret]').forEach((b) => b.onclick = () => { const [id, k] = b.dataset.cret.split(':'); careerRetain(+id, k); render(); });
     { const b = $('cStay'); if (b) b.onclick = () => { startOffseason(); save(); render(); }; }
   }
   function careerAutoOff() { // the head coach runs the offseason: transfers, signing day, open staff jobs
@@ -3764,17 +3795,18 @@ const SimReplay = (() => {
     for (const k of Object.keys(STAFF_ROLES)) {
       if (P.staff[k]) continue;
       const mySide = C.role === 'POS' && (OFFG.includes(C.grp) ? 'OC' : 'DC') === k;
-      if (mySide && C.rep >= 45 && R() < 0.45 + (C.rep - 45) / 60) {
+      if (mySide && C.rep >= 45 && R() < 0.45 + (C.rep - 45) / 60 + ((C.trust ?? 50) - 50) / 150) {
         C.role = k; C.grp = null; C.focus = 'plan'; careerPlace();
         S.news.unshift(`⬆️ ${C.hc} promotes ${S.coach} to ${STAFF_ROLES[k].toLowerCase()}.`);
         mail({ from: `${C.hc} (head coach)`, ic: '⬆️', subj: 'You\'re my new coordinator', body: `The ${STAFF_ROLES[k].toLowerCase()} job opened up and it's yours. You'll run that side of the ball and call its plays.`, cat: 'staff' });
         continue;
       }
-      const o = promoteOpts(k).filter((c) => !c.me)[0]; if (o) promote(k, o.id); if (!P.staff[k]) P.staff[k] = mkCoach(k, staffLvl(S.team) + gauss() * 4);
+      const o = k === 'ST' ? null : promoteOpts(k).filter((c) => !c.me)[0]; if (o) promote(k, o.id); if (!P.staff[k]) P.staff[k] = mkCoach(k, staffLvl(S.team) + gauss() * 4);
     }
     O.carDone = 1; save();
   }
   function renderCareerOff() {
+    careerDraftCredit();
     const O = S.offseason, C = S.car, gone = (O.gone || []).filter((g) => careerOwns(g.pos));
     let h = `<div class="h2">🗓️ ${S.year} offseason · ${esc(S.team)}</div><p class="hint">${esc(C.hc)} runs the offseason: the transfer portal, signing day and staff hires. Here's what it means for you.</p>`;
     h += `<div class="gm"><b>👋 Leaving your ${C.role === 'POS' ? 'room' : 'side of the ball'}</b>${gone.length ? gone.map((g) => `<div class="pl"><span>${esc(g.pos)} ${esc(g.n)}</span><span class="o">${esc(g.why)}</span></div>`).join('') : '<p class="hint">Nobody.</p>'}</div>`;
@@ -3853,6 +3885,184 @@ const SimReplay = (() => {
     if (P.type === 'ceo') { S.prog.boost = clamp(S.prog.boost + 1, 0, 100); if (!isCareer() && S.phase === 'regular' && S.wi % 4 === 0) S.ad.sec = clamp(S.ad.sec + 1, 0, 100); }
     if (P.alma && P.alma === S.team && S.fans && S.fans.mood < 75 && S.wi % 2 === 0) S.fans.mood += 1;
   }
+
+
+  // ==== 🦶 Special teams plans + the position coach's job (Dec 8) ====
+  const ST_OPTS = {
+    ko: ['🦵 Kickoffs', { deep: ['Deep', 'Kick for touchbacks: returns start at the 25 but nothing big comes back.'], squib: ['Squib', 'Low line drive: no long returns, but they start around the 30-35.'], direct: ['Directional', 'Kick to a corner, away from their best returner: shorter returns, more kicks out of bounds.'] }],
+    onside: ['🎲 Surprise onside kicks', { never: ['Never', 'Play it straight.'], normal: ['Rarely', 'About one in 70 kickoffs, when it might catch them napping.'], gambler: ['Gambler', 'About one in 20: steal a possession, or hand them a short field.'] }],
+    kr: ['🏃 Kick returns', { attack: ['Attack', 'Bring everything out: bigger returns, a few more bad decisions.'], smart: ['Smart', 'Return what you can; take the touchback when it is deep.'], safe: ['Take the touchback', 'Start at the 25 every time. No muffs, no big plays.'] }],
+    punt: ['🦶 Punting', { distance: ['Distance', 'Max hang and length: more field flipped, more return yards allowed.'], directional: ['Directional', 'Kick it toward the sideline: 3 yards shorter, returns cut almost in half.'], pin: ['Pin them deep', 'From midfield, aim inside the 10: shorter punts, and some roll into the end zone.'] }],
+    pr: ['🧤 Punt returns', { return: ['Return', 'Field and return almost everything.'], smart: ['Smart', 'Return when there is room; fair catch otherwise.'], fair: ['Fair catch', 'Safe hands: no muffs, no returns.'], block: ['Set up the block', 'Send the house on long 4th downs: more blocks, no return when it misses.'] }],
+    fg: ['🎯 Field goal range', { safe: ['45 yards', 'Only kick from close: punt or go for it beyond the 28.'], normal: ['52 yards', 'A normal range.'], long: ['57 yards', 'Trust the leg from long range: more points and more misses.'] }],
+    fake: ['🎭 Fakes', { never: ['Never', 'Kick when it is time to kick.'], situational: ['Situational', 'A fake punt or field goal on 4th and short now and then (about 7%).'], gutsy: ['Gutsy', 'Fakes on 4th and 5 or less, about one in six.'] }],
+    prac: ['⏱️ Special teams practice', { light: ['Light', 'More time for offense and defense (+0.1), a weaker kicking game.'], normal: ['Normal', 'A normal share of practice.'], heavy: ['Heavy', 'A sharper kicking game, less time for offense and defense (-0.15).'] }],
+  };
+  const ST_DEF = { ko: 'deep', onside: 'normal', kr: 'smart', punt: 'distance', pr: 'smart', fg: 'normal', fake: 'never', prac: 'normal' };
+  const stPlan = () => { if (!S.stp) S.stp = Object.assign({}, ST_DEF); return S.stp; };
+  const stCanEdit = () => !isCareer() || S.car.role === 'ST';
+  const kp = (pos) => { const d = depth(); const x = d[pos] && d[pos].st; return x ? x.ovr : 60; };
+  function stUnit() { // special teams strength on the engine's scale (about -2 to +2)
+    const P = stPlan(), C = S.car; let v = (sr('ST') - 70) / 14 + (kp('K') - 72) / 24 + (kp('P') - 72) / 30 + ({ light: -0.35, heavy: 0.4 }[P.prac] || 0);
+    if (isCareer() && C.role === 'ST' && ['cover', 'ret', 'kick'].includes(C.focus)) v += 0.35;
+    if (isCareer() && C.role === 'POS' && C.unit) v += 0.15 * (careerR() - 70) / 10;
+    return v;
+  }
+  function stApply(obj) { obj.st = +(((obj.st || 0) * 0.5) + stUnit()).toFixed(2); obj.stp = Object.assign({}, stPlan()); }
+  const stPracCost = () => ({ light: -0.1, heavy: 0.15 })[stPlan().prac] || 0;
+  // season tallies from your games, from the engine's play log
+  function stTrack(g, gm) {
+    const me = gm.h === S.team ? 'home' : gm.a === S.team ? 'away' : null; if (!me) return;
+    if (!S.stt || S.stt.year !== S.year) S.stt = { year: S.year, fgm: 0, fga: 0, kr: [0, 0], kc: [0, 0], pr: [0, 0], pc: [0, 0], pnet: [0, 0], td: 0, tda: 0, blk: 0, blka: 0, muf: 0, fake: [0, 0], g: 0, units: {} };
+    const T = S.stt; T.g++;
+    for (const e of g.log) {
+      if (e.offKey === 'field_goal' && e.side === me) { T.fga++; if (/GOOD\./.test(e.text || '') && !/NO GOOD/.test(e.text || '')) T.fgm++; }
+      if (e.res === 'ko_ret') { if (e.retSide === me) { T.kr[0] += e.yards; T.kr[1]++; } else { T.kc[0] += e.yards; T.kc[1]++; } }
+      if (e.res === 'ko_td' || e.res === 'punt_td') { if (e.retSide === me) T.td++; else T.tda++; }
+      if (e.res === 'punt_block') { if (e.side === me) T.blka++; else T.blk++; }
+      if ((e.res === 'punt_muff' || e.res === 'ko_fumble') && e.retSide === me) T.muf++;
+      if ((e.res === 'punt' || e.res === 'punt_ret') && e.side === me) { const m = /punts (\d+)/.exec(e.text || ''); if (m) { T.pnet[0] += +m[1] - (e.res === 'punt_ret' ? e.yards || 0 : 0); T.pnet[1]++; } }
+      if (e.res === 'punt_ret') { if (e.retSide === me) { T.pr[0] += e.yards || 0; T.pr[1]++; } else { T.pc[0] += e.yards || 0; T.pc[1]++; } }
+      if (e.fake && e.side === me) { T.fake[1]++; if ((e.yards || 0) >= e.togo) T.fake[0]++; }
+    }
+  }
+  const avg = (a, d) => (a && a[1] ? a[0] / a[1] : d);
+  function stGrade() { // 0-100, 50 = average
+    const T = S.stt; if (!T || T.year !== S.year || !T.g) return null;
+    const fg = T.fga ? T.fgm / T.fga : 0.78;
+    let v = 50 + (fg - 0.78) * 60 + (avg(T.kr, 21) - 21) * 1.2 - (avg(T.kc, 21) - 21) * 1.2 + (avg(T.pnet, 38) - 38) * 1.5 + (avg(T.pr, 8) - 8) * 1.2 - (avg(T.pc, 8) - 8) * 1.2
+      + (T.td * 6 - T.tda * 6 + T.blk * 5 - T.blka * 5 - T.muf * 4) * 12 / Math.max(6, T.g);
+    return Math.round(clamp(v, 5, 98));
+  }
+  function stReport() {
+    const T = S.stt, gr = stGrade(); if (!T || T.year !== S.year || !T.g) return '<p class="hint">No games yet this season: the report fills in after your first game.</p>';
+    const r = (l, v) => `<div class="pl"><span>${l}</span><span class="o">${v}</span></div>`;
+    return `<div class="hint" style="margin-top:6px">📊 Season report · special teams grade ${gr}/100</div>${meter2(gr)}` + r('Field goals', `${T.fgm}/${T.fga}`) + r('Kick return average', avg(T.kr, 0).toFixed(1)) + r('Kick return average allowed', avg(T.kc, 0).toFixed(1)) + r('Net punting', avg(T.pnet, 0).toFixed(1)) + r('Punt return average', avg(T.pr, 0).toFixed(1)) + r('Punt return average allowed', avg(T.pc, 0).toFixed(1)) + r('Return TDs (for / against)', `${T.td} / ${T.tda}`) + r('Blocked punts (for / against)', `${T.blk} / ${T.blka}`) + r('Muffs lost', T.muf) + (T.fake[1] ? r('Fakes converted', `${T.fake[0]}/${T.fake[1]}`) : '');
+  }
+  function stPanel() {
+    const P = stPlan();
+    return `<div class="gm"><b>🦶 Special teams${S.prog && S.prog.staff.ST ? ' · ' + esc(S.prog.staff.ST.n) : ''}</b><div class="hint">Unit strength ${stUnit() >= 0 ? '+' : ''}${stUnit().toFixed(2)} (coordinator ${sr('ST')}, kicker ${kp('K')}, punter ${kp('P')}, practice time). Your plan is used every game, simmed or played.</div>
+      ${Object.entries(ST_OPTS).map(([k, [lab, o]]) => `<div class="hint" style="margin-top:8px">${lab}</div><select data-stp="${k}" style="width:100%">${Object.entries(o).map(([v, [l]]) => `<option value="${v}"${P[k] === v ? ' selected' : ''}>${l}</option>`).join('')}</select><div class="hint" style="font-size:11.5px">${esc(o[P[k]][1])}</div>`).join('')}
+      ${stReport()}</div>`;
+  }
+  const ST_FOCUS = { cover: ['🛡️ Coverage', 'Lane discipline and tackling in space: fewer return yards allowed.'], ret: ['🏃 Return game', 'Blocking schemes for your returners: bigger returns.'], kick: ['🎯 Kicking reps', 'Extra work for the kicker and punter.'], rec: ['📞 Recruiting', '12 extra recruiting hours.'] };
+  // position coach: drills, the head coach's trust, game grades, the portal, territory, a special teams unit, interviews, draft picks
+  const DRILLS = {
+    QB: { read: ['📖 Progressions', ['DEC', 'IQ']], acc: ['🎯 Ball placement', ['ACC']], pocket: ['🧱 Pocket movement', ['POC', 'AGI']] },
+    RB: { vision: ['👀 Vision and cuts', ['VIS', 'ELU']], contact: ['💥 Contact balance', ['BTK', 'STR']], pro: ['🛡️ Pass protection', ['PBK']] },
+    WR: { press: ['🥊 Releases vs press', ['REL']], tree: ['🌳 Route tree', ['RTE']], hands: ['🧤 Hands', ['HND']] },
+    TE: { block: ['🧱 Blocking', ['BLK', 'STR']], seam: ['📏 Seam routes', ['RTE', 'HND']] },
+    OL: { pass: ['🧱 Pass sets', ['PBK', 'TEC']], combo: ['🤝 Combination blocks', ['RBK', 'STR']] },
+    DL: { rush: ['⚡ Pass-rush moves', ['PRS']], hands: ['✋ Hand fighting and shed', ['BSH', 'STR']] },
+    LB: { fit: ['🎯 Gap fits and tackling', ['TKL', 'PUR']], zone: ['🧠 Zone drops', ['COV', 'IQ']] },
+    DB: { press: ['🥊 Press technique', ['COV', 'AGI']], ball: ['🙌 Ball skills', ['BAL']], tackle: ['🎯 Open-field tackling', ['TKL']] },
+  };
+  const UNITS = { kr: 'kick return', pr: 'punt return', kc: 'kickoff coverage', pc: 'punt coverage', fg: 'field goal and PAT' };
+  function careerExtrasInit() { const C = S.car; if (!C) return; if (C.trust == null) C.trust = 50; if (C.role === 'POS' && !C.unit) C.unit = pickOne(Object.keys(UNITS)); if (C.role === 'POS' && !C.drill) C.drill = Object.keys(DRILLS[C.grp])[0]; if (C.terr === undefined) C.terr = null; if (!C.nfl) C.nfl = []; }
+  const careerOwnsP = (p) => careerOwns(p.pos) || !!(isCareer() && S.car.terr && p.hs === S.car.terr);
+  const terrOpts = () => { const st = stOf(S.team); return Object.keys(ST_LL).sort((a, b) => stDist(st, a) - stDist(st, b)).slice(0, 7); };
+  function careerGameReport(mg, res) {
+    const C = S.car; careerExtrasInit(); C.msg = null;
+    if (!mg || !res || !mg.res) return;
+    const d = depth(), st = new Set(SLOTS.map((x) => d[x].st).filter(Boolean).map((p) => p.id)), mine = S.roster.filter((p) => careerOwns(p.pos) && (st.has(p.id) || (p.gp || 0) > 0)).filter((p) => st.has(p.id)).slice(0, 8);
+    const home = mg.h === S.team, my = home ? mg.res[1] : mg.res[0], th = home ? mg.res[0] : mg.res[1];
+    const grades = mine.map((p) => ({ id: p.id, n: p.n, pos: p.pos, g: Math.round(clamp(58 + (p.ovr - 70) * 0.7 + (res === 'W' ? 4 : -3) + clamp((my - th) / 6, -4, 4) + gauss() * 8, 30, 96)) })).sort((a, b) => b.g - a.g);
+    C.last = { wk: S.wi, opp: home ? mg.a : mg.h, res, grades };
+    if (C.lobby && !C.lobby.done) { const x = grades.find((q) => q.id === C.lobby.id); if (x) { C.lobby.done = 1; if (x.g >= 70) { C.trust = clamp(C.trust + 6, 0, 100); C.rep = clamp(C.rep + 0.5, 0, 100); } else if (x.g < 60) C.trust = clamp(C.trust - 5, 0, 100); } }
+    if (grades.length) {
+      const top = grades[0], low = grades[grades.length - 1], av = grades.reduce((t, x) => t + x.g, 0) / grades.length;
+      C.trust = clamp(C.trust + (av >= 72 ? 2 : av < 58 ? -2 : 0) + (res === 'W' ? 1 : 0), 0, 100);
+      if (R() < 0.6) mail({ from: `${C.hc} (head coach)`, ic: '📋', subj: `Film review: ${C.last.opp}`, body: `${av >= 70 ? 'Good week from your guys.' : av < 58 ? 'Not good enough from your room.' : 'Mixed bag.'} ${top.pos} ${top.n} graded out at ${top.g}${grades.length > 1 ? `; ${low.pos} ${low.n} has to be better (${low.g})` : ''}.`, cat: 'staff' });
+    }
+  }
+  function careerDrillWeek() {
+    const C = S.car; if (C.role !== 'POS' || !C.drill) return; const D2 = DRILLS[C.grp][C.drill]; if (!D2) return;
+    const t = (careerR() - 65) / 300;
+    for (const p of S.roster.filter((q) => careerOwns(q.pos) && q.at)) {
+      if (R() >= 0.16 + t) continue; const k = pickOne(D2[1].filter((a) => p.at[a] != null && p.at[a] < 20)); if (!k) continue;
+      p.at[k]++; const o = ovrOf(p); if (o > (p.pa ?? 99)) { p.at[k]--; continue; } if (o > p.ovr) { p.ovr = o; C.dev = (C.dev || 0) + 1; }
+    }
+  }
+  function careerLobby(id) {
+    const C = S.car, p = byId(id); if (!p) return; const key = S.year * 100 + S.wi; if (C.lobbyWk === key) { C.msg = 'You already went to the head coach this week.'; return; }
+    const o = S.order[p.pos], d = depth(), n = SLOTS.filter((x) => GROUP[x] === p.pos).length, i = o.indexOf(p.id); if (i < n) { C.msg = `${p.n} is already starting.`; return; }
+    const cur = byId(o[n - 1]); C.lobbyWk = key;
+    const ch = clamp(0.25 + (C.trust - 50) / 100 + (p.ovr - (cur ? cur.ovr : 60)) / 15, 0.05, 0.9);
+    if (R() < ch) { o.splice(i, 1); o.splice(n - 1, 0, p.id); C.lobby = { id: p.id }; C.msg = `${C.hc} agreed: ${p.n} starts this week${cur ? ' over ' + cur.n : ''}. If he plays well, your word counts for more.`; p.m = clamp((p.m ?? 70) + 6, 5, 100); }
+    else { C.trust = clamp(C.trust - 1, 0, 100); C.msg = `${C.hc} heard you out, but ${cur ? cur.n : 'the starter'} keeps the job for now.`; }
+    save();
+  }
+  function careerExtrasUI() {
+    const C = S.car; careerExtrasInit(); let h = '';
+    h += `<div class="hint" style="margin-top:8px">🤝 ${esc(C.hc)}'s trust in you: ${Math.round(C.trust)}/100</div>${meter2(C.trust)}`;
+    if (C.msg) { h += `<p class="hint">💬 ${esc(C.msg)}</p>`; }
+    if (C.role === 'POS') {
+      const o = DRILLS[C.grp];
+      h += `<div class="hint" style="margin-top:8px">🏋️ Individual period drill</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0">${Object.entries(o).map(([k, [l, at]]) => `<button class="btn${C.drill === k ? ' primary' : ''}" data-cdrill="${k}" style="padding:8px" title="Builds ${at.map((a) => ATTR_LAB[a] || a).join(' and ')}">${l}</button>`).join('')}</div><p class="hint">Builds ${o[C.drill][1].map((a) => (ATTR_LAB[a] || a).toLowerCase()).join(' and ')} for your players a little every week.</p>`;
+      const d = depth(), n = (pos) => SLOTS.filter((x) => GROUP[x] === pos).length;
+      const bench = S.roster.filter((p) => careerOwns(p.pos) && !p.inj && S.order[p.pos] && S.order[p.pos].indexOf(p.id) >= n(p.pos) && S.order[p.pos].indexOf(p.id) < n(p.pos) + 2).sort((a, b) => b.ovr - a.ovr).slice(0, 3);
+      if (bench.length) h += `<div class="hint" style="margin-top:8px">🗣️ Fight for your guys (once a week)</div>${bench.map((p) => `<div class="pl"><span>${esc(p.pos)} ${esc(p.n)} <span class="hint">${p.ovr}</span></span><button data-clobby="${p.id}" style="padding:4px 8px">Push to start</button></div>`).join('')}`;
+      h += `<p class="hint">🦶 You also run the ${UNITS[C.unit]} unit: your rating sharpens it${stGrade() != null ? `, and the special teams grade this season is ${stGrade()}` : ''}.</p>`;
+    }
+    if (C.last && C.last.grades.length) h += `<div class="hint" style="margin-top:8px">📋 Game grades vs ${esc(C.last.opp)} (${C.last.res})</div>${C.last.grades.map((x, i) => `<div class="pl"><span>${i === 0 ? '⭐ ' : ''}${esc(x.pos)} ${esc(x.n)}</span><span class="o" style="color:${x.g >= 75 ? 'var(--good)' : x.g < 58 ? 'var(--bad)' : 'inherit'}">${x.g}</span></div>`).join('')}`;
+    h += `<div class="hint" style="margin-top:8px">📍 Recruiting territory: you recruit every position in this state too</div><select data-cterr="1" style="width:100%"><option value="">None (position only)</option>${terrOpts().map((x) => `<option${C.terr === x ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
+    if (C.nfl.length) h += `<p class="hint">🏈 NFL draft picks you've coached: ${C.nfl.length} (${esc(C.nfl.slice(-3).map((x) => x.n).join(', '))})</p>`;
+    if (C.role === 'ST') h += stPanel();
+    return h;
+  }
+  function careerRevExtras(add) {
+    const C = S.car; careerExtrasInit(); const gr = stGrade();
+    const mine = S.roster.filter((p) => careerOwns(p.pos)); C.coachedTeam = S.team; C.coachedN = mine.map((p) => p.n);
+    C.pendNfl = mine.filter((p) => p.cls >= 4 && !p.rsYr && projRound(p)).map((p) => ({ n: p.n, pos: p.pos, rd: projRound(p) })); // credited even if you take another job
+    if (C.role === 'ST' && gr != null) add(clamp((gr - 50) / 6, -6, 7), `special teams grade ${gr}`);
+    if (C.role === 'POS' && gr != null) add(clamp((gr - 50) / 20, -1.5, 2), `your ${UNITS[C.unit]} unit (special teams grade ${gr})`);
+    if (C.trust >= 70) add(1.5, `${C.hc} trusts you (${Math.round(C.trust)})`); else if (C.trust < 35) add(-1.5, `${C.hc} doesn't trust your judgment (${Math.round(C.trust)})`);
+  }
+  function careerRetentionUI() {
+    const C = S.car, d = depth(), st = new Set(SLOTS.map((x) => d[x].st).filter(Boolean).map((p) => p.id));
+    const L = S.roster.filter((p) => careerOwns(p.pos) && p.cls <= 3 && !st.has(p.id) && (p.ovr >= 64 || (p.m ?? 70) < 60)).sort((a, b) => b.ovr - a.ovr).slice(0, 4);
+    if (!L.length) return '';
+    return `<div class="gm"><b>🚪 Keep your room together</b><p class="hint">December: backups think about the transfer portal. Sit down with each one once. A promise of a bigger role works best but costs you with ${esc(C.hc)} if he doesn't agree; NIL help depends on his trust in you.</p>${L.map((p) => { const risk = (p.m ?? 70) < 55 ? 'high' : (p.m ?? 70) < 70 ? 'medium' : 'low'; return `<div class="pl" style="display:block;padding:6px 0"><div><b>${esc(p.pos)} ${esc(p.n)}</b> <span class="hint">${p.ovr} · ${clsText(p)} · morale ${Math.round(p.m ?? 70)} · portal risk ${risk}</span></div>${p.met === S.year ? `<div class="hint">✔️ ${esc(p.metTxt || 'You talked.')}</div>` : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button data-cret="${p.id}:pt">🗣️ Promise a bigger role</button><button data-cret="${p.id}:dev">📈 Development plan</button><button data-cret="${p.id}:nil">💰 Ask for NIL help</button></div>`}</div>`; }).join('')}</div>`;
+  }
+  function careerRetain(id, kind) {
+    const C = S.car, p = byId(id); if (!p || p.met === S.year) return; p.met = S.year;
+    if (kind === 'pt') { p.m = clamp((p.m ?? 70) + 25, 5, 100); C.trust = clamp(C.trust - 3, 0, 100); p.metTxt = 'You promised him a bigger role. He is staying, for now.'; }
+    else if (kind === 'dev') { if (R() < 0.65) { p.m = clamp((p.m ?? 70) + 14, 5, 100); p.metTxt = 'He bought into the plan.'; } else { p.m = clamp((p.m ?? 70) - 3, 5, 100); p.metTxt = 'He wants to play now, not later.'; } }
+    else { if (C.trust >= 55 || R() < 0.3) { p.m = clamp((p.m ?? 70) + 20, 5, 100); p.metTxt = `${C.hc} got him NIL help. He is staying.`; } else { p.m = clamp((p.m ?? 70) + 4, 5, 100); p.metTxt = `${C.hc} said no to more NIL money.`; } }
+    save();
+  }
+  function careerDraftCredit() {
+    const O = S.offseason, C = S.car; careerExtrasInit(); if (!O || O.carNfl) return; O.carNfl = 1;
+    const same = C.coachedTeam === S.team, coached = new Set(C.coachedN || []);
+    const mine = same ? (O.draft || []).filter((x) => coached.has(x.n)) : (C.pendNfl || []); for (const x of mine) C.nfl.push({ n: x.n, pos: x.pos, rd: x.rd, yr: S.year });
+    if (mine.length) { C.rep = clamp(C.rep + Math.min(5, mine.length * 1.5), 0, 100); S.news.unshift(`🏈 Draft résumé: ${mine.length} of your ${same ? '' : 'former '}players ${same ? 'were' : 'are headed to the'} ${same ? 'drafted' : 'draft'} (${mine.map((x) => x.n).join(', ')}). Reputation +${Math.min(5, mine.length * 1.5)}.`); }
+    const lost = same ? (O.gone || []).filter((x) => coached.has(x.n) && /portal|transfer/i.test(x.why) && x.ovr >= 70) : [];
+    if (lost.length) { C.rep = clamp(C.rep - lost.length, 0, 100); S.news.unshift(`🚪 Your room lost ${lost.map((x) => x.n).join(', ')} to the transfer portal. Reputation −${lost.length}.`); }
+    save();
+  }
+  // job interviews: three questions, scored against what the school wants
+  const IVQ = [
+    ['How will you recruit?', ['Own our backyard: in-state and regional kids first', 'Go national for the best players at my position', 'Build through the transfer portal']],
+    ['What will your players say about you?', ['He develops guys: they leave better than they came', 'He demands a lot and holds everyone accountable', 'He cares about them as people first']],
+    ['Why this job?', ['It is a step up and I am ready for it', 'I believe in what this program is building', 'The people: I know and trust this staff and administration']],
+  ];
+  function careerInterview(cr, i) {
+    const o = cr.offers[i]; const pick = (q) => Math.floor(seeded('iv:' + o.team + ':' + q)() * 3);
+    const v = `<div class="h2">🗣️ Interview: ${esc(offerTxt(o))}</div><p class="hint">${esc(o.team)} wants to hear from you before it makes an offer. Answer three questions; your reputation (${Math.round(S.car.rep)}) and ${esc(S.car.hc)}'s word for you (trust ${Math.round(S.car.trust ?? 50)}) count too.</p>`
+      + IVQ.map(([q, a], k) => `<div class="gm"><b>${esc(q)}</b>${a.map((x, j) => `<label style="display:block;margin:4px 0"><input type="radio" name="iv${k}" value="${j}"> ${esc(x)}</label>`).join('')}</div>`).join('')
+      + `<button class="btn primary" id="ivGo" style="width:100%">✍️ Finish the interview</button><button class="btn" id="ivBack" style="width:100%;margin-top:6px">↩️ Back to the job market</button>`;
+    box.innerHTML = v;
+    $('ivBack').onclick = () => render();
+    $('ivGo').onclick = () => {
+      const ans = IVQ.map((_, k) => { const x = box.querySelector(`input[name=iv${k}]:checked`); return x ? +x.value : -1; });
+      if (ans.some((x) => x < 0)) { alertMsg('Answer all three questions.'); return; }
+      const hits = ans.filter((x, k) => x === pick(k)).length, up = o.role === 'HC' ? 0.12 : 0;
+      const pr = clamp(0.3 + hits * 0.17 + (S.car.rep - 60) / 90 + ((S.car.trust ?? 50) - 50) / 250 - up, 0.08, 0.95);
+      if (R() < pr) { S.news.unshift(`🗣️ ${S.coach} nailed the interview at ${o.team} (${hits} of 3 answers hit what they wanted).`); careerMove(o); startOffseason(); save(); render(); }
+      else { o.fail = 1; S.news.unshift(`🗣️ ${o.team} went another direction after interviewing ${S.coach}.`); save(); render(); }
+    };
+  }
+  function alertMsg(m) { const el = box.querySelector('#ivMsg') || (() => { const x = document.createElement('p'); x.id = 'ivMsg'; x.className = 'hint'; x.style.color = 'var(--bad)'; box.appendChild(x); return x; })(); el.textContent = m; }
 
   // ---- athletic director ----
   function projWins() { let w = 0; for (const wk of S.sched) { const g = myGame(wk); if (!g) continue; const m = expMargin(g); w += g.h === S.team ? phi(m / 14) : 1 - phi(m / 14); } return w; }
@@ -4062,7 +4272,7 @@ const SimReplay = (() => {
   }
   function recAct(id, kind) {
     const p = S.rec.board.find((x) => x.id === id); if (!p || (p.st !== 'open' && !(p.st === 'me' && !p.signed && ['lock', 'visit', 'home'].includes(kind))) || p.wk[kind]) return 'Already done this week.';
-    if (isCareer() && STAFFREC) { if (careerOwns(p.pos)) return ''; if (S.rec.used + COST[kind] > hours()) return 'Not enough recruiting hours left this week.'; } else if (isCareer()) { if (!careerOwns(p.pos)) return `Another assistant recruits ${p.pos}s. You recruit ${S.car.role === 'POS' ? PGRP[S.car.grp].toLowerCase() : S.car.role === 'OC' ? 'offensive' : 'defensive'} prospects.`; if ((S.rec.my || 0) + COST[kind] > myHours()) return 'You\'re out of recruiting hours this week.'; S.rec.my = (S.rec.my || 0) + COST[kind]; } else if (S.rec.used + COST[kind] > hours()) return 'Not enough recruiting hours left this week.';
+    if (isCareer() && STAFFREC) { if (careerOwnsP(p)) return ''; if (S.rec.used + COST[kind] > hours()) return 'Not enough recruiting hours left this week.'; } else if (isCareer()) { if (!careerOwnsP(p)) return `Another assistant recruits ${p.pos}s. You recruit ${S.car.role === 'POS' ? PGRP[S.car.grp].toLowerCase() : S.car.role === 'OC' ? 'offensive' : 'defensive'} prospects.`; if ((S.rec.my || 0) + COST[kind] > myHours()) return 'You\'re out of recruiting hours this week.'; S.rec.my = (S.rec.my || 0) + COST[kind]; } else if (S.rec.used + COST[kind] > hours()) return 'Not enough recruiting hours left this week.';
     if (kind === 'offer') { if (p.off) return 'Already offered.'; if (S.rec.offers >= 60) return 'You are out of offers (60 a year).'; p.off = true; S.rec.offers++; p.mi += 6; }
     const eff = ({ 5: 0.8, 4: 0.9, 3: 1.15, 2: 1.4 })[p.stars]; // lower-rated prospects commit faster
     if (kind === 'promise') { if (!p.off) return 'Offer him first.'; if (p.promise) return 'Already promised.'; p.promise = 1; p.mi += p.pref === 'Playing time' ? 20 : 12; }
@@ -4182,7 +4392,7 @@ const SimReplay = (() => {
   const revCap = () => +(REV_CAP0 * Math.pow(1.04, S.year - 2025)).toFixed(1);
   const POSV = { QB: 2.2, OT: 1.3, EDGE: 1.3, WR: 1.15, CB: 1.15, DT: 1.05, IOL: 0.95, S: 0.95, LB: 0.9, RB: 0.85, TE: 0.85, K: 0.3, P: 0.25 };
   const value = (p) => +(0.02 * Math.exp((p.ovr - 60) / 8) * (POSV[p.pos] || 1)).toFixed(2);
-  const STAFF_ROLES = { OC: 'Offensive coordinator', DC: 'Defensive coordinator', RC: 'Recruiting coordinator', SD: 'Scouting director', SC: 'Strength & conditioning', PD: 'Player development' };
+  const STAFF_ROLES = { OC: 'Offensive coordinator', DC: 'Defensive coordinator', RC: 'Recruiting coordinator', SD: 'Scouting director', SC: 'Strength & conditioning', PD: 'Player development', ST: 'Special teams coordinator' };
   const FAC = { weight: '🏋️ Weight room & training', stadium: '🏟️ Stadium & game day', recruit: '🏠 Recruiting lounge', academic: '📚 Academic center' };
   const staffSal = (r) => +(0.25 + Math.pow(Math.max(0, r - 55), 2) / 520).toFixed(2);
   const staffPool = () => +(6 + nilOf(S.team) * 0.2).toFixed(1);
@@ -4210,7 +4420,7 @@ const SimReplay = (() => {
   function progAdj() { // points this week's preparation, staff, morale, fatigue and home crowd add to your team
     if (!S.prog) return { off: 0, def: 0 };
     const P = S.prog, prep = { full: 1.0, balanced: 0.5, walk: 0 }[P.prac.int] + (P.prac.focus === 'scout' ? 0.6 : P.prac.focus === 'young' ? -0.3 : 0);
-    const common = (prep + (teamMorale() - 65) / 15 - P.fat / 20 + (myHomeGame() ? (P.fac.stadium - 3) * 0.3 : 0) + bowlPrep()) / 2;
+    const common = (prep + (teamMorale() - 65) / 15 - P.fat / 20 + (myHomeGame() ? (P.fac.stadium - 3) * 0.3 : 0) + bowlPrep() - stPracCost()) / 2;
     const t = tacAdj(), lp = S.lure && S.lure.now ? 2 : 0; const ca = careerAdj(); return { off: (sr('OC') - 70) / 8 + common + t.off - lp + ca.off, def: -(sr('DC') - 70) / 8 - common + t.def + lp - ca.def }; // an interim coach costs you
   }
   const injMult = () => (!S.prog ? 1 : ({ full: 1.6, balanced: 1, walk: 0.6 })[S.prog.prac.int] * (1 - (sr('SC') - 70) / 100) * (1 - 0.06 * (S.prog.fac.weight - 1)) * (1 + S.prog.fat / 100));
@@ -4316,13 +4526,13 @@ const SimReplay = (() => {
   function staffCarousel() { // good assistants get poached after good seasons
     const out = [], T = TM(S.team);
     for (const [k, c] of Object.entries(S.prog.staff)) {
-      if (!c) continue; c.yrs++; c.r = clamp(c.r + (R() < 0.5 ? 1 : 0), 45, 97);
+      if (!c || c.me) continue; c.yrs++; c.r = clamp(c.r + (R() < 0.5 ? 1 : 0), 45, 97);
       const pr = c.r >= 78 ? (c.r - 76) / 40 + (T.w >= 10 ? 0.12 : 0) : 0;
       if (R() < pr) { const job = pickOne(Object.keys(S.teams).filter((t) => t !== S.team)); out.push(`${STAFF_ROLES[k]} ${c.n} left to become the head coach at ${job}.`); treeAdd(c.n, k, job, c.r); S.prog.staff[k] = null; }
     }
     if (!S.prog.pos) S.prog.pos = realStaffFor(S.team).pos;
     for (const c of S.prog.pos.slice()) {
-      c.yrs = (c.yrs || 0) + 1; if (R() < 0.5) c.r = Math.min(97, c.r + 1);
+      if (c.me) continue; c.yrs = (c.yrs || 0) + 1; if (R() < 0.5) c.r = Math.min(97, c.r + 1);
       const pp = c.r >= 76 ? (c.r - 74) / 45 + (T.w >= 10 ? 0.08 : 0) : 0.03;
       if (R() < pp) { const job = pickOne(Object.keys(S.teams).filter((t) => t !== S.team)); out.push(`${PGRP[c.grp]} coach ${c.n} left to become the ${['QB', 'RB', 'WR', 'TE', 'OL'].includes(c.grp) ? 'offensive' : 'defensive'} coordinator at ${job}.`); treeAdd(c.n, '', job, c.r, c.grp); S.prog.pos = S.prog.pos.filter((x) => x !== c); }
     }
@@ -4822,7 +5032,7 @@ const SimReplay = (() => {
   function realStaffFor(team) { // the staff you inherit: real names wherever we have them
     const L = (RS[team] && RS[team].st) || [], base = staffLvl(team), has = (k) => L.find((s) => s[2].includes(k));
     const roles = {}, used = new Set();
-    for (const [k, e] of [['OC', has('OC') || has('COC')], ['DC', has('DC') || has('CDC')], ['RC', has('RC') || has('AHC')], ['SC', has('SC')]]) if (e && !used.has(e[0])) { used.add(e[0]); roles[k] = realCoach(k, team, base + (k === 'OC' || k === 'DC' ? 3 : 0), e); }
+    for (const [k, e] of [['OC', has('OC') || has('COC')], ['DC', has('DC') || has('CDC')], ['RC', has('RC') || has('AHC')], ['SC', has('SC')], ['ST', has('ST')]]) if (e && !used.has(e[0])) { used.add(e[0]); roles[k] = realCoach(k, team, base + (k === 'OC' || k === 'DC' ? 3 : 0), e); }
     const pos = [];
     for (const g of Object.keys(PGRP)) {
       const c = L.filter((s) => s[2].includes(g) && !pos.some((p) => p.n === s[0])).slice(0, PWANT[g]);
@@ -4852,10 +5062,10 @@ const SimReplay = (() => {
     const P = S.prog, [kind, id] = key.split(':'), c = kind === 'pos' ? P.pos.find((x) => x.id === +id) : P.staff[id];
     if (!c) { cview = null; return '<p class="hint">That coach is gone.</p>'; }
     const isPos = kind === 'pos', fx = isPos ? `Teaches ${PGRP[c.grp].toLowerCase()}: each offseason his players gain about ${((c.r - 65) / 18).toFixed(1)} overall ${c.r >= 65 ? 'more' : 'less'} than average, and offered recruits at his spots warm up a little ${c.rec >= 65 ? 'faster' : 'slower'} every week.`
-      : ({ OC: 'Runs the offense: every point of rating above 70 adds about an eighth of a point to your offense each game.', DC: 'Runs the defense: every point above 70 takes about an eighth of a point off what you allow.', RC: `Runs recruiting: sets your weekly recruiting hours (${hours()}).`, SC: 'Strength & conditioning: fewer injuries and less fatigue.', PD: 'Player development: faster offseason growth for everyone.', SD: 'Scouting: how quickly the fog of war lifts on recruits and transfers.' })[id];
+      : ({ OC: 'Runs the offense: every point of rating above 70 adds about an eighth of a point to your offense each game.', DC: 'Runs the defense: every point above 70 takes about an eighth of a point off what you allow.', RC: `Runs recruiting: sets your weekly recruiting hours (${hours()}).`, SC: 'Strength & conditioning: fewer injuries and less fatigue.', PD: 'Player development: faster offseason growth for everyone.', SD: 'Scouting: how quickly the fog of war lifts on recruits and transfers.', ST: 'Runs special teams: kickoffs, punts, returns, field goals and fakes. Every point above 70 sharpens the kicking game.' })[id];
     const bar = (lab, v) => `<div class="arow"><span>${lab}</span><span class="av ${acol(Math.round((v - 40) / 3))}">${v}</span></div>`;
     return `<div class="gm"><div style="display:flex;justify-content:space-between;gap:8px"><div><div class="big">${esc(c.n)}</div><div class="hint">${esc(c.title || (isPos ? PGRP[c.grp] : STAFF_ROLES[id]))}${isPos ? '' : ' · ' + esc(STAFF_ROLES[id])}</div></div><button class="btn" data-cclose="1" style="padding:4px 10px">✕</button></div>
-      <div class="attrs" style="margin-top:8px">${isPos ? bar('Teaching', c.r) + bar('Recruiting', c.rec) : bar(({ OC: 'Play-calling', DC: 'Play-calling', RC: 'Recruiting', SC: 'Conditioning', PD: 'Development', SD: 'Evaluation' })[id], c.r)}<div class="arow"><span>Salary</span><span>${money(c.sal)}</span></div><div class="arow"><span>Years on your staff</span><span>${c.yrs || 0}</span></div></div>
+      <div class="attrs" style="margin-top:8px">${isPos ? bar('Teaching', c.r) + bar('Recruiting', c.rec) : bar(({ OC: 'Play-calling', DC: 'Play-calling', RC: 'Recruiting', SC: 'Conditioning', PD: 'Development', SD: 'Evaluation', ST: 'Special teams' })[id], c.r)}<div class="arow"><span>Salary</span><span>${money(c.sal)}</span></div><div class="arow"><span>Years on your staff</span><span>${c.yrs || 0}</span></div></div>
       <p class="hint">${esc(fx)}</p><p class="hint">${c.real ? `Real coach: on ${esc(c.from || S.team)}'s 2026 staff (source: Wikipedia). Ratings are our estimates.` : c.alum ? `Former player: ${esc(c.title || '')}. He has never coached here in real life; coaching ratings are our estimates.` : 'Fictional coach (no public staff listing for this spot).'}</p></div>`;
   }
 
@@ -5272,7 +5482,7 @@ const SimReplay = (() => {
       <p class="hint" style="margin-top:0">Take over any FBS program and coach it season after season. Play every game yourself or quick-sim it; the rest of the country plays out in the background with a weekly top 25, conference title games and a 12-team playoff. Manage injuries and your depth chart, keep your athletic director happy, then rebuild every offseason through graduation, the NFL Draft, the transfer portal and recruiting, with a real NIL budget to spend and the real 2027 recruiting class on your first board. Your dynasty saves on this device.</p>
       <label>🏫 Your program</label><select id="dynTeam">${opt}</select>
       <label style="margin-top:8px;display:block">🧢 Coach name</label><input id="dynCoach" maxlength="30" value="Coach" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit">
-      <label style="margin-top:8px;display:block">🧗 Your job</label><select id="dynRole"><option value="HC">Head coach: run the whole program</option><option value="OC">Offensive coordinator: call the offense</option><option value="DC">Defensive coordinator: call the defense</option>${Object.entries(PGRP).map(([g, l]) => `<option value="POS:${g}">Position coach: ${l.toLowerCase()}</option>`).join('')}</select><p class="hint" style="margin-top:4px">Start as a coordinator or position coach on the real head coach's staff and work your way up: build a reputation and better jobs call every December.</p>
+      <label style="margin-top:8px;display:block">🧗 Your job</label><select id="dynRole"><option value="HC">Head coach: run the whole program</option><option value="OC">Offensive coordinator: call the offense</option><option value="DC">Defensive coordinator: call the defense</option><option value="ST">Special teams coordinator: the kicking game and returns</option>${Object.entries(PGRP).map(([g, l]) => `<option value="POS:${g}">Position coach: ${l.toLowerCase()}</option>`).join('')}</select><p class="hint" style="margin-top:4px">Start as a coordinator or position coach on the real head coach's staff and work your way up: build a reputation and better jobs call every December.</p>
       ${profFields()}
       <p class="hint" id="dynTeamInfo"></p>
       <button class="btn primary" id="dynGo" style="width:100%">🏁 Start the ${Y.year} season</button>
@@ -5324,7 +5534,7 @@ const SimReplay = (() => {
       const L = gameLine(mg);
       h += `<div class="gm"><div class="hint">${esc(stepLabel())}</div><div class="t">${esc(L.txt)}</div><div class="hint">${esc(L.proj)}</div><div class="hint" style="margin-top:2px">${gameDayLine(mg)}</div>
         ${mg.res ? `<p>${resText(mg)}${boxBtn(mg)}</p><button class="btn primary" id="dynAdv" style="width:100%">⏭️ Finish ${esc(stepLabel().toLowerCase())}</button>` :
-        `<div class="row2" style="margin-top:8px">${isFbs(L.opp) && !(isCareer() && S.car.role === 'POS') ? `<button class="btn primary" id="dynPlay">🎮 ${isCareer() ? (S.car.role === 'OC' ? 'Call the offense' : 'Call the defense') : 'Coach this game'}</button>` : `<button class="btn primary" disabled>${isCareer() && S.car.role === 'POS' ? '🎧 The head coach calls the plays' : '🎮 Coach (FCS: sim only)'}</button>`}<button class="btn" id="dynSim">⚡ Quick sim</button></div>
+        `<div class="row2" style="margin-top:8px">${isFbs(L.opp) && !(isCareer() && (S.car.role === 'POS' || S.car.role === 'ST')) ? `<button class="btn primary" id="dynPlay">🎮 ${isCareer() ? (S.car.role === 'OC' ? 'Call the offense' : 'Call the defense') : 'Coach this game'}</button>` : `<button class="btn primary" disabled>${isCareer() && (S.car.role === 'POS' || S.car.role === 'ST') ? (S.car.role === 'ST' ? '🎧 Your special teams plan is in; the head coach calls the plays' : '🎧 The head coach calls the plays') : '🎮 Coach (FCS: sim only)'}</button>`}<button class="btn" id="dynSim">⚡ Quick sim</button></div>
         <p class="hint">Coaching uses the setup options below the dynasty card (coach mode, advanced mode, sound). Your depth chart, scheme and injuries carry into the game.</p>`}</div>`;
     } else {
       h += `<div class="gm"><div class="t">${S.phase === 'regular' ? '💤 Bye week' : S.phase === 'ccg' ? 'No title game for you this year' : S.post && S.post.field.includes(S.team) ? 'Season over' : 'Your season is over: watching the playoff'}</div>
@@ -5385,7 +5595,8 @@ const SimReplay = (() => {
     }
     return h + '</div>';
   }
-  function tacticsTab() {
+  function tacticsTab() { return tacticsTab0() + (stCanEdit() ? stPanel() : ''); }
+  function tacticsTab0() {
     if (!S.tac) initTac(); const st = starterIds();
     const fitCount = (off) => { const L = S.roster.filter((p) => st.has(p.id) && OFFP.has(p.pos) === off && p.pos !== 'K' && p.pos !== 'P'); const good = L.filter((p) => fitPts(p) >= 0.6).length, bad = L.filter((p) => fitPts(p) <= -0.6).length; return `${good} of ${L.length} starters fit well, ${bad} awkwardly`; };
     const pick = (side, list, cur, fam) => `<div class="gm"><b>${side === 'off' ? '🏈 Offense' : '🛡️ Defense'}: ${esc(list[cur].n)}</b><div class="hint" style="margin-top:4px">Familiarity ${Math.round(fam)}%</div>${meter2(fam)}<p class="hint">${esc(list[cur].d)} Right now: ${fitCount(side === 'off')}.</p>
@@ -5413,6 +5624,10 @@ const SimReplay = (() => {
     box.querySelectorAll('[data-mail]').forEach((b) => b.onclick = () => { const [id, i] = b.dataset.mail.split(':').map(Number); mailMsg = mailAct(id, i); render(); });
     box.querySelectorAll('details.mail').forEach((d) => d.ontoggle = () => { if (d.open) { const m = S.inbox.find((x) => x.id === +d.dataset.mid); if (m && !m.read) { m.read = true; save(); d.classList.remove('unread'); } } });
     { const b = $('mailAll'); if (b) b.onclick = () => { for (const m of S.inbox) m.read = true; save(); render(); }; }
+    box.querySelectorAll('[data-stp]').forEach((x) => x.onchange = () => { stPlan()[x.dataset.stp] = x.value; save(); render(); });
+    box.querySelectorAll('[data-cdrill]').forEach((b) => b.onclick = () => { S.car.drill = b.dataset.cdrill; save(); render(); });
+    box.querySelectorAll('[data-clobby]').forEach((b) => b.onclick = () => { careerLobby(+b.dataset.clobby); render(); });
+    box.querySelectorAll('[data-cterr]').forEach((x) => x.onchange = () => { S.car.terr = x.value || null; S.car.msg = x.value ? `You now recruit every position in ${x.value}, plus your own position everywhere.` : 'You recruit your own position only.'; save(); render(); });
     box.querySelectorAll('[data-profsave]').forEach((b) => b.onclick = () => { profSave(); save(); render(); });
     box.querySelectorAll('[data-cfocus]').forEach((b) => b.onclick = () => { S.car.focus = b.dataset.cfocus; save(); render(); });
     box.querySelectorAll('[data-pipe]').forEach((b) => b.onclick = () => { recMsg = pipeVisit(b.dataset.pipe); render(); });
@@ -5423,11 +5638,11 @@ const SimReplay = (() => {
   let STAFFREC = false; // true while the rest of the staff recruits (career mode): they skip your positions, use the staff's hours
   function careerRecHint() { // assistants recruit only their own positions; the staff covers the rest
     const C = S.car, own = C.role === 'POS' ? PGRP[C.grp].toLowerCase() : C.role === 'OC' ? 'offensive players' : 'defensive players';
-    const n = S.rec.board.filter((p) => p.st === 'open' && careerOwns(p.pos)).length, used = S.rec.my || 0;
-    return `<div class="gm" style="margin-bottom:8px"><b>🎯 You recruit ${esc(own)} only</b><div class="hint">${n} on your board · ${myHours() - used} of your ${myHours()} hours left this week. ${esc(C.hc)}'s other assistants recruit every other position automatically each week, and the class below is the whole team's.</div></div>`;
+    const n = S.rec.board.filter((p) => p.st === 'open' && careerOwnsP(p)).length, used = S.rec.my || 0;
+    return `<div class="gm" style="margin-bottom:8px"><b>🎯 You recruit ${esc(own)}${C.terr ? ' plus every position in ' + esc(C.terr) : ' only'}</b><div class="hint">${n} on your board · ${myHours() - used} of your ${myHours()} hours left this week. ${esc(C.hc)}'s other assistants recruit every other position automatically each week, and the class below is the whole team's.</div></div>`;
   }
   function recUI() {
-    const B = isCareer() ? S.rec.board.filter((p) => p.st !== 'open' || careerOwns(p.pos)) : S.rec.board, mg = currentGames().find((g) => g.a === S.team || g.h === S.team), homeNext = mg && mg.h === S.team && !mg.n && !mg.res;
+    const B = isCareer() ? S.rec.board.filter((p) => p.st !== 'open' || careerOwnsP(p)) : S.rec.board, mg = currentGames().find((g) => g.a === S.team || g.h === S.team), homeNext = mg && mg.h === S.team && !mg.n && !mg.res;
     const row = (p) => {
       const lead = p.mi >= p.ci ? 'you' : p.ct, pct = (v) => Math.max(0, Math.min(100, v));
       const btns = p.st === 'me' && !p.signed ? commitBtns(p, homeNext) : p.st !== 'open' ? '' : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${p.off ? '' : `<button data-ra="offer:${p.id}">📩 Offer</button>`}<button data-ra="scout:${p.id}" ${p.wk.scout || know(p) >= 100 ? 'disabled' : ''}>🔍 Scout 5h</button><button data-ra="call:${p.id}" ${p.wk.call ? 'disabled' : ''}>📞 Call 5h</button><button data-ra="nil:${p.id}" ${p.wk.nil ? 'disabled' : ''}>${isAcad(S.team) ? '🎖️ Service pitch' : '💰 NIL pitch'} 10h</button>${homeNext && !p.vis ? `<button data-ra="visit:${p.id}">🏟️ Official visit 15h</button>` : ''}${homeNext && !p.uv ? `<button data-ra="unof:${p.id}">🎟️ Game-day visit 8h</button>` : ''}${contactPeriod() && !p.ih ? `<button data-ra="home:${p.id}">🏠 In-home visit 12h</button>` : ''}${p.off && !p.promise ? `<button data-ra="promise:${p.id}" title="Promise he'll start. Big boost, but if he isn't starting by midseason he'll be unhappy">🤝 Promise PT</button>` : ''}</div>`;
@@ -5543,7 +5758,7 @@ const SimReplay = (() => {
   function saveBox(gm, html) { if (!html) return; S.boxes = S.boxes || {}; S.boxN = (S.boxN || 0) + 1; gm.bid = S.year + '-' + S.boxN; S.boxes[gm.bid] = html; }
   function quickSimMine(gm) { // full engine sim so the score reflects your roster and the matchup
     const ov = overrideTeams(gm); let g, bx = '';
-    try { g = E.init(D, gm.h, gm.a, { neutral: gm.n, hfa: gm.n ? 0 : 2.5, seed: (R() * 1e9) | 0 }); E.simToEnd(g); if (window.NNIBoxHTML && isFbs(gm.a) && isFbs(gm.h)) bx = window.NNIBoxHTML(g); } finally { restoreTeams(ov); }
+    try { g = E.init(D, gm.h, gm.a, { neutral: gm.n, hfa: gm.n ? 0 : 2.5, seed: (R() * 1e9) | 0 }); E.simToEnd(g); try { stTrack(g, gm); } catch (e) { console.error(e); } if (window.NNIBoxHTML && isFbs(gm.a) && isFbs(gm.h)) bx = window.NNIBoxHTML(g); } finally { restoreTeams(ov); }
     if (!isFbs(gm.a) || !isFbs(gm.h)) { const [a, h] = quickScore(gm); record(gm, a, h); } else { record(gm, g.score.away, g.score.home); saveBox(gm, bx); }
     afterMyGame(gm); save();
   }
