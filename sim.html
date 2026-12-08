@@ -4058,11 +4058,94 @@ const SimReplay = (() => {
       if (ans.some((x) => x < 0)) { alertMsg('Answer all three questions.'); return; }
       const hits = ans.filter((x, k) => x === pick(k)).length, up = o.role === 'HC' ? 0.12 : 0;
       const pr = clamp(0.3 + hits * 0.17 + (S.car.rep - 60) / 90 + ((S.car.trust ?? 50) - 50) / 250 - up, 0.08, 0.95);
-      if (R() < pr) { S.news.unshift(`🗣️ ${S.coach} nailed the interview at ${o.team} (${hits} of 3 answers hit what they wanted).`); careerMove(o); startOffseason(); save(); render(); }
+      if (R() < pr) { resNote(`✍️ Hired: ${offerTxt(o)}`, o.team); S.news.unshift(`🗣️ ${S.coach} nailed the interview at ${o.team} (${hits} of 3 answers hit what they wanted).`); careerMove(o); startOffseason(); save(); render(); }
       else { o.fail = 1; S.news.unshift(`🗣️ ${o.team} went another direction after interviewing ${S.coach}.`); save(); render(); }
     };
   }
   function alertMsg(m) { const el = box.querySelector('#ivMsg') || (() => { const x = document.createElement('p'); x.id = 'ivMsg'; x.className = 'hint'; x.style.color = 'var(--bad)'; box.appendChild(x); return x; })(); el.textContent = m; }
+
+
+  // ==== 🏫 Spread boards across high schools + 🚶 preferred walk-ons (Dec 8) ====
+  function spreadHS(list) {
+    const key = (p) => (p.hsch || '') + '|' + (p.hs || ''), cnt = {}, pos = {};
+    for (const p of list) {
+      if (!p.hsch || !p.hs) continue;
+      let tries = 0;
+      while (tries < 40 && ((cnt[key(p)] || 0) >= 2 || (pos[key(p) + '|' + p.pos] || 0) >= 1)) { // at most 2 per school, never 2 at one position
+        tries++;
+        if (tries <= 15 && REAL_HS[p.hs] && REAL_HS[p.hs].length > 1) { const [sc, city] = pickOne(REAL_HS[p.hs]); p.town = city; p.hsch = hsLabel(sc); }
+        else { const T = TOWNS[p.hs] || ['Springfield']; p.town = pickOne(T); p.hsch = `${p.town} ${pickOne(HS_SUF)}`; }
+      }
+      cnt[key(p)] = (cnt[key(p)] || 0) + 1; pos[key(p) + '|' + p.pos] = (pos[key(p) + '|' + p.pos] || 0) + 1;
+    }
+    return list;
+  }
+  const PWO_MAX = 8;
+  function pwoInit() { // local players who'd walk on; smaller programs get more and better ones
+    const pr = prestige(), n = Math.round(clamp((80 - pr) / 5, 4, 10)), st = stOf(S.team), near = Object.keys(ST_LL).sort((a, b) => stDist(st, a) - stDist(st, b)).slice(0, 3);
+    const base = 55 + 0.2 * (teamBaseOvr(TM(S.team).base) - 74) - 3 + (pr < 50 ? 2 : 0), L = [];
+    for (let i = 0; i < n; i++) {
+      const g = i < 1 && R() < 0.6 ? pickOne(['K', 'P']) : needPos(), hs = R() < 0.65 ? st : pickOne(near);
+      const p = mkPlayer(fakeName(), g, 1, base + gauss() * 3, { stars: 2, hs }); homeTown(p);
+      p.pwo = 1; p.st = 'open'; p.wk = {}; p.mi = Math.round(clamp(45 + (hs === st ? 15 : 5) + gauss() * 10, 20, 90));
+      if (R() < 0.15) { p.pa = Math.min(99, (p.pa ?? p.ovr + 8) + 8); p.bloom = 1; } // a late bloomer the scholarship schools missed
+      L.push(p);
+    }
+    S.pwoPool = spreadHS(L); S.pwoN = 0;
+  }
+  function pwoOffer(id) {
+    const p = (S.pwoPool || []).find((x) => x.id === id); if (!p || p.st !== 'open') return '';
+    if ((S.pwoClass || []).length >= PWO_MAX) return `You have ${PWO_MAX} walk-ons coming already.`;
+    if (isCareer()) { if (!careerOwnsP(p)) return 'Another assistant handles that spot.'; if ((S.rec.my || 0) + 3 > myHours()) return 'You\'re out of recruiting hours this week.'; S.rec.my = (S.rec.my || 0) + 3; }
+    else { if (S.rec.used + 3 > hours()) return 'Not enough recruiting hours left this week.'; S.rec.used += 3; }
+    const ch = clamp(0.35 + p.mi / 200 + (prestige() - 50) / 200 + (p.hs === stOf(S.team) ? 0.1 : 0), 0.15, 0.95);
+    if (R() < ch) { p.st = 'me'; (S.pwoClass = S.pwoClass || []).push(p); S.news.unshift(`🚶 ${p.pos} ${p.n} (${p.hsch}, ${p.town}, ${p.hs}) accepts a preferred walk-on spot.`); save(); return `${p.n} is in: he'll walk on next season.`; }
+    p.st = 'other'; save(); return `${p.n} chose a scholarship offer from a smaller school.`;
+  }
+  function pwoUI() {
+    if (!S.pwoPool) pwoInit();
+    const L = S.pwoPool.filter((p) => !isCareer() || careerOwnsP(p) || p.st === 'me'), mine = (S.pwoClass || []).length;
+    return `<details class="sec" id="recPwo"><summary class="h3">🚶 Preferred walk-ons (${mine}/${PWO_MAX} committed)</summary><p class="hint">Local players who'd join without a scholarship or NIL money: no scholarship count, no pay, they join as freshmen if there's room under 105. Smaller programs get more of them, and a few are late bloomers the scholarship schools missed. A walk-on who wins a starting job earns a scholarship. Offering a spot costs 3 recruiting hours.</p>
+      ${L.map((p) => `<div class="pl" style="display:block;padding:5px 0"><div><b>${esc(p.pos)}</b> <a class="pf" data-pf="${p.id}">${esc(p.n)}</a> <span class="hint">${esc(p.hsch)} · ${esc(p.town)}, ${esc(p.hs)} · ${p.ovr - 2}-${p.ovr + 3} · interest ${p.mi}</span></div>${p.st === 'open' ? `<button data-pwo="${p.id}" style="margin-top:3px">🤝 Offer a walk-on spot 3h</button>` : `<div class="hint">${p.st === 'me' ? '✅ Walking on next season' : '❌ Went elsewhere'}</div>`}</div>`).join('') || '<p class="hint">No walk-on candidates at your positions this year.</p>'}</details>`;
+  }
+  function pwoSign(O) {
+    for (const p of S.pwoClass || []) { if (S.roster.length >= ROSTER_MAX) { S.news.unshift(`🚶 No roster room for walk-on ${p.n}.`); continue; } setupPlayer(p); p.pay = 0; p.fresh = 1; p.wo = 1; delete p.pwo; S.roster.push(p); O.signed.push(p); }
+    if ((S.pwoClass || []).length) S.news.unshift(`🚶 ${S.pwoClass.length} preferred walk-on${S.pwoClass.length > 1 ? 's' : ''} joined the team.`);
+    S.pwoClass = []; S.pwoPool = null;
+  }
+  // ---- 📜 your coaching résumé ----
+  function ensureRes() { if (!S.res) S.res = { nfl: [], hon: [], notes: [], done: {} }; return S.res; }
+  function resNote(t, team) { const R2 = ensureRes(); R2.notes.push({ yr: S.year, t, team: team || S.team }); }
+  function resumeSeason() { // after the season: your players' honors (yours as an assistant, everyone's as head coach)
+    const R2 = ensureRes(); if (R2.done['h' + S.year + S.team]) return; R2.done['h' + S.year + S.team] = 1;
+    for (const p of S.roster) for (const h of p.hon || []) if (h.startsWith(String(S.year)) && (!isCareer() || careerOwns(p.pos))) R2.hon.push({ yr: S.year, n: p.n, pos: p.pos, h: h.slice(5), team: S.team });
+  }
+  function resumeDraft() { // the draft each spring: your program's picks as head coach (assistants: careerDraftCredit)
+    const O = S.offseason, R2 = ensureRes(); if (!O || O.resNfl || isCareer()) return; O.resNfl = 1;
+    for (const x of O.draft || []) R2.nfl.push({ n: x.n, pos: x.pos, rd: x.rd, yr: S.year, team: S.team });
+  }
+  function resumeUI() {
+    const R2 = ensureRes(), C = S.car || {}, H = (S.hist || []).slice().reverse();
+    const roleOf = (h) => { const x = (C.hist || []).find((c) => c.year === h.year && c.team === h.team); return x ? x.role : 'head coach'; };
+    const hc = H.filter((h) => roleOf(h) === 'head coach'), w = hc.reduce((t, h) => t + h.w, 0), l = hc.reduce((t, h) => t + h.l, 0);
+    const nfl = [...(C.nfl || []).map((x) => Object.assign({ team: '' }, x)), ...R2.nfl], hon = R2.hon;
+    const allAm = hon.filter((x) => /All-American/i.test(x.h)), allConf = hon.filter((x) => /all-conf|All-Conf|all conference/i.test(x.h)), other = hon.filter((x) => !allAm.includes(x) && !allConf.includes(x));
+    const titles = H.filter((h) => /champion/i.test(h.result || '')), cfp = H.filter((h) => /playoff|CFP|semifinal|quarterfinal|first round|national championship/i.test(h.result || ''));
+    const line = [`${H.length} season${H.length === 1 ? '' : 's'}`, hc.length ? `${w}-${l} as a head coach` : '', nfl.length ? `${nfl.length} NFL draft pick${nfl.length > 1 ? 's' : ''} coached` : '', allAm.length ? `${allAm.length} All-American${allAm.length > 1 ? 's' : ''}` : '', allConf.length ? `${allConf.length} all-conference pick${allConf.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    const li = (L) => L.map((x) => `<li>${x}</li>`).join('');
+    return `<details class="sec" style="margin-bottom:8px"><summary>📜 ${esc(S.coach)}'s résumé</summary>
+      ${S.prof ? `<p style="margin:4px 0">${esc(profBio())}</p>` : ''}<p class="hint">${esc(line || 'Your first season is under way.')}</p>
+      ${H.length ? `<div class="hint" style="margin-top:6px">Coaching history</div>${H.slice().reverse().map((h) => `<div class="pl"><span>${h.year} · ${esc(h.team)} · ${esc(roleOf(h))}</span><span class="o">${h.w}-${h.l}${h.result ? ' · ' + esc(h.result) : ''}</span></div>`).join('')}` : ''}
+      ${titles.length || cfp.length || R2.notes.length ? `<div class="hint" style="margin-top:6px">Highlights</div><ul class="news">${li([...titles.map((h) => `🏆 ${h.year} ${esc(h.team)}: ${esc(h.result)}`), ...R2.notes.map((x) => `${esc(x.t)} (${x.yr}, ${esc(x.team)})`)])}</ul>` : ''}
+      ${nfl.length ? `<div class="hint" style="margin-top:6px">🏈 NFL draft picks you coached (${nfl.length})</div><ul class="news">${li(nfl.slice().reverse().slice(0, 25).map((x) => `${x.yr + 1} draft · ${esc(x.pos)} ${esc(x.n)}${x.rd ? ', ' + (typeof rdTxt === 'function' ? esc(rdTxt(x.rd)) : 'round ' + x.rd) : ''}${x.team ? ' (' + esc(x.team) + ')' : ''}`))}</ul>` : ''}
+      ${allAm.length + allConf.length + other.length ? `<div class="hint" style="margin-top:6px">🏅 Honors your players won (${hon.length})</div><ul class="news">${li([...allAm, ...other, ...allConf].slice().reverse().slice(0, 30).map((x) => `${x.yr} · ${esc(x.pos)} ${esc(x.n)}: ${esc(x.h)} (${esc(x.team)})`))}</ul>` : ''}
+    </details>`;
+  }
+
+  function pwoNewSeason() { // walk-ons who won a starting job go on scholarship
+    const d = depth(), st = new Set(SLOTS.map((x) => d[x].st).filter(Boolean).map((p) => p.id));
+    for (const p of S.roster) if (p.wo && st.has(p.id)) { p.wo = 0; p.sch = 1; S.news.unshift(`🎓 Walk-on ${p.pos} ${p.n} earned a scholarship: he's a starter now.`); }
+  }
 
   // ---- athletic director ----
   function projWins() { let w = 0; for (const wk of S.sched) { const g = myGame(wk); if (!g) continue; const m = expMargin(g); w += g.h === S.team ? phi(m / 14) : 1 - phi(m / 14); } return w; }
@@ -4229,7 +4312,7 @@ const SimReplay = (() => {
       for (const [rk, nm, ps] of pick) { const rp = mkPlayer(nm, realPos(ps), 1, 64 + (realRating(rk) - 89) * 1.2 + gauss() * 1.5, { stars: rk <= 32 ? 5 : 4, rank: rk, real: 1 }); homeTown(rp); recruits.push(rp); }
     }
     while (recruits.length < n) { const i = recruits.length; const x = R() * 0.5 + pr / 200; const stars = x > 0.93 ? 5 : x > 0.72 ? 4 : x > 0.32 ? 3 : 2; const g = i === 0 && !real.length && !fakeOnly ? 'K' : needPos(); const ovr = { 5: 72, 4: 67, 3: 61, 2: 55 }[stars] + 0.2 * (teamBaseOvr(TM(S.team).base) - 74) + gauss() * 3; { const rp = mkPlayer(fakeName(), g, 1, ovr, { stars: real.length ? Math.min(stars, 3) : stars, hs: pickState(stOf(S.team)) }); homeTown(rp); recruits.push(rp); } }
-    pipeBoard(recruits);
+    pipeBoard(recruits); spreadHS(recruits);
     recruits.sort((a, b) => (a.rank || 999) - (b.rank || 999) || b.stars - a.stars || b.ovr - a.ovr);
     return recruits;
   }
@@ -4252,7 +4335,7 @@ const SimReplay = (() => {
       p.st = 'open'; p.off = false; p.vis = 0; p.wk = {}; p.pref = pickOne(['Playing time', 'NIL money', 'Winning', 'Big stage', 'Scheme fit']);
       { const k = p.pref === 'Scheme fit' ? 2 : 1; p.mi = Math.round(clamp(p.mi + 3 * k * recFit(p), 0, 75)); p.ci = Math.round(clamp(p.ci + 3 * k * recFit(p, p.ct), 5, 65)); }
     }
-    pipeInterest(board); profInterest(board); const camp = S.prog && S.prog.camp; if (camp) { // summer camps pay off on the new board
+    pipeInterest(board); profInterest(board); pwoInit(); const camp = S.prog && S.prog.camp; if (camp) { // summer camps pay off on the new board
       for (const p of board) { if (camp === 'elite' && (p.stars === 3 || p.stars === 4)) p.mi += 8; if (camp === 'satellite') p.mi += 4; }
       if (camp === 'ov') board.slice().sort((a, b) => b.stars - a.stars).slice(0, 6).forEach((p) => { p.mi += 12; });
       if (camp === 'satellite') board.slice(-3).forEach((p) => { p.ovr += 5; p.gem = 1; });
@@ -4347,6 +4430,7 @@ const SimReplay = (() => {
     const tgt = O.pickedRec.map((id) => O.recruits.find((x) => x.id === id)).sort((a, b) => b.stars - a.stars);
     for (const p of tgt) { if (spots <= 0 || room <= 0) break; if (askRecruit(p) <= poolLeft() + 0.02 && R() < chanceRecruit(p)) { p.pay = askRecruit(p); setupPlayer(p); revealNote(p); p.fresh = 1; pipeSign(p); S.roster.push(p); O.signed.push(p); spots--; room--; } }
     // walk-ons and late signees fill any group that's short
+    pwoSign(O);
     fillRoster(S.roster, teamBaseOvr(TM(S.team).base) - 4, true); // walk-ons join as freshmen
     if (S.year === Y.year && Y.recruits) { // everyone you didn't sign picks a school: weighted by program pull and NIL money
       const mine = new Set(O.signed.filter((p) => p.real).map((p) => p.n)); const fixed = new Map(O.elsewhere || []); const teams = Object.keys(S.teams).filter((t) => t !== S.team);
@@ -4371,7 +4455,7 @@ const SimReplay = (() => {
     S.sched = S.year > Y.year ? SCHED.season(S.year) : buildSeason(false); S.schedV = 2; markConf();
     { const B = budget(), pr = payroll(); if (S.prog && pr > B * 0.95) { const k = B * 0.95 / pr; for (const p of S.roster) p.pay = +((p.pay || 0) * k).toFixed(2); S.news.unshift('💵 Payroll was over budget: every deal was restructured to fit.'); } }
     if (S.prog) { S.prog.fat = 10; S.prog.lobbied = false; S.prog.press = null; S.prog.event = null; academicsCheck(); }
-    syncAll(); if (!S.tac) initTac(); autoDepth(); S.inbox = S.inbox || []; battles('Fall camp'); S.base = rosterAvgs(); bossNewSeason(); careerNewSeason(); setGoals(); initRec(); initAw(); S.nextId = nextId; seasonMail();
+    syncAll(); if (!S.tac) initTac(); autoDepth(); S.inbox = S.inbox || []; battles('Fall camp'); S.base = rosterAvgs(); bossNewSeason(); careerNewSeason(); pwoNewSeason(); setGoals(); initRec(); initAw(); S.nextId = nextId; seasonMail();
     S.news.unshift(`📅 The ${S.year} season begins. Preseason rank: ${rankOf(S.team) <= 25 ? '#' + rankOf(S.team) : 'unranked'}.`);
     save();
   }
@@ -4927,7 +5011,7 @@ const SimReplay = (() => {
     const nMine = F.aa1.filter(mine).length + F.aa2.filter(mine).length;
     S.awHist = S.awHist || []; S.awHist.unshift({ y: S.year, poy: F.poy[0], fresh: F.fresh, coy, mine: [...F.aa1, ...F.aa2].filter(mine).map((o) => `${o.pos} ${o.n}`) });
     S.news.unshift(`🏆 Player of the Year: ${who(F.poy[0])}.${nMine ? ` ${S.team} has ${nMine} All-American${nMine > 1 ? 's' : ''}.` : ''}`);
-    if (coy === S.team) { S.news.unshift(`🧢 ${S.coach} is the national Coach of the Year!`); S.ad.sec = clamp(S.ad.sec + 5, 0, 100); } else if (hcOf(coy)) S.news.unshift(`🧢 Coach of the Year: ${hcOf(coy)}, ${coy}.`);
+    if (coy === S.team) { if (!isCareer()) resNote('🧢 National Coach of the Year'); S.news.unshift(`🧢 ${S.coach} is the national Coach of the Year!`); S.ad.sec = clamp(S.ad.sec + 5, 0, 100); } else if (hcOf(coy)) S.news.unshift(`🧢 Coach of the Year: ${hcOf(coy)}, ${coy}.`);
     if (S.inbox) mail({ from: 'National awards committee', ic: '🏅', subj: `Awards night: ${F.poy[0].n} wins Player of the Year`, body: `Player of the Year: ${who(F.poy[0])} (${F.poy[0].s}). Runners-up: ${F.poy.slice(1, 4).map((o) => `${o.n} (${o.team})`).join(', ')}. Coach of the Year: ${coy === S.team ? 'you' : (hcOf(coy) ? hcOf(coy) + ' of ' + coy : 'the ' + coy + ' head coach')}. ${nMine ? `Your All-Americans: ${[...F.aa1, ...F.aa2].filter(mine).map((o) => o.n).join(', ')}.` : 'None of your players made an All-American team.'} Full results are on the Awards tab.`, cat: 'ad' });
   }
   function careerRollup() { // your players' season stats go into their career totals
@@ -5526,7 +5610,7 @@ const SimReplay = (() => {
   }
   function homeTab() {
     const games = currentGames(), mg = games.find((g) => g.a === S.team || g.h === S.team);
-    let h = profCard() + careerCard() + bossCard() + `<div><div class="hint">🎯 ${esc(adName())}'s goals: ${S.ad.goals.map((g) => esc(g.t)).join(' · ')}</div><div class="hint">📋 ${esc(offS().n)} offense (${Math.round(S.tac.fo)}% learned) · ${esc(defS().n)} defense (${Math.round(S.tac.fd)}% learned)</div><div class="hint" style="margin:4px 0 2px">🔥 ${isCareer() ? esc(S.car.hc) + "'s job security" : 'Job security'}: ${S.ad.sec}/100${S.ad.sec < 30 ? ' (hot seat)' : ''}</div>${secMeter(S.ad.sec)}</div>`;
+    let h = profCard() + resumeUI() + careerCard() + bossCard() + `<div><div class="hint">🎯 ${esc(adName())}'s goals: ${S.ad.goals.map((g) => esc(g.t)).join(' · ')}</div><div class="hint">📋 ${esc(offS().n)} offense (${Math.round(S.tac.fo)}% learned) · ${esc(defS().n)} defense (${Math.round(S.tac.fd)}% learned)</div><div class="hint" style="margin:4px 0 2px">🔥 ${isCareer() ? esc(S.car.hc) + "'s job security" : 'Job security'}: ${S.ad.sec}/100${S.ad.sec < 30 ? ' (hot seat)' : ''}</div>${secMeter(S.ad.sec)}</div>`;
     const n = unread();
     if (n) h += `<button class="btn alert" data-tab="inbox" style="width:100%;margin-top:10px;text-align:left">📥 ${n} new in your inbox${S.prog.press ? ' · 🎤 press conference waiting' : ''}${S.prog.event ? ' · ⚠️ a decision needs you' : ''}</button>`;
     h += lureCard();
@@ -5558,7 +5642,7 @@ const SimReplay = (() => {
     h += `<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0"><span class="hint">${M.filter((m) => !m.read).length} unread · ${M.length} messages</span><button class="btn" id="mailAll" style="padding:4px 10px">✔ Mark all read</button></div>`;
     return h + M.map((m) => `<details class="mail${m.read ? '' : ' unread'}" data-mid="${m.id}"><summary>${m.ic || '✉️'} <b>${esc(m.subj)}</b><div class="hint">${esc(m.from)} · ${esc(m.when)}</div></summary><p style="margin:6px 0">${esc(m.body)}</p>${m.act ? (m.done ? `<p class="hint">✔ ${esc(m.done)}</p>` : m.opts.map((o, i) => `<button class="btn" data-mail="${m.id}:${i}" style="margin:2px 4px 2px 0">${esc(o)}</button>`).join('')) : ''}</details>`).join('');
   }
-  function statusIcons(p) { return `${p.inj ? ' 🩹' : ''}${p.susp ? ' 🚫' : ''}${p.inel ? ' 📕' : ''}${p.oo ? ' 🧳' : ''}${p.promise ? ' 🤝' : ''}${p.tamper ? ' 🕵️' : ''}`; }
+  function statusIcons(p) { return `${p.inj ? ' 🩹' : ''}${p.susp ? ' 🚫' : ''}${p.inel ? ' 📕' : ''}${p.oo ? ' 🧳' : ''}${p.wo ? ' 🚶' : ''}${p.promise ? ' 🤝' : ''}${p.tamper ? ' 🕵️' : ''}`; }
   function squadTab() {
     syncAll(); const st = starterIds();
     let L = S.roster.slice();
@@ -5624,6 +5708,7 @@ const SimReplay = (() => {
     box.querySelectorAll('[data-mail]').forEach((b) => b.onclick = () => { const [id, i] = b.dataset.mail.split(':').map(Number); mailMsg = mailAct(id, i); render(); });
     box.querySelectorAll('details.mail').forEach((d) => d.ontoggle = () => { if (d.open) { const m = S.inbox.find((x) => x.id === +d.dataset.mid); if (m && !m.read) { m.read = true; save(); d.classList.remove('unread'); } } });
     { const b = $('mailAll'); if (b) b.onclick = () => { for (const m of S.inbox) m.read = true; save(); render(); }; }
+    box.querySelectorAll('[data-pwo]').forEach((b) => b.onclick = () => { recMsg = pwoOffer(+b.dataset.pwo); render(); });
     box.querySelectorAll('[data-stp]').forEach((x) => x.onchange = () => { stPlan()[x.dataset.stp] = x.value; save(); render(); });
     box.querySelectorAll('[data-cdrill]').forEach((b) => b.onclick = () => { S.car.drill = b.dataset.cdrill; save(); render(); });
     box.querySelectorAll('[data-clobby]').forEach((b) => b.onclick = () => { careerLobby(+b.dataset.clobby); render(); });
@@ -5642,6 +5727,7 @@ const SimReplay = (() => {
     return `<div class="gm" style="margin-bottom:8px"><b>🎯 You recruit ${esc(own)}${C.terr ? ' plus every position in ' + esc(C.terr) : ' only'}</b><div class="hint">${n} on your board · ${myHours() - used} of your ${myHours()} hours left this week. ${esc(C.hc)}'s other assistants recruit every other position automatically each week, and the class below is the whole team's.</div></div>`;
   }
   function recUI() {
+    if (S.rec && !S.rec.spread) { spreadHS(S.rec.board.filter((p) => p.st === 'open')); S.rec.spread = 1; }
     const B = isCareer() ? S.rec.board.filter((p) => p.st !== 'open' || careerOwnsP(p)) : S.rec.board, mg = currentGames().find((g) => g.a === S.team || g.h === S.team), homeNext = mg && mg.h === S.team && !mg.n && !mg.res;
     const row = (p) => {
       const lead = p.mi >= p.ci ? 'you' : p.ct, pct = (v) => Math.max(0, Math.min(100, v));
@@ -5662,7 +5748,7 @@ const SimReplay = (() => {
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px">${GROUPS.map((g) => { const n = NS[g]; const hot = n.need >= 2 || n.lostSt; return `<button data-rpf="${g}" class="${pf === g ? 'on' : ''}" style="text-align:left;padding:6px 8px;border-radius:10px;border:1px solid ${hot ? 'var(--accent)' : 'var(--line)'};background:${pf === g ? 'rgba(62,224,255,.18)' : 'rgba(8,12,22,.6)'};color:var(--fg);font:inherit;font-size:12px;cursor:pointer"><b>${g}</b> ${n.need ? `<span style="color:${n.need >= 2 ? 'var(--bad)' : 'var(--accent)'}">need ${n.need}</span>` : '<span style="color:var(--good)">set</span>'}<br><span class="hint">${n.ret} back${n.com ? ` · ${n.com} commit${n.com > 1 ? 's' : ''}` : ''}${n.lostSt ? ` · losing ${n.lostSt} starter${n.lostSt > 1 ? 's' : ''}` : ''}</span></button>`; }).join('')}</div></details>`;
     const ctl = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0"><select id="recPf" style="flex:1;min-width:120px"><option value="">All positions</option>${GROUPS.map((g) => `<option value="${g}" ${pf === g ? 'selected' : ''}>${g}${NS[g].need ? ' (need ' + NS[g].need + ')' : ''}</option>`).join('')}</select><select id="recSb" style="flex:1;min-width:140px">${[['best', 'Sort: best fit'], ['pos', 'Sort: position'], ['need', 'Sort: biggest need'], ['stars', 'Sort: stars'], ['interest', 'Sort: your lead'], ['near', 'Sort: closest to home']].map(([k, l]) => `<option value="${k}" ${sb === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
     return (isCareer() ? careerRecHint() : '') + `<p class="hint">Most programs sign ${CLASS_LO}-${CLASS_HI} high schoolers a year; your class target is ${S.rec.spots} (a few roster spots stay open for transfers). Each week your staff has ${hours()} recruiting hours (your recruiting coordinator adds or costs hours). Offer a scholarship (needed to commit), call, make an NIL pitch, or bring him in for an official visit at a home game (a win that week helps). Your board comes from your recruiting footprint: mostly your state and the ones around it, wider for bigger programs. Prospects lean toward schools near home, so you start ahead with in-state kids and behind with ones from far away. Recruits commit at 100 interest; rival schools are recruiting them too, and wins and losses move everyone. ${S.year === Y.year && Y.recruits ? 'Real names: the 2027 Rivals/On3 top 200.' : ''}</p>${recMsg ? `<p><b>${esc(recMsg)}</b></p>` : ''}
-      ${mine.length ? `<b>🤝 Commits (${mine.length}/${S.rec.spots})</b>${mine.map(row).join('')}` : ''}${isCareer() ? '' : `<button class="btn" id="recAuto" style="width:100%;margin:6px 0">🧑‍💼 Let my staff spend the rest of this week's hours</button>`}${needBox}${pipeUI()}<b>🎯 Your board${pf ? ' · ' + pf : ''}</b>${ctl}<div class="h3" style="color:#9fe9ff">📩 Offered (${offd.length})</div>${offd.map(row).join('') || `<p class="hint">${pf ? `No open ${pf} prospects with an offer.` : 'No offers out yet. Tap 📩 Offer on a prospect below: he can only commit once you offer.'}</p>`}<div class="h3">🔎 Not offered yet (${rest.length})</div>${rest.slice(0, 8).map(row).join('') || `<p class="hint">${pf ? `No other open ${pf} prospects.` : 'Everyone left on your board has an offer.'}</p>`}${rest.length > 8 ? `<details style="margin-top:6px"${S.rec.more ? ' open' : ''} id="recMore"><summary class="hint">More prospects (${rest.length - 8})</summary>${rest.slice(8).map(row).join('')}</details>` : ''}
+      ${mine.length ? `<b>🤝 Commits (${mine.length}/${S.rec.spots})</b>${mine.map(row).join('')}` : ''}${isCareer() ? '' : `<button class="btn" id="recAuto" style="width:100%;margin:6px 0">🧑‍💼 Let my staff spend the rest of this week's hours</button>`}${needBox}${pipeUI()}${pwoUI()}<b>🎯 Your board${pf ? ' · ' + pf : ''}</b>${ctl}<div class="h3" style="color:#9fe9ff">📩 Offered (${offd.length})</div>${offd.map(row).join('') || `<p class="hint">${pf ? `No open ${pf} prospects with an offer.` : 'No offers out yet. Tap 📩 Offer on a prospect below: he can only commit once you offer.'}</p>`}<div class="h3">🔎 Not offered yet (${rest.length})</div>${rest.slice(0, 8).map(row).join('') || `<p class="hint">${pf ? `No other open ${pf} prospects.` : 'Everyone left on your board has an offer.'}</p>`}${rest.length > 8 ? `<details style="margin-top:6px"${S.rec.more ? ' open' : ''} id="recMore"><summary class="hint">More prospects (${rest.length - 8})</summary>${rest.slice(8).map(row).join('')}</details>` : ''}
       ${gone.length ? `<details style="margin-top:6px"><summary class="hint">Committed elsewhere (${gone.length})</summary>${gone.map((p) => `<div class="pl">${'★'.repeat(p.stars)} ${esc(p.pos)} <a class="pf" data-pf="${p.id}">${esc(p.n)}</a><span class="o">${esc(p.ct)}</span></div>`).join('')}</details>` : ''}
       <p class="hint">Offers left: ${60 - S.rec.offers}. Scholarships for this class: ${S.rec.spots}.</p>`;
   }
@@ -5798,7 +5884,7 @@ const SimReplay = (() => {
   // when the final whistle blows in a dynasty game, relabel the button
   const flEl = $('finalLine'); if (flEl) new MutationObserver(() => { if (!live) return; const b = $('dynReturn'); if (b && !flEl.classList.contains('hidden') && flEl.textContent.trim()) b.textContent = '🏆 Save the result and return to my dynasty'; }).observe(flEl, { attributes: true, attributeFilter: ['class'], childList: true, characterData: true, subtree: true });
 
-  function renderReview() { if (isCareer()) return renderCareerReview();
+  function renderReview() { resumeSeason(); if (isCareer()) return renderCareerReview();
     const rv = S.review, T = S.hist[0];
     let h = `<div class="h2">🏁 ${S.year} season review</div><div class="big">${esc(S.team)} ${T.w}-${T.l}</div><p>${esc(rv.result)}${T.conf ? ' · 🏅 Conference champions' : ''} · Final rank: ${T.rank <= 25 ? '#' + T.rank : 'unranked'}</p>
       <p>🏆 National champion: <b>${esc(rv.champion)}</b></p>
@@ -5825,7 +5911,7 @@ const SimReplay = (() => {
     box.querySelectorAll('[data-dnil]').forEach((b) => b.onclick = () => { reviewAct('nil', +b.dataset.dnil); render(); });
   }
   let staffMsg = '', facMsg = '';
-  function renderOffseason() { if (isCareer()) return renderCareerOff();
+  function renderOffseason() { resumeDraft(); if (isCareer()) return renderCareerOff();
     const bar = tabBar(OTABS, view != null ? '' : offTab, 'otab');
     if (view != null || offTab !== 'off') { box.innerHTML = `<div class="h2">🗓️ ${S.year} offseason · ${esc(S.team)}</div>` + bar + (view != null ? profileUI(findAny(view)) : ({ squad: squadTab, tactics: tacticsTab, inbox: inboxTab })[offTab]()); wire(); return; }
     renderOffSteps(); box.insertAdjacentHTML('afterbegin', bar); wireFM();
