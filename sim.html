@@ -4151,7 +4151,19 @@ const SimReplay = (() => {
   function resumeSeason() { // after the season: your players' honors (yours as an assistant, everyone's as head coach)
     const R2 = ensureRes(); if (R2.done['h' + S.year + S.team]) return; R2.done['h' + S.year + S.team] = 1;
     for (const p of S.roster) for (const h of p.hon || []) if (h.startsWith(String(S.year)) && (!isCareer() || careerOwns(p.pos))) R2.hon.push({ yr: S.year, n: p.n, pos: p.pos, h: h.slice(5), team: S.team });
+    standoutsSeason(S.year);
   }
+  function standoutsSeason(yr) { // your best players this season, with their numbers
+    const R2 = ensureRes(); if (!R2.stand) R2.stand = []; if (!R2.pb) R2.pb = {};
+    const mine = S.roster.filter((p) => (!isCareer() || S.car.role === 'HC' || careerOwns(p.pos)) && p.last && p.last.y === yr && (p.last.g || 0) >= 5);
+    for (const p of mine) if (!R2.pb[p.id]) R2.pb[p.id] = { o: (S.car && S.car.base && S.car.base[p.id]) || p.ovr, y: yr };
+    const n = !isCareer() || S.car.role === 'HC' ? 6 : S.car.role === 'POS' || S.car.role === 'ST' ? 3 : 5;
+    const top = mine.sort((a, b) => b.ovr - a.ovr).slice(0, n);
+    for (const p of top) { if (R2.stand.some((x) => x.yr === yr && x.id === p.id)) continue;
+      const hon = (p.hon || []).filter((h) => h.startsWith(String(yr))).map((h) => h.slice(5));
+      R2.stand.push({ yr, id: p.id, n: p.n, pos: p.pos, cls: clsText(p), line: p.last.s || '', g: p.last.g, ovr: p.ovr, gain: p.ovr - R2.pb[p.id].o, hon, team: S.team }); }
+  }
+  const standLine = (x) => `${x.yr} · ${x.pos} ${x.n}${x.cls ? ' (' + x.cls + ')' : ''}: ${x.line ? x.line + ' in ' + x.g + ' games · ' : ''}grade ${x.ovr}${x.gain > 0 ? ` (+${x.gain} under you)` : ''}${x.hon && x.hon.length ? ' · ' + x.hon.join(', ') : ''}${x.team !== S.team ? ` (${x.team})` : ''}`;
   function resumeDraft() { // the draft each spring: your program's picks as head coach (assistants: careerDraftCredit)
     const O = S.offseason, R2 = ensureRes(); if (!O || O.resNfl || isCareer()) return; O.resNfl = 1;
     for (const x of O.draft || []) R2.nfl.push({ n: x.n, pos: x.pos, rd: x.rd, yr: S.year, team: S.team });
@@ -4170,6 +4182,7 @@ const SimReplay = (() => {
       ${H.length ? `<div class="hint" style="margin-top:6px">Coaching history</div>${H.slice().reverse().map((h) => `<div class="pl"><span>${h.year} · ${esc(h.team)} · ${esc(roleOf(h))}</span><span class="o">${h.w}-${h.l}${h.result ? ' · ' + esc(h.result) : ''}</span></div>`).join('')}` : ''}
       ${titles.length || cfp.length || R2.notes.length ? `<div class="hint" style="margin-top:6px">Highlights</div><ul class="news">${li([...titles.map((h) => `🏆 ${h.year} ${esc(h.team)}: ${esc(h.result)}`), ...R2.notes.map((x) => `${esc(x.t)} (${x.yr}, ${esc(x.team)})`)])}</ul>` : ''}
       ${nfl.length ? `<div class="hint" style="margin-top:6px">🏈 NFL draft picks you coached (${nfl.length})</div><ul class="news">${li(nfl.slice().reverse().slice(0, 25).map((x) => `${x.yr + 1} draft · ${esc(x.pos)} ${esc(x.n)}${x.rd ? ', ' + (typeof rdTxt === 'function' ? esc(rdTxt(x.rd)) : 'round ' + x.rd) : ''}${x.team ? ' (' + esc(x.team) + ')' : ''}`))}</ul>` : ''}
+      ${R2.stand && R2.stand.length ? `<div class="hint" style="margin-top:6px">⭐ Standout players you coached</div><ul class="news">${li(R2.stand.slice().reverse().slice(0, 18).map((x) => esc(standLine(x))))}</ul>` : ''}
       ${R2.finds && R2.finds.length ? `<div class="hint" style="margin-top:6px">💎 Recruiting finds (${R2.finds.length}, reputation +${R2.finds.reduce((t, x) => t + x.pts, 0)})</div><ul class="news">${li(R2.finds.slice().reverse().slice(0, 25).map((x) => `${x.yr} · ${esc(x.pos)} ${esc(x.n)} (${esc(x.tag)}): ${esc(x.what)}`))}</ul>` : ''}
       ${allAm.length + allConf.length + other.length ? `<div class="hint" style="margin-top:6px">🏅 Honors your players won (${hon.length})</div><ul class="news">${li([...allAm, ...other, ...allConf].slice().reverse().slice(0, 30).map((x) => `${x.yr} · ${esc(x.pos)} ${esc(x.n)}: ${esc(x.h)} (${esc(x.team)})`))}</ul>` : ''}
     </details><button class="btn" data-cvgen="1" style="width:100%;margin:0 0 8px">📄 Generate my résumé</button>`;
@@ -4184,7 +4197,7 @@ const SimReplay = (() => {
     const nfl = [...(C.nfl || []).map((x) => Object.assign({ team: '' }, x)), ...R2.nfl];
     const hon = R2.hon, allAm = hon.filter((x) => /All-American/i.test(x.h)), allConf = hon.filter((x) => /^All-(?!American)/i.test(x.h) || /all-conf|all conference/i.test(x.h)), awards = hon.filter((x) => !allAm.includes(x) && !allConf.includes(x));
     const titles = H.filter((h) => /champion/i.test(h.result || '')), post = H.filter((h) => /bowl|playoff|CFP|semifinal|quarterfinal|first round|classic/i.test(h.result || ''));
-    return { C, H, jobs, w, l, hcN: hc.length, nfl, allAm, allConf, awards, titles, post, notes: R2.notes, finds: R2.finds || [] };
+    return { C, H, jobs, w, l, hcN: hc.length, nfl, allAm, allConf, awards, titles, post, notes: R2.notes, finds: R2.finds || [], stand: R2.stand || [] };
   }
   function resumeOpen() {
     const D = resumeData(), P = S.prof, e = esc, yr = (j) => j.y0 === j.y1 ? (j.cur ? `${j.y0}–present` : `${j.y0}`) : `${j.y0}–${j.cur ? 'present' : j.y1}`;
@@ -4203,6 +4216,7 @@ const SimReplay = (() => {
     const html = `<div class="cv-name">${e(S.coach)}</div><div class="cv-title">${e(cap(cur ? cur.role : 'head coach'))}, ${e(S.team)}</div>${pers}
       ${sec('Summary', `<p>${e(sum.join(' · '))}.</p>`)}${sec('Coaching experience', exp)}${sec('Highlights', ul(hl))}
       ${sec(`Players developed for the NFL${D.nfl.length ? ` (${D.nfl.length})` : ''}`, D.nfl.length ? `<p class="cv-sub">${Object.entries(byRd).map(([r, n]) => `${n} in the ${+r === 8 ? 'later rounds' : rdTxt(+r)}`).join(' · ')}</p>` + ul(nflL) : '')}
+      ${sec('Standout players under your coaching', D.stand.length ? `<p class="cv-sub">${D.stand.some((x) => x.gain > 0) ? `Biggest jump: ${e(D.stand.slice().sort((a, b) => b.gain - a.gain)[0].n)} (+${D.stand.slice().sort((a, b) => b.gain - a.gain)[0].gain} grade points). ` : ''}Grades are overall ratings on a 0–99 scale.</p>` + ul(D.stand.slice().reverse().slice(0, 24).map((x) => e(standLine(x)))) : '')}
       ${sec(`Recruiting finds${D.finds.length ? ` (${new Set(D.finds.map((x) => x.n)).size})` : ''}`, D.finds.length ? `<p class="cv-sub">Walk-ons, two-stars and bargain NIL signings who outplayed their billing.</p>` + ul(D.finds.slice().reverse().slice(0, 30).map((x) => `${x.yr} · ${e(x.pos)} ${e(x.n)} (${e(x.tag)}): ${e(x.what)}${x.team !== S.team ? ` (${e(x.team)})` : ''}`)) : '')}
       ${sec(`Player honors${D.allAm.length + D.allConf.length + D.awards.length ? ` (${D.allAm.length + D.allConf.length + D.awards.length})` : ''}`, ul(honL))}
       <div class="cv-foot">Résumé as of ${e(S.phase === 'offseason' ? 'the ' + S.year + ' offseason' : 'week ' + (S.week || 1) + ', ' + S.year)} · The No Name Index Dynasty</div>`;
@@ -5651,6 +5665,8 @@ const SimReplay = (() => {
     if (!S.contract) { initContract(); save(); }
     if (S.prof && !S.prof.ageY) { S.prof.ageY = S.year; save(); }
     if (S.car && S.car.role && S.car.role !== 'HC' && !S.salFix) { S.salFix = 1; initContract(); if (S.prog) careerPlace(); save(); }
+    if (!S.honFix) { S.honFix = 1; if (S.res && S.res.hon && isCareer() && S.car.role !== 'HC') { const hc = new Set((S.car.hist || []).filter((c) => c.role === 'head coach').map((c) => c.year + c.team)); S.res.hon = S.res.hon.filter((x) => hc.has(x.yr + x.team) || x.team !== S.team || careerOwns(x.pos)); } save(); }
+    if (!S.standFill) { S.standFill = 1; try { const ly = S.phase === 'offseason' || S.phase === 'review' ? S.year : S.year - 1; if ((S.hist || []).some((h) => h.year === ly)) standoutsSeason(ly); } catch (e) { console.error(e); } save(); }
     if (!S.findFill) { S.findFill = 1; try {
       const R2 = ensureRes(), C = S.car || {}, ys = (S.hist || []).map((h) => h.year), y0 = ys.length ? Math.min(...ys) : S.year;
       const roleAt = (y) => { const x = (C.hist || []).find((c) => c.year === y && c.team === S.team); return x ? x.role : null; };
@@ -5664,7 +5680,7 @@ const SimReplay = (() => {
       const ys = (S.hist || []).map((h) => h.year), y0 = ys.length ? Math.min(...ys) : S.year;
       if (S.prof) { const yA = S.prof.ageY || S.year; if (yA > y0) S.prof.age += yA - y0; S.prof.ageY = S.year; }
       const R2 = ensureRes(), C = S.car || {}, teamOf = {}; for (const h of S.hist || []) teamOf[h.year] = h.team;
-      const isHC = (y) => { const x = (C.hist || []).find((c) => c.year === y); return !x || x.role === 'head coach'; };
+      const isHC = (y) => { const x = (C.hist || []).find((c) => c.year === y); return x ? x.role === 'head coach' : !(isCareer() && S.car.role !== 'HC'); };
       const has = (L, yr, n, f) => L.some((x) => x.yr === yr && x.n === n && (!f || f(x)));
       for (const x of S.nfl || []) { const yr = (x.y || S.year) - 1; if (x.from && teamOf[yr] === x.from && isHC(yr) && !has(R2.nfl, yr, x.n)) R2.nfl.push({ n: x.n, pos: x.pos, rd: x.rd, yr, team: x.from }); }
       for (const a of S.awHist || []) if (teamOf[a.y] && isHC(a.y)) for (const m of a.mine || []) { const i = m.indexOf(' '), pos = m.slice(0, i), n = m.slice(i + 1); if (!has(R2.hon, a.y, n, (x) => /All-American/.test(x.h))) R2.hon.push({ yr: a.y, n, pos, h: 'All-American', team: teamOf[a.y] }); }
