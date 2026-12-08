@@ -2186,7 +2186,7 @@ const SimReplay = (() => {
   }
 
   function after(entry, look) {
-    pend = null;
+    pend = null; setTimeout(() => window.NNICareerAuto && window.NNICareerAuto(), 900);
     if (entry) $('last').innerHTML = describe(entry);
     const mu = entry && entry.offRole ? `<div class="mu">🆚 <b>Matchup:</b> ${nm(g[entry.side], entry.offRole)} (${posOf(entry.offRole)}) vs ${nm(g[entry.side === 'home' ? 'away' : 'home'], entry.defRole)} (${posOf(entry.defRole)})${(() => { const a = pl(g[entry.side], entry.offRole), b = pl(g[entry.side === 'home' ? 'away' : 'home'], entry.defRole); const sa = a && a.bb && a.bb <= 300, sb = b && b.bb && b.bb <= 300; return sa && !sb ? '. The ⭐ prospect had the edge.' : sb && !sa ? '. Their ⭐ prospect had the edge.' : sa && sb ? '. Star vs. star.' : ''; })()}</div>` : '';
     announce(entry);
@@ -2555,6 +2555,7 @@ const SimReplay = (() => {
     else after(ADV ? A.play(g, null, null) : E.snap(g, null, null));
   };
   $('auto').onclick = () => { idleStop(); stopSong(); if (g.over) return; const look = pend && pend.look; if (ADV) { AP = null; after(advSim(() => A.play(g, null, null))); return; } after(E.snap(g, pend && pend.play || null, pend && pend.def || null), look); };
+  window.NNICareerAuto = () => { const cs = window.NNICareerSide; if (!cs || !g || g.over || me === 'watch') return; if ((cs === 'off') !== (g.poss === me)) $('simDrive').click(); }; // career mode: the head coach's staff runs the other side
   $('simDrive').onclick = () => { idleStop(); stopSong();
     if (g.over) return; const side = g.poss, d0 = g.drive; let last = null, n = 0;
     while (!g.over && g.poss === side && g.drive === d0 && n++ < 40) last = ADV ? advSim(() => A.play(g, null, null)) : E.snap(g, null, null);
@@ -3555,7 +3556,7 @@ const SimReplay = (() => {
       mail({ from: coachName('SC'), ic: '✈️', subj: 'How do you want to run the bowl trip?', body: `We have about a week in ${P.bowl.city || 'the bowl city'}. A business trip means more practice and film, which helps on game day but wears on the players. A reward trip lets them enjoy the city and the bowl events.`, act: { type: 'trip' }, opts: ['🏈 Business trip: extra prep', '🎉 Reward trip: let them enjoy it'] });
     }
     if (S.prog) for (const k of ['OC', 'DC']) {
-      const c = S.prog.staff[k]; if (!c || c.leaving || c.r < 74 || R() >= (inField ? 0.28 : 0.18) + (c.r - 74) / 60) continue;
+      const c = S.prog.staff[k]; if (!c || c.me || c.leaving || c.r < 74 || R() >= (inField ? 0.28 : 0.18) + (c.r - 74) / 60) continue;
       const pr = prestige(), dest = pickOne(Object.keys(S.teams).filter((t) => t !== S.team && prestigeOf(t) < pr - 2 && prestigeOf(t) > pr - 35).concat([pickOne(Object.keys(S.teams).filter((t) => t !== S.team))]));
       c.leaving = dest; S.news.unshift(`📰 Report: your ${STAFF_ROLES[k].toLowerCase()} ${c.n} is the new head coach at ${dest}.`);
       mail({ from: c.n, ic: '🎓', subj: `${c.n} got the ${dest} job`, body: `He's been hired as ${dest}'s head coach. He'd like to finish the season with you before he leaves, but ${dest} wants him on the road recruiting now. You can let him coach the ${inField ? 'playoff' : 'bowl'}, or promote from within right away.`, act: { type: 'coord', k }, opts: [`🎓 Let him coach the ${inField ? 'playoff' : 'bowl'} first`, '➡️ Promote from within now'] });
@@ -3618,6 +3619,175 @@ const SimReplay = (() => {
   function pipeUI() {
     ensurePipes(); const L = Object.entries(S.pipe).sort((a, b) => b[1].lv - a[1].lv).slice(0, 10), B = S.rec ? S.rec.board : [];
     return `<details class="sec" id="recPipes"><summary class="h3">🏫 Pipelines (${L.length})</summary><p class="hint">Real high schools and junior colleges that trust your staff. Their prospects start warmer (a stronger pipeline is a bigger head start) and more of them land on your board. Every kid you sign from a school strengthens it; a visit (10 recruiting hours, once a week) does too. Pipelines fade a little each year. Junior college transfers 🚌 join as juniors, ready to play.</p>${L.map(([k, x]) => { const on = B.filter((p) => p.st === 'open' && pipeKey(p) === k).length; return `<div class="pl" style="display:block;padding:5px 0"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>${x.juco ? '🚌' : '🏫'} ${esc(x.n)}</b> <span class="hint">${esc(x.town)}, ${esc(x.st)}${x.sent ? ` · ${x.sent} signed` : ''}${on ? ` · ${on} on your board` : ''}</span><span class="o">${Math.round(x.lv)}</span></div>${meter2(x.lv)}<button data-pipe="${esc(k)}" style="margin-top:3px">🚗 Visit 10h</button></div>`; }).join('') || '<p class="hint">No pipelines yet: sign a prospect and his school becomes one.</p>'}</details>`;
+  }
+
+
+  // ==== 🧗 Coaching career: start as a position coach or coordinator and climb (Dec 7) ====
+  const CAR_OFF = ['QB', 'RB', 'WR', 'TE', 'OT', 'IOL'], CAR_DEF = ['EDGE', 'DT', 'LB', 'CB', 'S'];
+  const isCareer = () => !!(S && S.car && S.car.role !== 'HC');
+  const carSide = () => !S.car ? null : S.car.role === 'OC' ? 'off' : S.car.role === 'DC' ? 'def' : S.car.grp ? (OFFG.includes(S.car.grp) ? 'off' : 'def') : null;
+  const careerOwns = (pos) => !isCareer() ? true : S.car.role === 'POS' ? grpOf(pos) === S.car.grp : (S.car.role === 'OC' ? CAR_OFF : CAR_DEF).includes(pos);
+  const careerR = () => Math.round(clamp(55 + S.car.rep * 0.38, 50, 94));
+  const myHours = () => (S.car.role === 'POS' ? 20 : 30) + (S.car.focus === 'rec' ? 12 : 0);
+  const roleTxt = (c) => { c = c || S.car; return c.role === 'HC' ? 'head coach' : c.role === 'POS' ? PGRP[c.grp].toLowerCase() + ' coach' : STAFF_ROLES[c.role].toLowerCase(); };
+  const carFocus = () => S.car.role === 'POS' ? { tech: ['🛠️ Technique', 'Drill fundamentals: your players develop faster.'], film: ['🎞️ Film study', 'Prep for this opponent: a small edge on game day.'], energy: ['🔥 Energy', 'Keep the room fired up: morale and effort go up.'], rec: ['📞 Recruiting', 'More time on the road: 12 extra recruiting hours.'] }
+    : { plan: ['📋 Game plan', 'Build the plan for this opponent: a real edge for your side on game day.'], install: ['🧩 Install', 'Your scheme gets learned faster.'], young: ['🌱 Young players', 'Extra reps for freshmen and sophomores on your side.'], rec: ['📞 Recruiting', '12 extra recruiting hours.'] };
+  function careerStart(v) {
+    if (!v || v === 'HC') { S.car = { role: 'HC', rep: 60, hist: [] }; return; }
+    const [role, grp] = v.split(':');
+    S.car = { role, grp: grp || null, rep: role === 'POS' ? 30 : 45, yrs: 1, since: S.year, hist: [], hc: hcOf(S.team) || fakeName(), focus: role === 'POS' ? 'tech' : 'plan', dev: 0 };
+    careerPlace(); careerSnap();
+    S.news[0] = `🧢 ${S.coach} joins ${S.team} as ${roleTxt()} under head coach ${S.car.hc}.`;
+    S.inbox = []; mail({ from: `${S.car.hc} (head coach)`, ic: '🧢', subj: `Welcome to ${S.team}`, body: `Glad to have you as our ${roleTxt()}. ${S.car.role === 'POS' ? `The ${PGRP[S.car.grp].toLowerCase()} room is yours: develop those guys and recruit your positions. I call the plays and run the program.` : `Your side of the ball is yours: the scheme, the game plan and the play calls. I'll handle the rest.`} Do good work and people around the country will notice.`, cat: 'staff' });
+  }
+  function careerPlace() { // put you on the staff, at your rating
+    if (!isCareer() || !S.prog) return; const P = S.prog, r = careerR();
+    for (const k of Object.keys(P.staff)) if (P.staff[k] && P.staff[k].me) P.staff[k] = null;
+    P.pos = (P.pos || []).filter((c) => !c.me);
+    if (S.car.role === 'POS') { const i = P.pos.findIndex((c) => c.grp === S.car.grp); const c = mkPosCoach(S.car.grp, r); Object.assign(c, { n: S.coach, r, rec: r, me: 1, title: PGRP[S.car.grp] + ' coach (you)' }); if (i >= 0) P.pos[i] = c; else P.pos.push(c); }
+    else { const c = mkCoach(S.car.role, r); Object.assign(c, { n: S.coach, me: 1, title: 'you' }); P.staff[S.car.role] = c; }
+  }
+  function careerSnap() { S.car.base = {}; for (const p of S.roster) if (careerOwns(p.pos)) S.car.base[p.id] = p.ovr; S.car.dev = 0; }
+  function careerAdj() {
+    if (!isCareer() || !S.car) return { off: 0, def: 0 };
+    const f = S.car.focus, v = S.car.role === 'POS' ? (f === 'film' ? 0.3 : 0) : (f === 'plan' ? 0.4 + (careerR() - 70) / 40 : 0);
+    return carSide() === 'off' ? { off: v, def: 0 } : { off: 0, def: v };
+  }
+  function careerWeek(mg, res) {
+    if (!isCareer()) return; const f = S.car.focus, mine = S.roster.filter((p) => careerOwns(p.pos)), t = (careerR() - 65) / 300;
+    if (S.rec) S.rec.my = 0;
+    for (const p of mine) {
+      let ch = 0; if (f === 'tech') ch = 0.1 + t; else if (f === 'young' && p.cls <= 2) ch = 0.14 + t;
+      if (ch && R() < ch && p.ovr < (p.pa ?? 99)) { p.ovr++; S.car.dev++; }
+      if (f === 'energy') p.m = clamp((p.m ?? 70) + 2, 5, 100);
+    }
+    if (f === 'install' && S.tac) { if (carSide() === 'off') S.tac.fo = Math.min(100, S.tac.fo + 8); else S.tac.fd = Math.min(100, S.tac.fd + 8); }
+  }
+  function careerTabs() {
+    if (!isCareer()) return TABS;
+    const L = TABS.filter(([k]) => k !== 'staff' && k !== 'money' && (k !== 'tactics' || S.car.role !== 'POS'));
+    if (!L.some(([k]) => k === tab)) tab = 'home';
+    return L;
+  }
+  const careerSchemeOk = (side) => !isCareer() || (S.car.role !== 'POS' && (/^o/.test(side) ? 'off' : 'def') === carSide());
+  const sideRank = (side) => { const L = Object.entries(S.teams).filter(([, T]) => T.w + T.l > 0).map(([n, T]) => [n, (side === 'off' ? T.pf : T.pa) / (T.w + T.l)]).sort((a, b) => side === 'off' ? b[1] - a[1] : a[1] - b[1]); const i = L.findIndex(([n]) => n === S.team); return i < 0 ? null : { rk: i + 1, v: L[i][1], n: L.length }; };
+  function careerCard() {
+    if (!isCareer()) return ''; const C = S.car;
+    return `<div class="gm" style="margin-bottom:8px"><b>🧗 ${esc(S.coach)}, ${esc(roleTxt())}</b><div class="hint">Working for head coach ${esc(C.hc)} · year ${C.yrs} at ${esc(S.team)} · your staff rating ${careerR()}</div><div class="hint" style="margin:4px 0 2px">⭐ Reputation: ${Math.round(C.rep)}/100 · ${C.rep >= 80 ? 'head coaching material' : C.rep >= 65 ? 'a rising name' : C.rep >= 50 ? 'getting noticed' : 'paying your dues'}</div>${meter2(C.rep)}</div>`;
+  }
+  function careerWeekUI() {
+    const C = S.car, F = carFocus(), mine = S.roster.filter((p) => careerOwns(p.pos)).sort((a, b) => b.ovr - a.ovr), sr2 = carSide() ? sideRank(carSide()) : null;
+    const gain = (p) => { const b = C.base && C.base[p.id]; return b != null && p.ovr > b ? ` <span style="color:var(--good)">+${p.ovr - b}</span>` : ''; };
+    return `<div class="gm"><b>🧑‍🏫 Your week: ${esc(C.role === 'POS' ? PGRP[C.grp] + ' room' : (C.role === 'OC' ? 'the offense' : 'the defense'))}</b>
+      ${C.role !== 'POS' && sr2 ? `<div class="hint">Your ${carSide() === 'off' ? 'offense scores' : 'defense allows'} ${sr2.v.toFixed(1)} points a game: No. ${sr2.rk} of ${sr2.n}.</div>` : ''}
+      <div class="hint" style="margin-top:4px">This week's focus</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0">${Object.entries(F).map(([k, [l]]) => `<button class="btn${C.focus === k ? ' primary' : ''}" data-cfocus="${k}" style="padding:8px">${l}</button>`).join('')}</div>
+      <p class="hint">${esc(F[C.focus] ? F[C.focus][1] : '')} ${C.dev ? `Your players have gained ${C.dev} rating point${C.dev > 1 ? 's' : ''} from your work this season.` : ''}</p>
+      <div class="hint">${C.role === 'POS' ? 'Your players' : 'Your top players'}</div>${mine.slice(0, C.role === 'POS' ? 10 : 8).map((p) => `<div class="pl"><span>${esc(p.pos)} <a class="pf" data-pf="${p.id}">${esc(p.n)}</a>${statusIcons(p)}</span><span class="o">${p.ovr}${gain(p)}</span></div>`).join('')}
+      <p class="hint">🎯 Recruiting: ${myHours()} hours a week of your own for ${esc(C.role === 'POS' ? PGRP[C.grp].toLowerCase() : C.role === 'OC' ? 'offensive' : 'defensive')} prospects (Recruiting tab); the rest of the staff works the other positions. ${esc(C.hc)} runs practice, the depth chart, discipline, the budget${C.role === 'POS' ? ' and calls every play' : ` and the ${carSide() === 'off' ? 'defense' : 'offense'}`}.</p></div>`;
+  }
+  // ---- December: your review, the job market, the head coach's fate ----
+  function careerReview() {
+    const rv = S.review; if (rv.car) return rv.car;
+    const C = S.car, T = TM(S.team), P = S.post, lines = []; let d = 0;
+    const add = (v, t) => { v = Math.round(v * 10) / 10; d += v; lines.push(`${v >= 0 ? '+' : ''}${v} ${t}`); };
+    add(clamp((T.w - S.ad.goals[0].n) * 1.2 + (P.champs.includes(S.team) ? 3 : 0) + (P.field.includes(S.team) ? 3 : 0) + (P.champion === S.team ? 4 : 0), -6, 10), `team season (${T.w}-${T.l}, ${rv.result})`);
+    const mine = S.roster.filter((p) => careerOwns(p.pos)), gains = mine.filter((p) => C.base && C.base[p.id] != null).map((p) => p.ovr - C.base[p.id]), avg = gains.length ? gains.reduce((a, b) => a + b, 0) / gains.length : 0;
+    add(clamp((avg - (C.role === 'POS' ? 1 : 0.3)) * 2.5, -4, 6), `player development (${avg >= 0 ? '+' : ''}${avg.toFixed(1)} a player)`);
+    const hon = mine.filter((p) => (p.hon || []).some((x) => x.startsWith(String(S.year)))).length; if (hon) add(Math.min(8, hon * 2.5), `${hon} of your players won honors`);
+    if (C.role !== 'POS') { const r = sideRank(carSide()); if (r) add(clamp((r.n / 3 - r.rk) / 8, -6, 7), `your ${carSide() === 'off' ? 'offense' : 'defense'} ranked No. ${r.rk} nationally`); }
+    const com = S.rec ? S.rec.board.filter((p) => p.st === 'me' && careerOwns(p.pos)) : []; if (com.length) add(Math.min(5, com.reduce((t, p) => t + (p.stars >= 5 ? 1.5 : p.stars === 4 ? 0.8 : 0.3), 0)), `${com.length} commit${com.length > 1 ? 's' : ''} at your positions`);
+    add(1.5, 'another year of experience');
+    const rep0 = C.rep; C.rep = clamp(Math.round(C.rep + d), 0, 100);
+    // the head coach: fired, hired away or staying
+    let hcNews = '', out = false;
+    const leaves = rv.fired ? 'fired' : (rv.sec >= 85 && R() < 0.15 ? 'hired' : null);
+    if (leaves) {
+      const old = C.hc, pool = Object.keys(S.teams).filter((t) => t !== S.team && RS[t] && RS[t].st && RS[t].st.some((x) => x[2].includes('OC') || x[2].includes('DC'))), src = pool.length ? pickOne(pool) : null, e = src ? RS[src].st.find((x) => x[2].includes('OC') || x[2].includes('DC')) : null;
+      C.hc = e ? e[0] : fakeName(); S.ad.sec = 60;
+      const keep = R() < clamp(0.25 + C.rep / 140 - (C.role === 'POS' ? 0 : 0.08), 0.1, 0.9);
+      out = !keep;
+      hcNews = `${old} ${leaves === 'fired' ? 'was fired' : 'left for a bigger job'}. The new head coach is ${C.hc}${e ? `, ${e[1].toLowerCase()} at ${src}` : ''}. ${keep ? 'He is keeping you on staff.' : 'He is bringing in his own staff: you need a new job.'}`.replace(/\.\. /g, '. ');
+      S.news.unshift(`🧢 ${S.team}: ${hcNews}`);
+    }
+    const offers = careerOffers(out);
+    rv.car = { rep0, rep: C.rep, lines, hcNews, out, offers };
+    C.hist.unshift({ year: S.year, team: S.team, role: roleTxt(), rep: C.rep, rec: `${T.w}-${T.l}` });
+    save(); return rv.car;
+  }
+  function careerOffers(out) {
+    const C = S.car, rep = C.rep, myP = prestige(), T = Object.keys(S.teams).filter((t) => t !== S.team), out2 = [];
+    const near = (lo, hi, f) => T.filter((t) => { const p = prestigeOf(t); return p >= lo && p <= hi && (!f || f(t)); });
+    const take = (L, mk) => { if (L.length) { const t = pickOne(L); if (!out2.some((o) => o.team === t)) out2.push(mk(t)); } };
+    const sideK = C.role === 'POS' ? (OFFG.includes(C.grp) ? 'OC' : 'DC') : C.role;
+    if (C.role === 'POS') {
+      if (rep >= 38 || out) take(near(myP + (out ? -15 : 3), myP + 20), (t) => ({ team: t, role: 'POS', grp: C.grp }));
+      if (rep >= 50) take(near(myP - 30, myP - 2), (t) => ({ team: t, role: sideK }));
+      if (rep >= 62) take(near(myP - 10, myP + 10), (t) => ({ team: t, role: sideK }));
+      if (out) take(near(myP - 25, myP - 5), (t) => ({ team: t, role: 'POS', grp: C.grp }));
+    } else {
+      if (rep >= 55 || out) take(near(myP + (out ? -20 : 3), myP + 20), (t) => ({ team: t, role: C.role }));
+      if (rep >= 64) take(near(20, 62, (t) => !P4.has(confOf(t))), (t) => ({ team: t, role: 'HC' }));
+      if (rep >= 72) take(near(20, 70, (t) => !P4.has(confOf(t))), (t) => ({ team: t, role: 'HC' }));
+      if (rep >= 80) take(near(40, 25 + rep * 0.6, (t) => P4.has(confOf(t))), (t) => ({ team: t, role: 'HC' }));
+      if (out) take(near(myP - 30, myP - 5), (t) => ({ team: t, role: C.role }));
+    }
+    if (out && !out2.length) out2.push({ team: pickOne(T.filter((t) => !P4.has(confOf(t)))), role: C.role, grp: C.grp });
+    return out2.slice(0, 4);
+  }
+  const offerTxt = (o) => o.role === 'HC' ? `Head coach at ${o.team}` : o.role === 'POS' ? `${PGRP[o.grp]} coach at ${o.team}` : `${STAFF_ROLES[o.role]} at ${o.team}`;
+  function careerMove(o) {
+    const C = S.car, from = S.team;
+    takeJob(o.team);
+    if (o.role === 'HC') { C.role = 'HC'; C.grp = null; S.news[0] = `🎉 ${S.coach} is the new head coach at ${o.team}. From ${from}'s staff to running a program.`; mail({ from: adFrom(), ic: '🎉', subj: 'Welcome, head coach', body: `You earned this. The program is yours now: recruiting, the staff, the budget and every play call.`, cat: 'ad' }); return; }
+    C.role = o.role; C.grp = o.role === 'POS' ? o.grp : null; C.hc = hcOf(o.team) || fakeName(); C.yrs = 0; C.focus = o.role === 'POS' ? 'tech' : 'plan';
+    S.news[0] = `✍️ ${S.coach} leaves ${from} to become ${roleTxt()} at ${o.team} under ${C.hc}.`;
+    careerPlace();
+  }
+  function renderCareerReview() {
+    const rv = S.review, T = S.hist[0], cr = careerReview(), C = S.car;
+    let h = `<div class="h2">🏁 ${S.year} season review</div><div class="big">${esc(S.team)} ${T.w}-${T.l}</div><p>${esc(rv.result)} · Final rank: ${T.rank <= 25 ? '#' + T.rank : 'unranked'} · 🏆 National champion: <b>${esc(rv.champion)}</b></p>
+      <div class="gm"><b>🧗 Your year as ${esc(roleTxt())}</b>${cr.lines.map((l) => `<div>${esc(l)}</div>`).join('')}<div class="hint" style="margin:6px 0 2px">Reputation: ${cr.rep0} → ${cr.rep}</div>${meter2(cr.rep)}</div>`;
+    if (cr.hcNews) h += `<div class="gm"><b>🧢 Head coach news</b><p>${esc(cr.hcNews)}</p></div>`;
+    h += `<div class="gm"><b>📞 The job market</b>${cr.offers.length ? cr.offers.map((o, i) => `<button class="btn${o.role === 'HC' ? ' primary' : ''}" data-cjob="${i}" style="width:100%;margin:4px 0;text-align:left">✍️ ${esc(offerTxt(o))} <span class="hint">(${esc(confOf(o.team))})</span></button>`).join('') : '<p class="hint">No calls this year. Keep building your name: develop players, win and recruit.</p>'}
+      ${cr.out ? '' : `<button class="btn" id="cStay" style="width:100%;margin-top:6px">🏠 Stay at ${esc(S.team)}</button>`}
+      <p class="hint">Bigger position jobs come first, then coordinator jobs (often at a smaller school), then Group of 5 head coaching jobs, then the Power 4. Take a head coaching job and you run the whole program from then on.</p></div>`;
+    if (C.hist.length > 1) h += `<details class="sec"><summary>📜 Your coaching career</summary>${C.hist.map((x) => `<div class="pl"><span>${x.year} · ${esc(x.team)} · ${esc(x.role)}</span><span class="o">${esc(x.rec)} · ⭐${x.rep}</span></div>`).join('')}</details>`;
+    box.innerHTML = h;
+    box.querySelectorAll('[data-cjob]').forEach((b) => b.onclick = () => { careerMove(cr.offers[+b.dataset.cjob]); startOffseason(); save(); render(); });
+    { const b = $('cStay'); if (b) b.onclick = () => { startOffseason(); save(); render(); }; }
+  }
+  function careerAutoOff() { // the head coach runs the offseason: transfers, signing day, open staff jobs
+    const O = S.offseason; if (!O || O.carDone) return;
+    try { O.pickedPortal = (O.portal || []).slice().sort((a, b) => b.ovr - a.ovr).slice(0, 5).map((p) => p.id); resolvePortal(); } catch (e) { console.error(e); }
+    try { O.pickedRec = (O.recruits || []).slice().sort((a, b) => (b.stars - a.stars) || (b.ovr - a.ovr)).slice(0, 16).map((p) => p.id); resolveRecruiting(); } catch (e) { console.error(e); }
+    const P = S.prog, C = S.car;
+    for (const k of Object.keys(STAFF_ROLES)) {
+      if (P.staff[k]) continue;
+      const mySide = C.role === 'POS' && (OFFG.includes(C.grp) ? 'OC' : 'DC') === k;
+      if (mySide && C.rep >= 45 && R() < 0.45 + (C.rep - 45) / 60) {
+        C.role = k; C.grp = null; C.focus = 'plan'; careerPlace();
+        S.news.unshift(`⬆️ ${C.hc} promotes ${S.coach} to ${STAFF_ROLES[k].toLowerCase()}.`);
+        mail({ from: `${C.hc} (head coach)`, ic: '⬆️', subj: 'You\'re my new coordinator', body: `The ${STAFF_ROLES[k].toLowerCase()} job opened up and it's yours. You'll run that side of the ball and call its plays.`, cat: 'staff' });
+        continue;
+      }
+      const o = promoteOpts(k).filter((c) => !c.me)[0]; if (o) promote(k, o.id); if (!P.staff[k]) P.staff[k] = mkCoach(k, staffLvl(S.team) + gauss() * 4);
+    }
+    O.carDone = 1; save();
+  }
+  function renderCareerOff() {
+    const O = S.offseason, C = S.car, gone = (O.gone || []).filter((g) => careerOwns(g.pos));
+    let h = `<div class="h2">🗓️ ${S.year} offseason · ${esc(S.team)}</div><p class="hint">${esc(C.hc)} runs the offseason: the transfer portal, signing day and staff hires. Here's what it means for you.</p>`;
+    h += `<div class="gm"><b>👋 Leaving your ${C.role === 'POS' ? 'room' : 'side of the ball'}</b>${gone.length ? gone.map((g) => `<div class="pl"><span>${esc(g.pos)} ${esc(g.n)}</span><span class="o">${esc(g.why)}</span></div>`).join('') : '<p class="hint">Nobody.</p>'}</div>`;
+    h += `<div class="gm"><b>📰 Around the program</b><ul class="news">${S.news.slice(0, 8).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+    h += `<button class="btn primary" id="cNext" style="width:100%">➡️ On to the ${S.year + 1} season</button>`;
+    box.innerHTML = h;
+    $('cNext').onclick = () => { careerAutoOff(); newSeason(); save(); render(); };
+  }
+  function careerNewSeason() { if (!isCareer()) return; S.car.yrs = (S.car.yrs || 0) + 1; careerPlace(); careerSnap(); }
+  function careerDropMail(o) { // the head coach's mail stays on his desk
+    if (!isCareer()) return false;
+    if (o.act && !(o.act.type === 'talk' && byId(o.act.pid) && careerOwns(byId(o.act.pid).pos))) return true;
+    return /athletic director|^Athletic director|^A major donor|^Bowl selection/.test(o.from || '');
   }
 
   // ---- athletic director ----
@@ -3708,7 +3878,7 @@ const SimReplay = (() => {
     rivalryResult(gm, w); gameDayAfter(gm);
     injuries(gm);
   }
-  function advance() { // finish the current step: sim everything not yet played, then move on
+  function advance() { if (isCareer() && S.rec && S.phase === 'regular') { try { recAuto(); } catch (e) { console.error(e); } } // finish the current step: sim everything not yet played, then move on
     const games = currentGames(); const mg = games.find((g) => g.a === S.team || g.h === S.team);
     if (mg && !mg.res) { if (isFbs(mg.a) && isFbs(mg.h)) quickSimMine(mg); else { const [a, h] = quickScore(mg); record(mg, a, h); afterMyGame(mg); } } // your FBS games always get a full play-by-play sim (and a box score)
     else if (!mg && S.phase === 'regular') { for (const p of S.roster) if (p.inj > 0) { p.inj--; if (!p.inj) p.injNote = ''; } }
@@ -3766,7 +3936,7 @@ const SimReplay = (() => {
       recruits = R0.board.filter((p) => p.st === 'open'); for (const x of makeBoard(pr, 45 - recruits.length, true)) recruits.push(x);
     } else recruits = makeBoard(pr, 45);
     S.offseason = { step: 'departures', draft: picks, match: [], gone: gone.map(({ p, why }) => ({ n: p.n, pos: p.pos, ovr: p.ovr, cls: clsText(p), why })), portal, recruits, pickedPortal: [], pickedRec: [], signed: [], portalSigned: [], prestige: Math.round(pr), pool: +(budget() - payroll()).toFixed(1), classes: null, don, staff: staffMove, rsd, raises: [], trips: Math.max(1, 3 + Math.round((sr('SD') - 60) / 10)), commits: R0 ? R0.board.filter((p) => p.st === 'me') : [], elsewhere: R0 ? R0.board.filter((p) => p.st === 'other').map((p) => [p.n, p.ct]) : [] };
-    S.phase = 'offseason'; S.nextId = nextId; save();
+    S.phase = 'offseason'; S.nextId = nextId; if (isCareer()) careerPlace(); save();
   }
   function realTransfer(g) { // a real backup from a program near your level (who he is is real; the move is this dynasty's)
     const order = Object.keys(S.teams).filter((t) => t !== S.team && RR[t]).sort((a, b) => Math.abs(rating(a) - rating(S.team)) - Math.abs(rating(b) - rating(S.team)));
@@ -3828,7 +3998,7 @@ const SimReplay = (() => {
   }
   function recAct(id, kind) {
     const p = S.rec.board.find((x) => x.id === id); if (!p || (p.st !== 'open' && !(p.st === 'me' && !p.signed && ['lock', 'visit', 'home'].includes(kind))) || p.wk[kind]) return 'Already done this week.';
-    if (S.rec.used + COST[kind] > hours()) return 'Not enough recruiting hours left this week.';
+    if (isCareer()) { if (!careerOwns(p.pos)) return `Another assistant recruits ${p.pos}s. You recruit ${S.car.role === 'POS' ? PGRP[S.car.grp].toLowerCase() : S.car.role === 'OC' ? 'offensive' : 'defensive'} prospects.`; if ((S.rec.my || 0) + COST[kind] > myHours()) return 'You\'re out of recruiting hours this week.'; S.rec.my = (S.rec.my || 0) + COST[kind]; } else if (S.rec.used + COST[kind] > hours()) return 'Not enough recruiting hours left this week.';
     if (kind === 'offer') { if (p.off) return 'Already offered.'; if (S.rec.offers >= 60) return 'You are out of offers (60 a year).'; p.off = true; S.rec.offers++; p.mi += 6; }
     const eff = ({ 5: 0.8, 4: 0.9, 3: 1.15, 2: 1.4 })[p.stars]; // lower-rated prospects commit faster
     if (kind === 'promise') { if (!p.off) return 'Offer him first.'; if (p.promise) return 'Already promised.'; p.promise = 1; p.mi += p.pref === 'Playing time' ? 20 : 12; }
@@ -3927,7 +4097,7 @@ const SimReplay = (() => {
     S.sched = S.year > Y.year ? SCHED.season(S.year) : buildSeason(false); S.schedV = 2; markConf();
     { const B = budget(), pr = payroll(); if (S.prog && pr > B * 0.95) { const k = B * 0.95 / pr; for (const p of S.roster) p.pay = +((p.pay || 0) * k).toFixed(2); S.news.unshift('💵 Payroll was over budget: every deal was restructured to fit.'); } }
     if (S.prog) { S.prog.fat = 10; S.prog.lobbied = false; S.prog.press = null; S.prog.event = null; academicsCheck(); }
-    syncAll(); if (!S.tac) initTac(); autoDepth(); S.inbox = S.inbox || []; battles('Fall camp'); S.base = rosterAvgs(); bossNewSeason(); setGoals(); initRec(); initAw(); S.nextId = nextId; seasonMail();
+    syncAll(); if (!S.tac) initTac(); autoDepth(); S.inbox = S.inbox || []; battles('Fall camp'); S.base = rosterAvgs(); bossNewSeason(); careerNewSeason(); setGoals(); initRec(); initAw(); S.nextId = nextId; seasonMail();
     S.news.unshift(`📅 The ${S.year} season begins. Preseason rank: ${rankOf(S.team) <= 25 ? '#' + rankOf(S.team) : 'unranked'}.`);
     save();
   }
@@ -3977,7 +4147,7 @@ const SimReplay = (() => {
     if (!S.prog) return { off: 0, def: 0 };
     const P = S.prog, prep = { full: 1.0, balanced: 0.5, walk: 0 }[P.prac.int] + (P.prac.focus === 'scout' ? 0.6 : P.prac.focus === 'young' ? -0.3 : 0);
     const common = (prep + (teamMorale() - 65) / 15 - P.fat / 20 + (myHomeGame() ? (P.fac.stadium - 3) * 0.3 : 0) + bowlPrep()) / 2;
-    const t = tacAdj(), lp = S.lure && S.lure.now ? 2 : 0; return { off: (sr('OC') - 70) / 8 + common + t.off - lp, def: -(sr('DC') - 70) / 8 - common + t.def + lp }; // an interim coach costs you
+    const t = tacAdj(), lp = S.lure && S.lure.now ? 2 : 0; const ca = careerAdj(); return { off: (sr('OC') - 70) / 8 + common + t.off - lp + ca.off, def: -(sr('DC') - 70) / 8 - common + t.def + lp - ca.def }; // an interim coach costs you
   }
   const injMult = () => (!S.prog ? 1 : ({ full: 1.6, balanced: 1, walk: 0.6 })[S.prog.prac.int] * (1 - (sr('SC') - 70) / 100) * (1 - 0.06 * (S.prog.fac.weight - 1)) * (1 + S.prog.fat / 100));
   const starterIds = () => { const d = depth(); return new Set(SLOTS.map((s) => d[s].st).filter(Boolean).map((p) => p.id)); };
@@ -4075,8 +4245,8 @@ const SimReplay = (() => {
     }
     // boosters
     if (mg && res) { const tro = typeof trophyFor === 'function' ? trophyFor({ away: mg.a, home: mg.h, week: 1 }) : null; P.boost = clamp(P.boost + (res === 'W' ? 2 : -3) + (tro ? (res === 'W' ? 4 : -4) : 0), 0, 100); }
-    if (mg && res) makePress(res);
-    bossWeek(mg, res); makeEvent(); syncAll(); inboxWeek(mg); poyMail(); lureCheck();
+    if (mg && res && !isCareer()) makePress(res);
+    bossWeek(mg, res); careerWeek(mg, res); if (!isCareer()) makeEvent(); syncAll(); inboxWeek(mg); poyMail(); lureCheck();
   }
   // ---- offseason pieces ----
   function staffCarousel() { // good assistants get poached after good seasons
@@ -4277,7 +4447,7 @@ const SimReplay = (() => {
   const slotVal = (p) => p.ovr + clamp(fitPts(p), -5, 5) * 0.9;
   const fitLab = (p) => { const f = fitPts(p); return f >= 1.8 ? ['🟢', 'Natural fit'] : f >= 0.6 ? ['🟢', 'Good fit'] : f > -0.6 ? ['🟡', 'Fits OK'] : f > -1.8 ? ['🟠', 'Awkward fit'] : ['🔴', 'Poor fit']; };
   const slotW = (s, base) => base * ((OFF_W[s] != null ? offS().w : defS().w)[s] || 1);
-  function setScheme(side, k) {
+  function setScheme(side, k) { if (!careerSchemeOk(side)) return;
     if (!S.tac) initTac(); const cur = side === 'off' ? S.tac.off : S.tac.def; if (cur === k) return;
     const fam = S.phase === 'offseason' ? 70 : 35;
     if (side === 'off') { S.tac.off = k; S.tac.fo = fam; } else { S.tac.def = k; S.tac.fd = fam; }
@@ -4294,7 +4464,7 @@ const SimReplay = (() => {
     return obj;
   }
   // ---- inbox ----
-  function mail(o) { S.inbox = S.inbox || []; S.mailN = (S.mailN || 0) + 1; S.inbox.unshift(Object.assign({ id: S.mailN, when: whenTxt(), read: false }, o)); if (S.inbox.length > 80) S.inbox.length = 80; }
+  function mail(o) { if (careerDropMail(o)) return; S.inbox = S.inbox || []; S.mailN = (S.mailN || 0) + 1; S.inbox.unshift(Object.assign({ id: S.mailN, when: whenTxt(), read: false }, o)); if (S.inbox.length > 80) S.inbox.length = 80; }
   const whenTxt = () => `${S.year} · ${S.phase === 'offseason' ? 'Offseason' : stepLabel()}`;
   const unread = () => (S.inbox || []).filter((m) => !m.read).length + (S.prog && S.prog.press ? 1 : 0) + (S.prog && S.prog.event ? 1 : 0);
   const coachName = (k) => (S.prog && S.prog.staff[k] ? `${S.prog.staff[k].n} (${STAFF_ROLES[k]})` : STAFF_ROLES[k]);
@@ -4838,7 +5008,7 @@ const SimReplay = (() => {
   // ---- your contract, mid-season calls, extensions ----
   function initContract(sal) { const pr = prestige(); S.contract = { sal: sal || +(1.2 + Math.pow(pr / 100, 2.2) * 10).toFixed(1), yrs: 5 }; }
   const buyout = () => +(S.contract.sal * Math.max(1, S.contract.yrs) * 0.6).toFixed(1);
-  function lureCheck() { // a bigger program calls during the season when you're winning
+  function lureCheck() { if (isCareer()) return; // a bigger program calls during the season when you're winning
     if (S.lure || S.phase !== 'regular' || S.wi < 7 || S.ad.sec < 65 || (S.lureY === S.year)) return;
     const T = TM(S.team); if (T.w - T.l < 4 || R() > 0.3) return; S.lureY = S.year;
     const t = jobOffers(true)[0]; if (!t) return; const sal = +(Math.max(S.contract.sal * 1.4, 1.2 + Math.pow(prestigeOf(t) / 100, 2.2) * 10)).toFixed(1);
@@ -5038,6 +5208,7 @@ const SimReplay = (() => {
       <p class="hint" style="margin-top:0">Take over any FBS program and coach it season after season. Play every game yourself or quick-sim it; the rest of the country plays out in the background with a weekly top 25, conference title games and a 12-team playoff. Manage injuries and your depth chart, keep your athletic director happy, then rebuild every offseason through graduation, the NFL Draft, the transfer portal and recruiting, with a real NIL budget to spend and the real 2027 recruiting class on your first board. Your dynasty saves on this device.</p>
       <label>🏫 Your program</label><select id="dynTeam">${opt}</select>
       <label style="margin-top:8px;display:block">🧢 Coach name</label><input id="dynCoach" maxlength="30" value="Coach" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit">
+      <label style="margin-top:8px;display:block">🧗 Your job</label><select id="dynRole"><option value="HC">Head coach: run the whole program</option><option value="OC">Offensive coordinator: call the offense</option><option value="DC">Defensive coordinator: call the defense</option>${Object.entries(PGRP).map(([g, l]) => `<option value="POS:${g}">Position coach: ${l.toLowerCase()}</option>`).join('')}</select><p class="hint" style="margin-top:4px">Start as a coordinator or position coach on the real head coach's staff and work your way up: build a reputation and better jobs call every December.</p>
       <p class="hint" id="dynTeamInfo"></p>
       <button class="btn primary" id="dynGo" style="width:100%">🏁 Start the ${Y.year} season</button>
       ${slots().length ? '<button class="btn" id="dynSaves" style="width:100%;margin-top:6px">📁 My saved dynasties</button>' : ''}
@@ -5045,7 +5216,7 @@ const SimReplay = (() => {
     { const sv = $('dynSaves'); if (sv) sv.onclick = () => { newMode = false; showMenu = true; render(); }; }
     const info = () => { const n = $('dynTeam').value, t = D.teams[n]; $('dynTeamInfo').textContent = `${n}: ${t.record} this season, No. ${t.rank} in the No Name Index. ${isAcad(n) ? 'Service academy: no NIL or revenue sharing (players are cadets and midshipmen).' : `NIL budget about ${money(nilOf(n))} a year (${nilSrc(n)}).`} ${t.roster ? 'Real depth chart to start.' : 'Starts with a generated roster (no depth chart on file).'}`; };
     $('dynTeam').value = 'Penn St.' in D.teams ? 'Penn St.' : names[0]; info(); $('dynTeam').onchange = info;
-    $('dynGo').onclick = () => { curId = null; newMode = false; tab = 'home'; view = null; offTab = 'off'; newDynasty($('dynTeam').value, $('dynCoach').value.trim() || 'Coach'); markConf(); save(); render(); };
+    $('dynGo').onclick = () => { curId = null; newMode = false; tab = 'home'; view = null; offTab = 'off'; newDynasty($('dynTeam').value, $('dynCoach').value.trim() || 'Coach'); careerStart($('dynRole') ? $('dynRole').value : 'HC'); markConf(); save(); render(); };
     $('dynBack').onclick = backToSingle;
   }
   function secMeter(v) { const c = v >= 60 ? 'var(--good)' : v >= 30 ? '#c9a227' : 'var(--bad)'; return `<div class="meter" title="Job security ${v}/100"><div style="width:${v}%;background:${c}"></div></div>`; }
@@ -5071,7 +5242,7 @@ const SimReplay = (() => {
   }
   function renderHub() {
     markConf(); if (!S.rec) initRec();
-    let h = hubHeader() + tabBar(TABS, view != null ? '' : tab, 'tab');
+    let h = hubHeader() + tabBar(careerTabs(), view != null ? '' : tab, 'tab');
     if (view != null) h += profileUI(findAny(view));
     else if (cview) h += coachUI(cview);
     else h += ({ home: homeTab, inbox: inboxTab, squad: squadTab, tactics: tacticsTab, recruit: recTab, staff: () => staffUI(), money: () => budgetUI() + '<div class="h3">🏛️ Boosters & facilities</div>' + boostUI(), awards: awardsTab, league: leagueTab, hist: histTab })[tab]();
@@ -5080,7 +5251,7 @@ const SimReplay = (() => {
   }
   function homeTab() {
     const games = currentGames(), mg = games.find((g) => g.a === S.team || g.h === S.team);
-    let h = bossCard() + `<div><div class="hint">🎯 ${esc(adName())}'s goals: ${S.ad.goals.map((g) => esc(g.t)).join(' · ')}</div><div class="hint">📋 ${esc(offS().n)} offense (${Math.round(S.tac.fo)}% learned) · ${esc(defS().n)} defense (${Math.round(S.tac.fd)}% learned)</div><div class="hint" style="margin:4px 0 2px">🔥 Job security: ${S.ad.sec}/100${S.ad.sec < 30 ? ' (hot seat)' : ''}</div>${secMeter(S.ad.sec)}</div>`;
+    let h = careerCard() + bossCard() + `<div><div class="hint">🎯 ${esc(adName())}'s goals: ${S.ad.goals.map((g) => esc(g.t)).join(' · ')}</div><div class="hint">📋 ${esc(offS().n)} offense (${Math.round(S.tac.fo)}% learned) · ${esc(defS().n)} defense (${Math.round(S.tac.fd)}% learned)</div><div class="hint" style="margin:4px 0 2px">🔥 ${isCareer() ? esc(S.car.hc) + "'s job security" : 'Job security'}: ${S.ad.sec}/100${S.ad.sec < 30 ? ' (hot seat)' : ''}</div>${secMeter(S.ad.sec)}</div>`;
     const n = unread();
     if (n) h += `<button class="btn alert" data-tab="inbox" style="width:100%;margin-top:10px;text-align:left">📥 ${n} new in your inbox${S.prog.press ? ' · 🎤 press conference waiting' : ''}${S.prog.event ? ' · ⚠️ a decision needs you' : ''}</button>`;
     h += lureCard();
@@ -5088,13 +5259,13 @@ const SimReplay = (() => {
       const L = gameLine(mg);
       h += `<div class="gm"><div class="hint">${esc(stepLabel())}</div><div class="t">${esc(L.txt)}</div><div class="hint">${esc(L.proj)}</div><div class="hint" style="margin-top:2px">${gameDayLine(mg)}</div>
         ${mg.res ? `<p>${resText(mg)}${boxBtn(mg)}</p><button class="btn primary" id="dynAdv" style="width:100%">⏭️ Finish ${esc(stepLabel().toLowerCase())}</button>` :
-        `<div class="row2" style="margin-top:8px">${isFbs(L.opp) ? '<button class="btn primary" id="dynPlay">🎮 Coach this game</button>' : '<button class="btn primary" disabled title="FCS opponents can only be quick-simmed">🎮 Coach (FCS: sim only)</button>'}<button class="btn" id="dynSim">⚡ Quick sim</button></div>
+        `<div class="row2" style="margin-top:8px">${isFbs(L.opp) && !(isCareer() && S.car.role === 'POS') ? `<button class="btn primary" id="dynPlay">🎮 ${isCareer() ? (S.car.role === 'OC' ? 'Call the offense' : 'Call the defense') : 'Coach this game'}</button>` : `<button class="btn primary" disabled>${isCareer() && S.car.role === 'POS' ? '🎧 The head coach calls the plays' : '🎮 Coach (FCS: sim only)'}</button>`}<button class="btn" id="dynSim">⚡ Quick sim</button></div>
         <p class="hint">Coaching uses the setup options below the dynasty card (coach mode, advanced mode, sound). Your depth chart, scheme and injuries carry into the game.</p>`}</div>`;
     } else {
       h += `<div class="gm"><div class="t">${S.phase === 'regular' ? '💤 Bye week' : S.phase === 'ccg' ? 'No title game for you this year' : S.post && S.post.field.includes(S.team) ? 'Season over' : 'Your season is over: watching the playoff'}</div>
         <button class="btn primary" id="dynAdv" style="width:100%;margin-top:8px">⏭️ ${S.phase === 'regular' ? 'Sim to next week' : 'Sim this round'}</button></div>`;
     }
-    h += weekUI();
+    h += isCareer() ? careerWeekUI() : weekUI();
     if (S.phase === 'playoff' && S.post) h += `<details class="sec" open><summary>🎟️ Playoff bracket</summary>${bracket()}</details>`;
     h += `<div class="h3">📰 Latest news</div><ul class="news">${S.news.slice(0, 8).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
     return h;
@@ -5177,6 +5348,7 @@ const SimReplay = (() => {
     box.querySelectorAll('[data-mail]').forEach((b) => b.onclick = () => { const [id, i] = b.dataset.mail.split(':').map(Number); mailMsg = mailAct(id, i); render(); });
     box.querySelectorAll('details.mail').forEach((d) => d.ontoggle = () => { if (d.open) { const m = S.inbox.find((x) => x.id === +d.dataset.mid); if (m && !m.read) { m.read = true; save(); d.classList.remove('unread'); } } });
     { const b = $('mailAll'); if (b) b.onclick = () => { for (const m of S.inbox) m.read = true; save(); render(); }; }
+    box.querySelectorAll('[data-cfocus]').forEach((b) => b.onclick = () => { S.car.focus = b.dataset.cfocus; save(); render(); });
     box.querySelectorAll('[data-pipe]').forEach((b) => b.onclick = () => { recMsg = pipeVisit(b.dataset.pipe); render(); });
     box.querySelectorAll('[data-sch]').forEach((b) => b.onclick = () => { const [sd, k] = b.dataset.sch.split(':'); setScheme(sd, k); render(); });
     box.querySelectorAll('[data-sort]').forEach((b) => b.onclick = () => { sq.sort = b.dataset.sort; render(); });
@@ -5317,7 +5489,7 @@ const SimReplay = (() => {
     const side = gm.h === S.team ? 'home' : 'away';
     const sb = $('side').querySelector(`[data-s="${side}"]`); if (sb) sb.click();
     setup.classList.add('hidden');
-    $('start').click();
+    window.NNICareerSide = isCareer() && S.car.role !== 'POS' ? carSide() : null; $('start').click(); if (window.NNICareerAuto) setTimeout(window.NNICareerAuto, 900);
     showReturn(true);
   }
   function showReturn(on) {
@@ -5326,7 +5498,7 @@ const SimReplay = (() => {
     b.classList.toggle('hidden', !on); const ag = $('again'); if (ag) ag.classList.toggle('hidden', on);
   }
   function finishLive() {
-    if (!live) return;
+    if (!live) return; window.NNICareerSide = null;
     const fl = $('finalLine'), over = fl && !fl.classList.contains('hidden') && fl.textContent.trim();
     const gm = live.gm;
     restoreTeams(live.keep);
@@ -5339,7 +5511,7 @@ const SimReplay = (() => {
   // when the final whistle blows in a dynasty game, relabel the button
   const flEl = $('finalLine'); if (flEl) new MutationObserver(() => { if (!live) return; const b = $('dynReturn'); if (b && !flEl.classList.contains('hidden') && flEl.textContent.trim()) b.textContent = '🏆 Save the result and return to my dynasty'; }).observe(flEl, { attributes: true, attributeFilter: ['class'], childList: true, characterData: true, subtree: true });
 
-  function renderReview() {
+  function renderReview() { if (isCareer()) return renderCareerReview();
     const rv = S.review, T = S.hist[0];
     let h = `<div class="h2">🏁 ${S.year} season review</div><div class="big">${esc(S.team)} ${T.w}-${T.l}</div><p>${esc(rv.result)}${T.conf ? ' · 🏅 Conference champions' : ''} · Final rank: ${T.rank <= 25 ? '#' + T.rank : 'unranked'}</p>
       <p>🏆 National champion: <b>${esc(rv.champion)}</b></p>
@@ -5366,7 +5538,7 @@ const SimReplay = (() => {
     box.querySelectorAll('[data-dnil]').forEach((b) => b.onclick = () => { reviewAct('nil', +b.dataset.dnil); render(); });
   }
   let staffMsg = '', facMsg = '';
-  function renderOffseason() {
+  function renderOffseason() { if (isCareer()) return renderCareerOff();
     const bar = tabBar(OTABS, view != null ? '' : offTab, 'otab');
     if (view != null || offTab !== 'off') { box.innerHTML = `<div class="h2">🗓️ ${S.year} offseason · ${esc(S.team)}</div>` + bar + (view != null ? profileUI(findAny(view)) : ({ squad: squadTab, tactics: tacticsTab, inbox: inboxTab })[offTab]()); wire(); return; }
     renderOffSteps(); box.insertAdjacentHTML('afterbegin', bar); wireFM();
@@ -5446,7 +5618,7 @@ const SimReplay = (() => {
       save(); render(); window.scrollTo(0, 0); };
   }
   // testing hook
-  window.NNIDynasty = { state: () => S, race, finalizeAwards, pv, setTab: (t) => { tab = t; view = null; }, setOffTab: (t) => { offTab = t; view = null; }, openProfile: (id) => { view = id; }, talk, mailAct, setScheme, ovrOf, syncAll, know, paStars, fitPts, slotVal, estOvr, answerPress, resolveEvent, resolveRetention, hireCoach, upgrade, lobbyAD, progAdj, teamMorale, budget, payroll, retentionList, mkCoach, advance, newDynasty: (t, c) => { newDynasty(t, c); markConf(); }, startOffseason, newSeason, resolvePortal, resolveRecruiting, render, quickSimMine, currentGames, endSeasonForTest: () => S.phase, archOf, committee, apOrder, classRanks, battles, lureAct, reviewAct, mailAct2: mailAct };
+  window.NNIDynasty = { state: () => S, race, finalizeAwards, pv, setTab: (t) => { tab = t; view = null; }, setOffTab: (t) => { offTab = t; view = null; }, openProfile: (id) => { view = id; }, talk, mailAct, setScheme, ovrOf, syncAll, know, paStars, fitPts, slotVal, estOvr, answerPress, resolveEvent, resolveRetention, hireCoach, upgrade, lobbyAD, progAdj, teamMorale, budget, payroll, retentionList, mkCoach, advance, newDynasty: (t, c, r) => { newDynasty(t, c); if (r) careerStart(r); markConf(); }, careerMove, careerReview, careerAutoOff, careerOffers, startOffseason, newSeason, resolvePortal, resolveRecruiting, render, quickSimMine, currentGames, endSeasonForTest: () => S.phase, archOf, committee, apOrder, classRanks, battles, lureAct, reviewAct, mailAct2: mailAct };
 })();
 
 /*/DY*/</script>
