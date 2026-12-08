@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="1796740028">
+<html lang="en" data-v="1796740706">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -180,7 +180,7 @@ function card(p,showPos){
   </summary><div class="body">
     ${U?`<div class="nebar"><b>Not draft eligible</b> · ${CLS(p.u)}, not in the 2027 draft (usually eligible 2028 or later). No draft grade: these players are listed by how they have played this season, and the stats below are for scouting only.`:''}
     ${p.pp?(()=>{const by=t=>p.pp.filter(x=>t.includes(x[1])).map(x=>esc(x[0])+(x[2]?' (small sample)':''));const S=by(['elite']),V=by(['very good']),O=by(['solid']),B=by(['below average']),W=by(['a weakness']);const line=(l,a)=>a.length?`<li><span class="tier ${TCL[l.toLowerCase()]}">${l}</span>${a.join(', ')}</li>`:'';return `<div style="grid-column:1/-1"><h4>Skill profile (2026 play-by-play charting)</h4><ul>${line('Elite',S)}${line('Very good',V)}${line('Solid',O)}${line('Below average',B)}${line('A weakness',W)}</ul><p class="flat">Compared with players at his position across college football this season. Elite = top 10%, very good = top 25%, below average = bottom 40%, a weakness = bottom 15%. Shown for context; it doesn't change the grade.</p></div>`;})():''}
-    ${p.pf?`<div style="grid-column:1/-1"><h4>PFF grade</h4><p>Grade from PFF play grades: <b>${p.pf[0].toFixed(1)}</b>${p.pf[2]!=null?', <span class="'+PC(p.pf[2],1)+'">'+ORD(p.pf[2])+' percentile</span> among '+esc(p.pf[3])+'s with 200+ snaps':''} · ${p.pf[1]} snaps through Nov 13${p.pf[1]<200?' (small sample)':''}. Shown for context. The grade's PFF adjustment uses his 2025 play rating instead (all positions but QB); see How the grade works.</p></div>`:''}
+    ${p.pf?`<div style="grid-column:1/-1"><h4>PFF grade</h4><p>Grade from PFF play grades: <b>${p.pf[0].toFixed(1)}</b>${p.pf[2]!=null?', <span class="'+PC(p.pf[2],1)+'">'+ORD(p.pf[2])+' percentile</span> among '+esc(p.pf[3])+'s with 200+ snaps':''} · ${p.pf[1]} snaps through Nov 13${p.pf[1]<200?' (small sample)':''}. Shown for context. The grade's PFF adjustment blends this with his 2025 play rating, weighted by snaps (all positions but QB, 400+ 2026 snaps); see How the grade works.</p></div>`:''}
     ${p.p25?`<div style="grid-column:1/-1"><h4>2025 season, every snap (PFF play feed)</h4><p>${p.p25[0]} snaps${p.p25[1]!=null?`; net play rating <span class="${PC(p.p25[1],1)}">${ORD(p.p25[1])} percentile</span> among ${esc(p.p)}s with 300+ snaps`:' (under 300 snaps, no percentile)'}${p.p25[2]?`. Lined up: ${esc(p.p25[2])}`:''}.</p></div>`:''}
     ${tstat(p)}
     ${p.ma?`<div style="grid-column:1/-1"><h4>Our adjustment: ${p.ma>0?'+':'−'}${Math.abs(p.ma)}</h4><p>${esc(p.mn)}</p></div>`:''}
