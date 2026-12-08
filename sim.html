@@ -5396,7 +5396,9 @@ const SimReplay = (() => {
   // ---- the NFL Draft ----
   const NFL = ['Arizona', 'Atlanta', 'Baltimore', 'Buffalo', 'Carolina', 'Chicago', 'Cincinnati', 'Cleveland', 'Dallas', 'Denver', 'Detroit', 'Green Bay', 'Houston', 'Indianapolis', 'Jacksonville', 'Kansas City', 'Las Vegas', 'Los Angeles (AFC)', 'Los Angeles (NFC)', 'Miami', 'Minnesota', 'New England', 'New Orleans', 'New York (AFC)', 'New York (NFC)', 'Philadelphia', 'Pittsburgh', 'San Francisco', 'Seattle', 'Tampa Bay', 'Tennessee', 'Washington'];
   const draftGrade = (p) => p.ovr + ({ QB: 2, OT: 1.5, EDGE: 1.5, CB: 1, WR: 1, DT: 0.5, S: 0, LB: 0, IOL: -0.5, TE: -0.5, RB: -1, K: -7, P: -8 })[p.pos] + (p.bb ? (p.bb <= 32 ? 3 : p.bb <= 100 ? 1.5 : 0.5) : 0) + (p.hon && p.hon.some((x) => x.startsWith(String(S.year)) && /All-American/.test(x)) ? 1 : 0);
-  const projRound = (p) => { const g = draftGrade(p); return g >= 92 ? 1 : g >= 89 ? 2 : g >= 86.5 ? 3 : g >= 84.5 ? 4 : g >= 82.5 ? 5 : g >= 80.5 ? 6 : g >= 79 ? 7 : 0; };
+  const draftNoise = (p) => { const h = Math.sin((p.id || 1) * 12.9898 + (S.year || 0) * 78.233) * 43758.5453; return ((h - Math.floor(h)) - 0.5) * 2; };
+  const draftDepth = (p) => { const g = draftGrade(p); return (S.roster || []).filter((q) => q !== p && q.cls >= 3 && draftGrade(q) > g).length; };
+  const projRound = (p) => { if (!p || p.cls < 3) return 0; const g = draftGrade(p) + draftNoise(p) - 0.75 * draftDepth(p); return g >= 98.5 ? 1 : g >= 95.5 ? 2 : g >= 93 ? 3 : g >= 91 ? 4 : g >= 89.5 ? 5 : g >= 88 ? 6 : g >= 86.5 ? 7 : 0; };
   const rdTxt = (r) => r ? `${ordinal(r)} round` : 'undrafted';
   function draftDecisions() { // juniors with a real draft grade weigh going pro
     return S.roster.filter((p) => p.cls === 3 && !p.rsYr && projRound(p) >= 1 && projRound(p) <= 4).map((p) => ({ id: p.id, rd: projRound(p), pr: clamp(({ 1: 0.92, 2: 0.72, 3: 0.48, 4: 0.22 })[projRound(p)] - ((p.per ? p.per.loy : 11) - 11) / 40, 0.05, 0.97), talked: 0, nil: 0 }));
