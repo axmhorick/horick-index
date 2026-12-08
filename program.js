@@ -57,7 +57,7 @@ function pgMascots(r, th) {
   }
   const sp = +r.home_spread || 0, fav = sp <= 0 ? r.home : r.away, dog = fav === r.home ? r.away : r.home;
   let h = 0; for (const c of r.away + '|' + r.home + '|' + (r.week || '')) h = (h * 33 + c.charCodeAt(0)) >>> 0;
-  const ACTS = ['leap', 'tug', 'chase', 'faceoff', 'carry', 'seesaw', 'pile'];
+  const ACTS = ['leap', 'chase', 'faceoff', 'carry'];
   const act = ACTS.includes(th.act) ? th.act : ACTS[h % ACTS.length];
   let out = '';
   if (act === 'leap') out = sh(240, 50) + put(dog, 240, 214, 0.9, 168) + stars(232, 168) + put(fav, 350, 100, 0.95, -22, true) + ball(302, 96, -30) + speed(400, 86, 1);

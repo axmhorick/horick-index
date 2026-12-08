@@ -18,7 +18,7 @@ FUN = {
  'independence': (['DECLARATION OF', 'INDEPENDENCE'], "Sun Devils and Huskies meet in Shreveport, a fine place for two old Pac-12 rivals to reminisce.", 'face'),
  'neworleans': (['LET THE GOOD', 'TIMES ROLL'], "Louisiana basically drove over for this one. Jacksonville State brought the appetite.", 'face'),
  'armedforces': (['CLEARED FOR', 'TAKEOFF'], "Air Force will run it 60 times. The flyover will be the only thing that passes.", 'face'),
- 'poinsettia': (['THE PAC-2', 'REUNION'], "The last two holdouts from an old conference meet in San Diego to split the leftovers.", 'face'),
+ 'poinsettia': (['OLD PAC', 'PALS'], "Two old Pac-12 rivals meet again in San Diego. Stanford flies in from the ACC; Oregon State just heads down the coast.", 'face'),
  'friscobowl': (['LOBOS ON', 'THE LOOSE'], "Liberty's Flames meet New Mexico's Lobos in Texas, where everything, the bowl included, is bigger.", 'face'),
  'newmexico': (['HIGH DESERT', 'HIGH STAKES'], "Cowboys vs. Green Wave in the desert: the only water for miles is in Tulane's nickname.", 'face'),
  'hawaii': (['ALOHA,', 'MOUNTAIN WEST'], "Two Mountain West teams fly 2,600 miles to play each other. The beach is a heavy favorite.", 'face'),
