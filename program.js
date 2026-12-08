@@ -40,14 +40,34 @@ function pgMascots(r, th) {
   const A = window.PROGRAM_ART || {}, G = A.glyphs, N = A.names || {}; if (!G || th.scene === 'none') return '';
   const gl = (t) => G[(N[t] || [])[2]] || G.ball, col = (t) => { const c = igColor(t); return /^#[0-9a-f]{6}$/i.test(c) ? c : '#777777'; };
   const fill = (svg, c) => svg.replace(/\{C\}/g, c).replace(/\{K\}/g, '#161412').replace(/\{P\}/g, '#F4EEE2');
-  const sh = (x, w) => `<ellipse cx="${x}" cy="236" rx="${w}" ry="5" fill="#000" opacity=".25"></ellipse>`;
+  // put a mascot with its center at (x, y): size s, turned rot degrees, facing left if fl
+  const halo = (svg) => svg.replace(/\{[CKP]\}/g, '#F4EEE2').replace(/stroke-width="[\d.]+"/g, 'stroke-width="10"').replace(/opacity="[\d.]+"/g, '');
+  const put = (t, x, y, s, rot, fl) => { s *= 1.12; return `<g transform="translate(${x} ${y}) rotate(${rot || 0}) scale(${fl ? -s : s} ${s}) translate(-60 -45)"><g opacity=".92">${halo(gl(t))}</g>${fill(gl(t), col(t))}</g>`; };
+  const P = '#F4EEE2', K = '#161412';
+  const sh = (x, w, y) => `<ellipse cx="${x}" cy="${y || 238}" rx="${w}" ry="5" fill="#000" opacity=".25"></ellipse>`;
+  const ball = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot || -20})"><ellipse rx="15" ry="9" fill="#7a4b2a" stroke="${K}" stroke-width="2"></ellipse><path d="M-6 0 h12 M-3 -3 v6 M0 -3 v6 M3 -3 v6" stroke="${P}" stroke-width="1.6"></path></g>`;
+  const speed = (x, y, dir) => [0, 12, 24].map((d, i) => `<path d="M${x} ${y + d} h${dir * (34 - i * 8)}" stroke="${P}" stroke-width="3" stroke-linecap="round" opacity=".85"></path>`).join('');
+  const bang = (x, y) => `<path d="M${x} ${y} l3 -20 h6 l-3 20 z" fill="${P}" stroke="${K}" stroke-width="1.5"></path><circle cx="${x + 1.5}" cy="${y + 7}" r="3" fill="${P}" stroke="${K}" stroke-width="1.5"></circle>`;
+  const stars = (x, y) => [[-18, 0], [0, -10], [18, 0]].map(([dx, dy]) => `<path d="M${x + dx} ${y + dy - 7} l2 5 h5 l-4 3 l2 5 l-5 -3 l-5 3 l2 -5 l-4 -3 h5 z" fill="#F2C14E" stroke="${K}" stroke-width="1"></path>`).join('') + `<ellipse cx="${x}" cy="${y}" rx="26" ry="8" fill="none" stroke="${P}" stroke-width="1.5" stroke-dasharray="4 4"></ellipse>`;
+  const puff = (x, y) => [0, 1, 2].map((i) => `<circle cx="${x + i * 10}" cy="${y - (i % 2) * 6}" r="${7 - i}" fill="${P}" opacity=".7"></circle>`).join('');
   if (String(th.scene || '').startsWith('chase:')) {
     const ch = G[th.scene.slice(6)] || G.gator;
-    return sh(100, 34) + sh(210, 34) + sh(480, 60) + `<g transform="translate(150 166) scale(-0.72 0.72)">${fill(gl(r.away), col(r.away))}</g><g transform="translate(262 166) scale(-0.72 0.72)">${fill(gl(r.home), col(r.home))}</g>`
-      + '<path d="M160 190 h40 M168 204 h30 M272 186 h40 M280 200 h30" stroke="#F4EEE2" stroke-width="3" stroke-linecap="round" opacity=".8"></path><text x="96" y="160" font-family="Georgia,serif" font-size="28" font-weight="700" fill="#F4EEE2">!</text><text x="206" y="160" font-family="Georgia,serif" font-size="28" font-weight="700" fill="#F4EEE2">!!</text>'
+    return sh(100, 34) + sh(210, 34) + sh(480, 60) + put(r.away, 100, 200, 0.72, -6, true) + put(r.home, 212, 196, 0.72, 4, true) + speed(150, 182, 1) + speed(262, 178, 1) + bang(92, 150) + bang(206, 146)
       + `<g transform="translate(556 122) scale(-1.15 1.15)">${fill(ch, '#5E8C3A')}</g>`;
   }
-  return sh(58, 34) + sh(502, 34) + `<g transform="translate(16 166) scale(0.72)">${fill(gl(r.away), col(r.away))}</g><g transform="translate(544 166) scale(-0.72 0.72)">${fill(gl(r.home), col(r.home))}</g>`;
+  const sp = +r.home_spread || 0, fav = sp <= 0 ? r.home : r.away, dog = fav === r.home ? r.away : r.home;
+  let h = 0; for (const c of r.away + '|' + r.home + '|' + (r.week || '')) h = (h * 33 + c.charCodeAt(0)) >>> 0;
+  const ACTS = ['leap', 'tug', 'chase', 'faceoff', 'carry', 'seesaw', 'pile'];
+  const act = ACTS.includes(th.act) ? th.act : ACTS[h % ACTS.length];
+  let out = '';
+  if (act === 'leap') out = sh(240, 50) + put(dog, 240, 214, 0.9, 168) + stars(232, 168) + put(fav, 350, 100, 0.95, -22, true) + ball(302, 96, -30) + speed(400, 86, 1);
+  else if (act === 'tug') { const mid = fav === r.away ? 250 : 310; out = sh(110, 40) + sh(450, 40) + `<path d="M130 196 Q${mid} 210 430 196" stroke="#C9A66B" stroke-width="6" fill="none"></path><path d="M${mid} 204 l-6 18 h12 z" fill="#C8102E"></path>` + put(r.away, 104, 188, 0.85, -16) + put(r.home, 456, 188, 0.85, 16, true) + puff(150, 232) + puff(390, 232) + bang(280, 150); }
+  else if (act === 'chase') out = sh(160, 36) + sh(390, 40) + put(dog, 160, 194, 0.78, -8, true) + bang(150, 140) + speed(210, 180, 1) + put(fav, 390, 190, 0.9, 6, true) + speed(450, 178, 1) + puff(470, 232);
+  else if (act === 'faceoff') out = sh(222, 40) + sh(338, 40) + put(r.away, 222, 192, 0.9, 6) + put(r.home, 338, 192, 0.9, -6, true) + `<path d="M280 112 l-12 26 h10 l-8 24 l22 -32 h-11 l9 -18 z" fill="#F2C14E" stroke="${K}" stroke-width="1.5"></path><path d="M196 150 q-4 8 0 12 q4 -4 0 -12 M364 150 q-4 8 0 12 q4 -4 0 -12" fill="#9fd3ff" stroke="${K}" stroke-width="1"></path>`;
+  else if (act === 'carry') out = `<path d="M500 240 V150 M476 150 h48 M476 150 v-50 M524 150 v-50" stroke="#F2C14E" stroke-width="6" fill="none"></path>` + sh(380, 40) + sh(210, 50) + put(fav, 380, 188, 0.9, -4) + ball(420, 180, 20) + speed(330, 176, -1) + put(dog, 210, 212, 0.9, 24) + `<path d="M262 228 q10 -10 22 -4 M256 236 q12 -6 22 0" stroke="${P}" stroke-width="2.5" fill="none"></path>`;
+  else if (act === 'seesaw') out = `<path d="M262 238 l18 -30 l18 30 z" fill="#8a5a2b" stroke="${K}" stroke-width="2"></path><path d="M110 166 L450 226" stroke="#C9A66B" stroke-width="10" stroke-linecap="round"></path>` + put(fav, 420, 186, 1.0, 10, true) + put(dog, 150, 108, 0.75, -24) + bang(206, 92) + puff(470, 234);
+  else out = sh(280, 80) + put(dog, 250, 214, 0.85, 172) + put(fav, 300, 168, 0.9, -8) + ball(350, 140, -40) + stars(250, 180) + `<path d="M360 120 l8 -14 M372 126 l14 -8 M374 140 h14" stroke="${P}" stroke-width="3" stroke-linecap="round"></path>`;
+  return (h >> 3) % 2 ? `<g transform="translate(560 0) scale(-1 1)">${out}</g>` : out;
 }
 function pgTrophyArt(bg, p, k, a, c) {
   return pgStadiumArt(bg, p, k, a, c) + `<g transform="translate(280 128)"><path d="M-40 -70 h80 v18 q0 46 -40 54 q-40 -8 -40 -54 z" fill="#D4AF37" stroke="${k}" stroke-width="3"></path><path d="M-40 -60 q-26 0 -26 20 q0 22 30 26 M40 -60 q26 0 26 20 q0 22 -30 26" stroke="#D4AF37" stroke-width="6" fill="none"></path><rect x="-8" y="2" width="16" height="22" fill="#D4AF37"></rect><rect x="-30" y="24" width="60" height="14" rx="2" fill="#D4AF37" stroke="${k}" stroke-width="2"></rect></g>`;
