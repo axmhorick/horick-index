@@ -5618,6 +5618,17 @@ const SimReplay = (() => {
     if (!S.contract) { initContract(); save(); }
     if (S.prof && !S.prof.ageY) { S.prof.ageY = S.year; save(); }
     if (S.car && S.car.role && S.car.role !== 'HC' && !S.salFix) { S.salFix = 1; initContract(); if (S.prog) careerPlace(); save(); }
+    if (!S.resFill) { S.resFill = 1; try {
+      const ys = (S.hist || []).map((h) => h.year), y0 = ys.length ? Math.min(...ys) : S.year;
+      if (S.prof) { const yA = S.prof.ageY || S.year; if (yA > y0) S.prof.age += yA - y0; S.prof.ageY = S.year; }
+      const R2 = ensureRes(), C = S.car || {}, teamOf = {}; for (const h of S.hist || []) teamOf[h.year] = h.team;
+      const isHC = (y) => { const x = (C.hist || []).find((c) => c.year === y); return !x || x.role === 'head coach'; };
+      const has = (L, yr, n, f) => L.some((x) => x.yr === yr && x.n === n && (!f || f(x)));
+      for (const x of S.nfl || []) { const yr = (x.y || S.year) - 1; if (x.from && teamOf[yr] === x.from && isHC(yr) && !has(R2.nfl, yr, x.n)) R2.nfl.push({ n: x.n, pos: x.pos, rd: x.rd, yr, team: x.from }); }
+      for (const a of S.awHist || []) if (teamOf[a.y] && isHC(a.y)) for (const m of a.mine || []) { const i = m.indexOf(' '), pos = m.slice(0, i), n = m.slice(i + 1); if (!has(R2.hon, a.y, n, (x) => /All-American/.test(x.h))) R2.hon.push({ yr: a.y, n, pos, h: 'All-American', team: teamOf[a.y] }); }
+      for (const q of S.roster || []) for (const h of q.hon || []) { const yr = +h.slice(0, 4); if (!(yr < S.year) || teamOf[yr] !== S.team) continue; if (!isHC(yr) && !(isCareer() && careerOwns(q.pos))) continue; if (!has(R2.hon, yr, q.n, (x) => x.h === h.slice(5))) R2.hon.push({ yr, n: q.n, pos: q.pos, h: h.slice(5), team: S.team }); }
+      R2.nfl.sort((a, b) => a.yr - b.yr); R2.hon.sort((a, b) => a.yr - b.yr);
+    } catch (e) { console.error(e); } save(); }
     { const L = [...(S.rec ? S.rec.board : []), ...(S.offseason ? S.offseason.recruits || [] : [])].filter((p) => !p.town && !p.tr); if (L.length) { for (const p of L) { if (!p.real && !p.hs) p.hs = pickState(stOf(S.team)); homeTown(p); } save(); } } // older saves: give every recruit a hometown and high school
     if (!S.tac || !S.roster[0].at) { syncAll(); if (!S.tac) initTac(); S.base = rosterAvgs(); save(); }
     if (S.roster && !S.roster.some((p) => p.pos === 'OT')) { nextId = Math.max(nextId, S.nextId || 0, ...S.roster.map((p) => p.id + 1)); fillRoster(S.roster, teamBaseOvr(TM(S.team).base)); syncOrder(); S.base = rosterAvgs(); S.nextId = nextId; save(); }
