@@ -4129,7 +4129,7 @@ const SimReplay = (() => {
     const roleOf = (h) => { const x = (C.hist || []).find((c) => c.year === h.year && c.team === h.team); return x ? x.role : 'head coach'; };
     const hc = H.filter((h) => roleOf(h) === 'head coach'), w = hc.reduce((t, h) => t + h.w, 0), l = hc.reduce((t, h) => t + h.l, 0);
     const nfl = [...(C.nfl || []).map((x) => Object.assign({ team: '' }, x)), ...R2.nfl], hon = R2.hon;
-    const allAm = hon.filter((x) => /All-American/i.test(x.h)), allConf = hon.filter((x) => /all-conf|All-Conf|all conference/i.test(x.h)), other = hon.filter((x) => !allAm.includes(x) && !allConf.includes(x));
+    const allAm = hon.filter((x) => /All-American/i.test(x.h)), allConf = hon.filter((x) => /^All-(?!American)/i.test(x.h) || /all-conf|all conference/i.test(x.h)), other = hon.filter((x) => !allAm.includes(x) && !allConf.includes(x));
     const titles = H.filter((h) => /champion/i.test(h.result || '')), cfp = H.filter((h) => /playoff|CFP|semifinal|quarterfinal|first round|national championship/i.test(h.result || ''));
     const line = [`${H.length} season${H.length === 1 ? '' : 's'}`, hc.length ? `${w}-${l} as a head coach` : '', nfl.length ? `${nfl.length} NFL draft pick${nfl.length > 1 ? 's' : ''} coached` : '', allAm.length ? `${allAm.length} All-American${allAm.length > 1 ? 's' : ''}` : '', allConf.length ? `${allConf.length} all-conference pick${allConf.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
     const li = (L) => L.map((x) => `<li>${x}</li>`).join('');
