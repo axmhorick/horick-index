@@ -3347,7 +3347,7 @@ const SimReplay = (() => {
   const byId = (id) => S.roster.find((p) => p.id === id);
   function depth() { // slot -> {st, bk}
     syncOrder(); const out = {}, used = {};
-    for (const g of GROUPS) used[g] = S.order[g].map(byId).filter((p) => p && !p.inj && !p.susp && !p.inel);
+    for (const g of GROUPS) used[g] = S.order[g].map(byId).filter((p) => p && !p.inj && !p.susp && !p.inel && !p.oo);
     const slotsOf = (g) => SLOTS.filter((s) => GROUP[s] === g);
     for (const g of GROUPS) { const L = used[g], ss = slotsOf(g); ss.forEach((s, i) => { out[s] = { st: L[i] || null, bk: L[i + ss.length] || L[ss.length] || null, th: L[i + 2 * ss.length] || null }; }); }
     return out;
@@ -3422,6 +3422,204 @@ const SimReplay = (() => {
   const recStr = (t) => { const T = TM(t); return T ? `${T.w}-${T.l}` : ''; };
   const lab = (t) => { const k = S && TM(t) ? rankOf(t) : 99; return (k <= 25 ? '#' + k + ' ' : '') + t; };
 
+
+  // ==== 🏛️ Your bosses, bowl season, pipelines, fans and the hot seat (Dec 7) ====
+  const BOSS = {"ads":{"Boston Coll.":"Blake James","California":"Jay Larson","Clemson":"Graham Neff","Duke":"Nina King","Florida St.":"Michael Alford","Ga. Tech":"Ryan Alpert","Louisville":"Josh Heird","Miami":"Brian Baptiste (interim)","NC St.":"Boo Corrigan","N. Carolina":"Steve Newmark","Notre Dame":"Pete Bevacqua","Pittsburgh":"Allen Greene","SMU":"Damon Evans","Stanford":"John Donahoe","Syracuse":"Bryan Blair","Virginia":"Carla Williams","Va. Tech":"Brian White","Wake Forest":"John Currie","Alabama":"Greg Byrne","Arkansas":"Hunter Yurachek","Auburn":"John Cohen","Florida":"Scott Stricklin","Georgia":"Josh Brooks","Kentucky":"J Batt","LSU":"Verge Ausberry","Miss. St.":"Zac Selmon","Missouri":"Laird Veatch","Oklahoma":"Roger Denny","Ole Miss":"Keith Carter","S. Carolina":"Jeremiah Donati","Tennessee":"Danny White","Texas":"Chris Del Conte","Texas A&M":"Trev Alberts","Vanderbilt":"Candice Storey Lee","Illinois":"Josh Whitman","Indiana":"Scott Dolson","Iowa":"Beth Goetz","Maryland":"James E. Smith","Michigan":"Warde Manuel","Minnesota":"Mark Coyle","Nebraska":"Troy Dannen","Northwestern":"Mark Jackson","Ohio St.":"Ross Bjork","Oregon":"Rob Mullens","Penn St.":"Pat Kraft","Purdue":"Mike Bobinski","Rutgers":"Keli Zinn","UCLA":"Martin Jarmond","USC":"Jennifer Cohen","Washington":"Patrick Chun","Wisconsin":"Shawn Eichorst","Arizona":"Desireé Reed-Francois","Arizona St.":"Graham Rossini","Baylor":"Doug McNamee","BYU":"Brian Santiago","Cincinnati":"John Cunningham","Colorado":"Fernando Lovo","Houston":"Eddie Nuñez","Iowa St.":"Jamie Pollard","Kansas":"Travis Goff","Kansas St.":"Gene Taylor","Oklahoma St.":"Chad Weiberg","TCU":"Mike Buddie","Texas Tech":"Kirby Hocutt","UCF":"Terry Mohajir","Utah":"Mark Harlan","W. Virginia":"Wren Baker","Charlotte":"Kevin White","ECU":"Jon Gilbert","FAU":"Michael Graffin (interim)","Memphis":"Ed Scott","Navy":"Michael Kelly","Army":"Tom Theodorakis","North Texas":"Jared Mosley","Rice":"Tommy McClelland","USF":"Rob Huggins","Temple":"Arthur Johnson","Tulane":"David Harris","Tulsa":"Justin Moore","UAB":"Mark Ingram","UTSA":"Lisa Campos","Delaware":"Jordan Skolnick","FIU":"Scott Carr","Jax St.":"Greg Seitz","Kennesaw":"Milton Overton","Liberty":"Ian McCaw","MTSU":"Chris Massaro","Missouri St.":"Patrick Ransdell","N. Mex. St.":"Joe Fields","Sam Houston":"Bobby Williams","WKU":"Todd Stewart","La. Tech":"Ryan Ivey","UTEP":"Jim Senter","Akron":"Andrew Goodrich","Ball St.":"Jeff Mitchell","BGSU":"Derek van der Merwe","Buffalo":"Mark Alnutt","CMU":"Amy Folan","EMU":"Scott Wetherbee","Kent St.":"Randale Richmond","Miami-OH":"David Sayler","N. Illinois":"Sean Frazier","Ohio":"Slade Larscheid","Toledo":"Tom Moreland","WMU":"Alex Gary","UMass":"Ryan Bamford","Air Force":"Nathan Pine","Hawaii":"Matt Elliott","Nevada":"Stephanie Rempe","New Mexico":"Ryan Berryman","San Jose St.":"Jeff Konya","UNLV":"Erick Harper","Wyoming":"Tom Burman","N. Dakota St":"Matt Larsen","Boise St.":"Jeramiah Dickey","Colorado St.":"John Weber","Fresno St.":"Garrey Klassy","Oregon St.":"Scott Barnes","San Diego St.":"John David Wicker","Texas St.":"Don Coryell","Utah St.":"Cameron Walker","Wash. St.":"Jon Haarlow","App. St.":"Doug Gillin","Arkansas St.":"Chris Pezman","Coastal Caro.":"Chance Miller","Ga. Southern":"Chris Davis","Georgia St.":"Charlie Cobb","JMU":"Matt Roan","Louisiana":"Bryan Maggard","ULM":"S. J. Tuohy","Marshall":"Gerard Harrison","ODU":"Wood Selig","S. Alabama":"Daniel McCarthy","So. Miss":"Jeremy McClain","Troy":"Kyle George","UConn":"David Benedict","Sac State":"Mark Orr","Michigan St.":"Dan Bartholomae"},"bowls":[["Salute to Veterans Bowl","Montgomery, AL","Kennesaw","Tulsa"],["Frisco Football Classic","Frisco, TX","Buffalo","North Texas"],["San Juan Bowl","Bayamón, PR","Fresno St.","S. Alabama"],["Boca Raton Bowl","Boca Raton, FL","FAU","UConn"],["Gasparilla Bowl","Tampa, FL","Alabama","Cincinnati"],["Myrtle Beach Bowl","Conway, SC","App. St.","MTSU"],["Famous Idaho Potato Bowl","Boise, ID","Texas St.","WMU"],["Puerto Rico Bowl","Bayamón, PR","Delaware","Miami-OH"],["Cure Bowl","Orlando, FL","Ga. Southern","Toledo"],["Independence Bowl","Shreveport, LA","Arizona St.","Washington"],["New Orleans Bowl","New Orleans, LA","Jax St.","Louisiana"],["Armed Forces Bowl","Fort Worth, TX","Air Force","UTSA"],["Poinsettia Bowl","San Diego, CA","Oregon St.","Stanford"],["Frisco Bowl","Frisco, TX","Liberty","New Mexico"],["New Mexico Bowl","Albuquerque, NM","Tulane","Wyoming"],["Hawaii Bowl","Honolulu, HI","San Diego St.","UNLV"],["Pinstripe Bowl","Bronx, NY","Northwestern","Virginia"],["Fenway Bowl","Boston, MA","JMU","Pittsburgh"],["Duke's Mayo Bowl","Charlotte, NC","Illinois","N. Carolina"],["68 Ventures Bowl","Mobile, AL","CMU","Marshall"],["Cactus Bowl","Tempe, AZ","Minnesota","UCF"],["Military Bowl","Annapolis, MD","Army","Va. Tech"],["Holiday Bowl","San Diego, CA","Arizona","Duke"],["Birmingham Bowl","Birmingham, AL","ECU","S. Carolina"],["Pop-Tarts Bowl","Orlando, FL","Clemson","Oklahoma St."],["Alamo Bowl","San Antonio, TX","Houston","Oregon"],["Gator Bowl","Jacksonville, FL","Auburn","Louisville"],["Music City Bowl","Nashville, TN","Kentucky","Penn St."],["ReliaQuest Bowl","Tampa, FL","Florida","Nebraska"],["Sun Bowl","El Paso, TX","SMU","UCLA"],["Las Vegas Bowl","Las Vegas, NV","Ole Miss","USC"],["Texas Bowl","Houston, TX","Baylor","Missouri"],["Citrus Bowl","Orlando, FL","Oklahoma","Wisconsin"],["First Responder Bowl","Dallas, TX","La. Tech","Memphis"],["Arizona Bowl","Tucson, AZ","N. Dakota St","Ohio"],["Liberty Bowl","Memphis, TN","Iowa St.","LSU"]],"juco":[["Hutchinson Community College","Hutchinson","KS"],["Butler Community College","El Dorado","KS"],["Garden City Community College","Garden City","KS"],["Coffeyville Community College","Coffeyville","KS"],["Independence Community College","Independence","KS"],["Dodge City Community College","Dodge City","KS"],["Fort Scott Community College","Fort Scott","KS"],["Highland Community College","Highland","KS"],["Iowa Western Community College","Council Bluffs","IA"],["Ellsworth Community College","Iowa Falls","IA"],["East Mississippi Community College","Scooba","MS"],["Mississippi Gulf Coast Community College","Perkinston","MS"],["Northwest Mississippi Community College","Senatobia","MS"],["Jones College","Ellisville","MS"],["Hinds Community College","Raymond","MS"],["Copiah-Lincoln Community College","Wesson","MS"],["Pearl River Community College","Poplarville","MS"],["Snow College","Ephraim","UT"],["Lackawanna College","Scranton","PA"],["Georgia Military College","Milledgeville","GA"],["Blinn College","Brenham","TX"],["Trinity Valley Community College","Athens","TX"],["Navarro College","Corsicana","TX"],["Kilgore College","Kilgore","TX"],["Northeastern Oklahoma A&M","Miami","OK"],["City College of San Francisco","San Francisco","CA"],["Riverside City College","Riverside","CA"],["Saddleback College","Mission Viejo","CA"],["Mt. San Antonio College","Walnut","CA"],["College of the Canyons","Santa Clarita","CA"]]};
+  const CFP_QF = ['Fiesta Bowl', 'Peach Bowl', 'Rose Bowl', 'Cotton Bowl'], CFP_SF = ['Orange Bowl', 'Sugar Bowl'];
+  const AD_TYPES = { win: ['🏆 Win-now', 'judges you on wins and big games'], money: ['💵 Business-first', 'watches attendance, donations and the budget'], build: ['🏗️ Builder', 'wants a program that lasts: recruiting and player development'], clean: ['📚 Academics-first', 'cares about grades and staying out of the news as much as wins'] };
+  function adType(n) { const r = seeded('ad:' + n)(); return r < 0.35 ? 'win' : r < 0.6 ? 'money' : r < 0.82 ? 'build' : 'clean'; }
+  function ensureBoss() {
+    if (!S) return null;
+    if (!S.boss || S.boss.team !== S.team) { const n = BOSS.ads[S.team] || 'The athletic director'; S.boss = { team: S.team, ad: n, real: BOSS.ads[S.team] ? 1 : 0, type: adType(n), yrs: 1 + Math.floor(seeded('yrs:' + n)() * 8), att: [0, 0], inc: 0 }; }
+    return S.boss;
+  }
+  const adName = () => ensureBoss().ad;
+  const adFrom = () => `${adName()} (athletic director)`;
+  function ensureFans() { if (!S.fans) S.fans = { mood: 60, pulse: '' }; return S.fans; }
+  const fanWord = (m) => m >= 85 ? 'giddy' : m >= 70 ? 'fired up' : m >= 55 ? 'hopeful' : m >= 40 ? 'restless' : m >= 25 ? 'angry' : 'calling for your job';
+  function studentTxt(gm) { if (!S || gm.h !== S.team || gm.n) return ''; const m = ensureFans().mood; return m >= 75 ? '🎓 Student section: packed and loud' : m >= 55 ? '🎓 Student section: full' : m >= 35 ? '🎓 Student section: thins out by the fourth quarter' : '🎓 Student section: half empty'; }
+  function bossCard() {
+    const B = ensureBoss(), F = ensureFans(), T = AD_TYPES[B.type];
+    return `<div class="hint">🏛️ Athletic director: <b>${esc(B.ad)}</b> · ${T[0]}: ${esc(T[1])} · year ${B.yrs} on the job${B.from ? ` · hired from ${esc(B.from)}` : ''}</div><div class="hint" style="margin-top:2px">📣 Fans: ${Math.round(F.mood)}/100, ${esc(fanWord(F.mood))}${F.pulse ? ' · ' + esc(F.pulse) : ''}</div>${meter2(F.mood)}`;
+  }
+  // the AD's own goal, by his style
+  function bossGoal() {
+    const B = ensureBoss(); B.att = [0, 0]; B.inc = 0; const G = S.ad.goals;
+    if (B.type === 'win') {
+      let opp = null; for (const wk of S.sched) { const g = myGame(wk); if (g && rivalOf(g.a, g.h)) { opp = g.h === S.team ? g.a : g.h; break; } }
+      G.push(opp ? { k: 'riv', x: 1, opp, t: `Beat ${opp}` } : { k: 'top25', x: 1, t: 'Finish in the top 25' });
+    } else if (B.type === 'money') {
+      const A = ATT[S.team], cap = capOf(S.team), base = A && A[0] ? A[0] / cap : 0.72, n = clamp(Math.round(base * 100) + 3, 55, 98);
+      G.push({ k: 'att', x: 1, n: n / 100, t: `Fill ${n}% of the stadium on average` });
+    } else if (B.type === 'build') {
+      const ord = Object.keys(S.teams).sort((x, y) => prestigeOf(y) - prestigeOf(x)), n = clamp(ord.indexOf(S.team) + 6, 5, 90);
+      G.push({ k: 'class', x: 1, n, t: `Sign a top-${n} recruiting class` });
+    } else G.push({ k: 'gpa', x: 1, n: 2.8, t: 'Team GPA of 2.8+ and no more than one off-field incident' });
+  }
+  function bossGoalMet(g) {
+    const B = ensureBoss();
+    if (g.k === 'riv') { const P = S.post || {}, all = [...S.sched.map(myGame).filter(Boolean), ...(P.ccg || []), ...((P.rounds || []).flatMap((r) => r.games)), ...(P.bowl ? [P.bowl] : [])]; return all.some((x) => x.res && (x.a === g.opp || x.h === g.opp) && (x.a === S.team || x.h === S.team) && (x.h === S.team ? x.res[1] > x.res[0] : x.res[0] > x.res[1])); }
+    if (g.k === 'top25') return rankOf(S.team) <= 25;
+    if (g.k === 'att') return !B.att[1] || B.att[0] / B.att[1] >= g.n;
+    if (g.k === 'class') return S.rec ? classRanks().mine <= g.n : true;
+    if (g.k === 'gpa') { const L = S.roster; return (L.reduce((t, p) => t + (p.gpa || 3), 0) / Math.max(1, L.length)) >= g.n && (B.inc || 0) <= 1; }
+    return true;
+  }
+  function bossGate(cr) { const B = ensureBoss(); B.att[0] += cr.att; B.att[1] += cr.cap; }
+  function bossInc() { const B = ensureBoss(); B.inc = (B.inc || 0) + 1; if (B.type === 'clean') S.ad.sec = clamp(S.ad.sec - 2, 0, 100); }
+  // weekly: fans react, boosters follow, the hot seat heats up
+  function bossWeek(mg, res) {
+    const B = ensureBoss(), F = ensureFans();
+    if (mg && res && mg.res) {
+      const home = mg.h === S.team, opp = home ? mg.a : mg.h, my = home ? mg.res[1] : mg.res[0], th = home ? mg.res[0] : mg.res[1], rk = rankOf(opp), riv = rivalOf(mg.a, mg.h);
+      const em = expMargin(mg), pw = home ? phi(em / 14) : 1 - phi(em / 14); // fans judge results against expectations
+      let d = res === 'W' ? 1 + 9 * (1 - pw) : -1 - 9 * pw;
+      if (res === 'W' && rk <= 10) d += 2;
+      if (res === 'L' && !isFbs(opp)) d -= 8;
+      if (riv) d += res === 'W' ? 5 : -5;
+      if (my - th <= -24) d -= 2;
+      F.mood = clamp(Math.round(F.mood + d * (F.mood > 75 && d > 0 ? 0.5 : F.mood < 30 && d < 0 ? 0.5 : 1)), 0, 100);
+      F.pulse = res === 'W' ? (riv ? `Bragging rights: the ${riv.n} stays home` : rk <= 10 ? `Talk radio can't stop talking about the win over ${opp}` : F.mood >= 80 ? 'Message boards are booking playoff travel' : 'A good week on the message boards')
+        : (!isFbs(opp) ? `Losing to ${opp} is all anyone is talking about` : riv ? `Losing the ${riv.n} stings` : F.mood < 35 ? 'Message boards want changes' : 'Grumbling on talk radio');
+      if (B.type === 'win' && res === 'L' && pw >= 0.6) S.ad.sec = clamp(S.ad.sec - 1, 0, 100);
+      if (B.type === 'win' && res === 'W' && rk <= 15) S.ad.sec = clamp(S.ad.sec + 1, 0, 100);
+    } else if (S.phase === 'regular') F.mood = Math.round(F.mood + (60 - F.mood) * 0.05);
+    if (S.prog) S.prog.boost = clamp(S.prog.boost + Math.round((F.mood - 60) / 25), 0, 100);
+    if (S.phase === 'regular' && mg) { if (F.mood < 20) S.ad.sec = clamp(S.ad.sec - 1, 0, 100); else if (F.mood >= 88) S.ad.sec = clamp(S.ad.sec + 1, 0, 100); }
+    if (B.type === 'money' && mg && mg.h === S.team && !mg.n && S.lastGate) { const c = capOf(S.team); if (S.lastGate / c < 0.75) S.ad.sec = clamp(S.ad.sec - 1, 0, 100); }
+    const key = S.year * 100 + S.wi;
+    if (S.phase === 'regular' && S.wi >= 3 && S.ad.sec < 35) {
+      if (!F.hotK || key - F.hotK >= 3) { F.hotK = key; S.news.unshift(`🔥 Hot seat watch: ${S.coach} is on national lists of coaches in trouble. Job security ${S.ad.sec}/100.`); }
+      if (S.ad.sec < 28 && F.donorY !== S.year && R() < 0.45) {
+        F.donorY = S.year; const k = sr('OC') <= sr('DC') ? 'OC' : 'DC', c = S.prog && S.prog.staff[k];
+        mail({ from: 'A major donor', ic: '💼', subj: 'We need to talk about the direction of the program', body: `One of the program's biggest donors called ${adName()} this week, then called you. He wants changes now, starting with ${c ? c.n + ', your ' + STAFF_ROLES[k].toLowerCase() : 'your coordinators'}. Fans are ${fanWord(F.mood)}.`, act: { type: 'donor', k }, opts: [`🔥 Fire your ${STAFF_ROLES[k].toLowerCase()}`, '🛡️ Stand by your staff'], cat: 'ad' });
+      }
+    }
+  }
+  // offseason: departures for the bowl's opt-outs and coordinators, the AD carousel
+  function bossOffseason() {
+    const B = ensureBoss();
+    for (const p of S.roster) p.oo = 0;
+    if (S.prog) for (const k of ['OC', 'DC']) { const c = S.prog.staff[k]; if (c && c.leaving) { S.news.unshift(`👋 ${c.n} leaves to become head coach at ${c.leaving}. Your ${STAFF_ROLES[k].toLowerCase()} job is open.`); S.prog.staff[k] = null; } }
+    B.yrs++;
+    const interim = /interim/.test(B.ad), pr = prestige();
+    const leave = interim ? 0.7 : 0.05 + (B.yrs >= 10 ? 0.08 : 0) + (B.real && pr < 72 ? 0.05 : 0);
+    if (R() < leave) {
+      const up = Object.keys(S.teams).filter((t) => t !== S.team && BOSS.ads[t] && prestigeOf(t) > pr + 5);
+      const down = Object.keys(S.teams).filter((t) => t !== S.team && BOSS.ads[t] && !/interim/.test(BOSS.ads[t]) && prestigeOf(t) < pr - 3 && prestigeOf(t) > pr - 30);
+      const why = interim ? 'hands the job to a permanent hire' : up.length && R() < 0.6 ? `is leaving to become athletic director at ${pickOne(up)}` : B.yrs >= 10 ? 'is retiring' : 'is stepping down';
+      const from = down.length ? pickOne(down) : null, old = B.ad, nn = from ? BOSS.ads[from] : 'A new athletic director';
+      Object.assign(B, { ad: nn, from, real: from ? 1 : 0, type: adType(nn), yrs: 1 });
+      const s0 = S.ad.sec; S.ad.sec = Math.round(S.ad.sec * 0.5 + 50 * 0.5);
+      S.news.unshift(`🏛️ ${old} ${why}. ${from ? `${nn}, the athletic director at ${from}, ` : 'A new AD '}takes over (this dynasty's move).`);
+      mail({ from: adFrom(), ic: '🏛️', subj: 'Your new boss', body: `${old} ${why}. ${nn}${from ? ` comes over from ${from}` : ''} and is a ${AD_TYPES[B.type][0].replace(/^\S+ /, '').toLowerCase()} AD who ${AD_TYPES[B.type][1]}. He didn't hire you, so your job security resets toward the middle (${s0} → ${S.ad.sec}).`, cat: 'ad' });
+    }
+  }
+  function bossNewSeason() {
+    const F = ensureFans(); F.mood = Math.round(F.mood * 0.6 + 62 * 0.4); F.pulse = 'Optimism in August';
+    if (S.pipe) for (const [k, x] of Object.entries(S.pipe)) { x.lv = Math.max(0, x.lv - 6); if (x.lv < 4) delete S.pipe[k]; }
+  }
+  // ---- bowl season ----
+  function bowlOpp(b) {
+    const mc = confOf(S.team), c2 = confOf(b[2]) === mc ? confOf(b[3]) : confOf(b[2]), order = committee(), me = order.indexOf(S.team), P = S.post;
+    const pool = order.filter((t) => t !== S.team && TM(t) && TM(t).w >= 6 && !P.field.includes(t) && confOf(t) === c2);
+    pool.sort((x, y) => Math.abs(order.indexOf(x) - me) - Math.abs(order.indexOf(y) - me));
+    return pool[0] || P.bowl.a;
+  }
+  function realBowl() {
+    const P = S.post; if (!P || !P.bowl || !BOSS.bowls.length) return;
+    const mc = confOf(S.team), tier = (b) => (TM(b[2]) ? TM(b[2]).base : 0) + (TM(b[3]) ? TM(b[3]).base : 0);
+    let fit = BOSS.bowls.filter((b) => mc === 'Independent' || confOf(b[2]) === mc || confOf(b[3]) === mc); if (fit.length < 2) fit = BOSS.bowls.slice();
+    fit.sort((x, y) => tier(y) - tier(x));
+    const order = committee(), pool = order.filter((t) => !P.field.includes(t) && TM(t) && TM(t).w >= 6), q = pool.indexOf(S.team) / Math.max(1, pool.length);
+    const i = clamp(Math.floor(q * fit.length * 0.9), 0, fit.length - 1), picks = [fit[i], fit[Math.min(fit.length - 1, i + 1)]].filter((b, k, A) => A.indexOf(b) === k);
+    P.bowlOffers = picks.map((b) => ({ n: b[0], city: b[1], opp: bowlOpp(b) })); setBowl(0);
+    const O = P.bowlOffers;
+    mail({ from: 'Bowl selection', ic: '🏈', subj: O.length > 1 ? `Two bowls want you: ${O[0].n} or ${O[1].n}` : `You're going to the ${O[0].n}`, body: O.map((o) => `${o.n} in ${o.city} against ${o.opp} (${recStr(o.opp)})`).join('. Or the ') + `. ${adName()} accepted the ${O[0].n} for now; you can switch before the game.`, act: { type: 'bowl' }, opts: O.map((o) => `🏈 ${o.n} vs ${o.opp}`), cat: 'ad' });
+  }
+  function setBowl(i) { const P = S.post, o = P.bowlOffers && P.bowlOffers[i]; if (!o || !P.bowl || P.bowl.res) return false; P.bowl.a = o.opp; P.bowl.label = '🏈 ' + o.n; P.bowl.city = o.city; P.bowlPick = i; return true; }
+  function bowlSeason() {
+    const P = S.post, inField = P.field.includes(S.team), bowl = P.bowl && !inField;
+    if (!inField && !bowl) return;
+    let n = 0; for (const p of S.roster) if (p.cls <= 2 && R() < 0.25 && p.ovr < (p.pa ?? 99)) { p.ovr++; n++; }
+    if (n) { syncAll(); S.news.unshift(`🏋️ ${inField ? 'Playoff' : 'Bowl'} practices: ${n} young players got better.`); }
+    if (bowl) {
+      const st = starterIds(), C = S.roster.filter((p) => st.has(p.id) && (p.cls >= 4 || (p.cls === 3 && !p.rsYr)) && projRound(p) >= 1 && projRound(p) <= 3).sort((x, y) => projRound(x) - projRound(y));
+      let k = 0;
+      for (const p of C) {
+        const pr = clamp(({ 1: 0.75, 2: 0.5, 3: 0.3 })[projRound(p)] - ((p.per ? p.per.loy : 11) - 11) / 30, 0.05, 0.9); if (R() >= pr) continue;
+        p.oo = 1; k++;
+        if (k <= 3) mail({ from: `${p.pos} ${p.n}`, ic: '🧳', subj: `${p.n} plans to sit out the ${P.bowl.label.replace('🏈 ', '')}`, body: `He's projected to go in the ${rdTxt(projRound(p))} and wants to start training for the draft. You can ask him to play one more game, or back his decision.`, act: { type: 'oo', pid: p.id }, opts: ['🙏 Ask him to play', '👍 Back his decision'] });
+        else S.news.unshift(`🧳 ${p.pos} ${p.n} is skipping the bowl to prepare for the draft.`);
+      }
+      mail({ from: coachName('SC'), ic: '✈️', subj: 'How do you want to run the bowl trip?', body: `We have about a week in ${P.bowl.city || 'the bowl city'}. A business trip means more practice and film, which helps on game day but wears on the players. A reward trip lets them enjoy the city and the bowl events.`, act: { type: 'trip' }, opts: ['🏈 Business trip: extra prep', '🎉 Reward trip: let them enjoy it'] });
+    }
+    if (S.prog) for (const k of ['OC', 'DC']) {
+      const c = S.prog.staff[k]; if (!c || c.leaving || c.r < 74 || R() >= (inField ? 0.28 : 0.18) + (c.r - 74) / 60) continue;
+      const pr = prestige(), dest = pickOne(Object.keys(S.teams).filter((t) => t !== S.team && prestigeOf(t) < pr - 2 && prestigeOf(t) > pr - 35).concat([pickOne(Object.keys(S.teams).filter((t) => t !== S.team))]));
+      c.leaving = dest; S.news.unshift(`📰 Report: your ${STAFF_ROLES[k].toLowerCase()} ${c.n} is the new head coach at ${dest}.`);
+      mail({ from: c.n, ic: '🎓', subj: `${c.n} got the ${dest} job`, body: `He's been hired as ${dest}'s head coach. He'd like to finish the season with you before he leaves, but ${dest} wants him on the road recruiting now. You can let him coach the ${inField ? 'playoff' : 'bowl'}, or promote from within right away.`, act: { type: 'coord', k }, opts: [`🎓 Let him coach the ${inField ? 'playoff' : 'bowl'} first`, '➡️ Promote from within now'] });
+      break;
+    }
+  }
+  function bowlPrep() { const P = S.post; if (!P || S.phase !== 'playoff' || !P.bowl || P.bowl.res || P.field.includes(S.team)) return 0; let v = P.trip === 'work' ? 0.5 : P.trip === 'fun' ? -0.2 : 0; if (S.prog) for (const k of ['OC', 'DC']) { const c = S.prog.staff[k]; if (c && c.leaving) v -= 0.3; } return v; }
+  // inbox decisions
+  function bossMail(m, a, i) {
+    const P = S.post;
+    if (a.type === 'bowl') { if (!P || !P.bowl || P.bowl.res) { m.done = 'The bowl has been played'; return ''; } setBowl(i); m.done = `Accepted the ${P.bowl.label.replace('🏈 ', '')} against ${P.bowl.a}`; S.news.unshift(`🏈 ${S.team} accepts a bid to the ${P.bowl.label.replace('🏈 ', '')} against ${P.bowl.a}.`); return ''; }
+    if (a.type === 'trip') { if (P) P.trip = i === 0 ? 'work' : 'fun'; for (const q of S.roster) q.m = clamp((q.m ?? 70) + (i === 0 ? -2 : 5), 5, 100); m.done = i === 0 ? 'Business trip: extra practice and film' : 'Reward trip: the players loved it'; return ''; }
+    if (a.type === 'oo') { const p = byId(a.pid); if (!p) { m.done = 'He is no longer on the team'; return ''; }
+      if (i === 0) { const ch = clamp(0.35 + ((p.m ?? 70) - 70) / 100 + ((p.per ? p.per.loy : 11) - 11) / 30, 0.05, 0.85); if (R() < ch) { p.oo = 0; p.m = clamp((p.m ?? 70) + 2, 5, 100); m.done = 'He\'ll play'; S.news.unshift(`🙌 ${p.pos} ${p.n} will play in the bowl after all.`); } else { p.m = clamp((p.m ?? 70) - 6, 5, 100); m.done = 'He listened, but he\'s still sitting out'; } }
+      else { p.m = clamp((p.m ?? 70) + 5, 5, 100); m.done = 'You backed his decision'; S.news.unshift(`🧳 ${p.pos} ${p.n} skips the bowl to prepare for the draft, with ${S.coach}'s blessing.`); }
+      return ''; }
+    if (a.type === 'coord') { const c = S.prog.staff[a.k]; if (!c || !c.leaving) { m.done = 'Already settled'; return ''; }
+      if (i === 0) { m.done = 'He\'ll coach the postseason, then leave'; return ''; }
+      const dest = c.leaving; S.prog.staff[a.k] = null; const o = promoteOpts(a.k)[0]; const msg = o ? promote(a.k, o.id) : 'nobody';
+      m.done = o && !msg ? `${dest} gets him now; you promoted ${o.n}` : `${dest} gets him now; the job is open`; S.news.unshift(`👋 ${c.n} leaves for ${dest} right away.`); return ''; }
+    if (a.type === 'donor') {
+      if (i === 0) { const c = S.prog.staff[a.k]; if (c) { S.prog.staff[a.k] = null; const o = promoteOpts(a.k)[0]; if (o) promote(a.k, o.id); S.news.unshift(`🔥 ${S.coach} fires ${STAFF_ROLES[a.k].toLowerCase()} ${c.n}.`); } S.ad.sec = clamp(S.ad.sec + 6, 0, 100); ensureFans().mood = clamp(S.fans.mood + 6, 0, 100); for (const q of S.roster) q.m = clamp((q.m ?? 70) - 2, 5, 100); m.done = 'You made a change. The donor is happy, for now'; }
+      else { if (R() < 0.5) { S.ad.sec = clamp(S.ad.sec + 2, 0, 100); m.done = 'He respected that you stood your ground'; } else { S.ad.sec = clamp(S.ad.sec - 4, 0, 100); if (S.prog) S.prog.boost = clamp(S.prog.boost - 5, 0, 100); m.done = 'He hung up. Donations are drying up'; } for (const q of S.roster) q.m = clamp((q.m ?? 70) + 2, 5, 100); }
+      return '';
+    }
+    return undefined;
+  }
+  // ---- high school and junior college pipelines ----
+  function addPipe(n, town, st, lv, juco) { const k = n + '|' + st; const x = S.pipe[k] || (S.pipe[k] = { n, town, st, lv: 0, sent: 0, juco: juco ? 1 : 0 }); x.lv = clamp(Math.max(x.lv, lv), 0, 100); return x; }
+  function ensurePipes() {
+    if (S.pipe) return S.pipe; S.pipe = {};
+    const st = stOf(S.team), r = seeded('pipe:' + S.team), L = (REAL_HS[st] || []).slice();
+    for (let i = 0; i < 3 && L.length; i++) { const [sc, city] = L.splice(Math.floor(r() * L.length), 1)[0]; addPipe(hsLabel(sc), city, st, 30 + Math.round(r() * 25), 0); }
+    const J = BOSS.juco.slice().sort((x, y) => stDist(st, x[2]) - stDist(st, y[2]))[0]; if (J) addPipe(J[0], J[1], J[2], 25, 1);
+    return S.pipe;
+  }
+  const pipeKey = (p) => (p && !p.real && p.hsch && p.hs ? p.hsch + '|' + p.hs : null);
+  function pipeOf(p) { const k = pipeKey(p); return k && S.pipe && S.pipe[k] && S.pipe[k].lv >= 15 ? S.pipe[k] : null; }
+  function pipeBoard(list) {
+    ensurePipes(); const H = Object.values(S.pipe).filter((x) => !x.juco), J = Object.values(S.pipe).filter((x) => x.juco);
+    for (const p of list) { if (p.real || p.juco) continue; for (const x of H) if (R() < x.lv / 1400) { p.hs = x.st; p.town = x.town; p.hsch = x.n; p.made = 0; break; } }
+    const nJ = Math.min(3, 1 + Math.round(J.reduce((t, x) => t + x.lv, 0) / 60));
+    for (let i = 0; i < nJ; i++) {
+      const x = J.length && R() < 0.6 ? pickOne(J) : null, jc = x ? [x.n, x.town, x.st] : pickOne(BOSS.juco);
+      const rp = mkPlayer(fakeName(), needPos(), 3, 65 + 0.2 * (teamBaseOvr(TM(S.team).base) - 74) + gauss() * 3, { stars: 3, hs: jc[2] });
+      rp.juco = 1; rp.town = jc[1]; rp.hsch = jc[0]; list.push(rp);
+    }
+  }
+  function pipeInterest(board) { for (const p of board) { const x = pipeOf(p); if (x) { p.mi = Math.round(clamp(p.mi + x.lv / 5, 0, 85)); p.pipe = 1; } } }
+  function pipeSign(p) { if (!S.pipe || p.real) return; const k = pipeKey(p); if (!k) return; const x = addPipe(p.hsch, p.town || '', p.hs, 0, p.juco); x.lv = clamp(x.lv + 18, 0, 100); x.sent++; }
+  function pipeVisit(k) {
+    const x = S.pipe && S.pipe[k]; if (!x) return '';
+    if (!S.rec) return 'Pipeline visits happen during the recruiting season.';
+    const wk = S.year * 100 + S.wi + (S.phase === 'regular' ? 0 : 50); if (x.wk === wk) return `You already visited ${x.n} this week.`;
+    if (S.rec.used + 10 > hours()) return 'Not enough recruiting hours left this week.';
+    S.rec.used += 10; x.wk = wk; x.lv = clamp(x.lv + 8, 0, 100); let n = 0;
+    for (const p of S.rec.board) if (p.st === 'open' && pipeKey(p) === k) { p.mi = Math.min(110, p.mi + 6); n++; tryCommit(p); }
+    save(); return `🚗 You visited ${x.n}: the relationship grew${n ? ` and ${n} of its prospects warmed up` : ''}.`;
+  }
+  function pipeUI() {
+    ensurePipes(); const L = Object.entries(S.pipe).sort((a, b) => b[1].lv - a[1].lv).slice(0, 10), B = S.rec ? S.rec.board : [];
+    return `<details class="sec" id="recPipes"><summary class="h3">🏫 Pipelines (${L.length})</summary><p class="hint">Real high schools and junior colleges that trust your staff. Their prospects start warmer (a stronger pipeline is a bigger head start) and more of them land on your board. Every kid you sign from a school strengthens it; a visit (10 recruiting hours, once a week) does too. Pipelines fade a little each year. Junior college transfers 🚌 join as juniors, ready to play.</p>${L.map(([k, x]) => { const on = B.filter((p) => p.st === 'open' && pipeKey(p) === k).length; return `<div class="pl" style="display:block;padding:5px 0"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>${x.juco ? '🚌' : '🏫'} ${esc(x.n)}</b> <span class="hint">${esc(x.town)}, ${esc(x.st)}${x.sent ? ` · ${x.sent} signed` : ''}${on ? ` · ${on} on your board` : ''}</span><span class="o">${Math.round(x.lv)}</span></div>${meter2(x.lv)}<button data-pipe="${esc(k)}" style="margin-top:3px">🚗 Visit 10h</button></div>`; }).join('') || '<p class="hint">No pipelines yet: sign a prospect and his school becomes one.</p>'}</details>`;
+  }
+
   // ---- athletic director ----
   function projWins() { let w = 0; for (const wk of S.sched) { const g = myGame(wk); if (!g) continue; const m = expMargin(g); w += g.h === S.team ? phi(m / 14) : 1 - phi(m / 14); } return w; }
   function setGoals() {
@@ -3431,9 +3629,9 @@ const SimReplay = (() => {
     if (rk <= 6) goals.push({ k: 'conf', t: 'Win the conference' });
     if (rk <= 14) goals.push({ k: 'playoff', t: 'Make the playoff' });
     else if (target <= 7) goals.push({ k: 'bowl', t: 'Reach a bowl (6 wins)' });
-    S.ad = { goals, sec: S.ad ? S.ad.sec : 60, pre: rk };
+    S.ad = { goals, sec: S.ad ? S.ad.sec : 60, pre: rk }; bossGoal();
   }
-  function goalMet(g) { const T = TM(S.team), P = S.post || {}; return g.k === 'wins' ? T.w >= g.n : g.k === 'conf' ? (P.champs || []).includes(S.team) : g.k === 'playoff' ? (P.field || []).includes(S.team) : T.w >= 6; }
+  function goalMet(g) { if (g.x) return bossGoalMet(g); const T = TM(S.team), P = S.post || {}; return g.k === 'wins' ? T.w >= g.n : g.k === 'conf' ? (P.champs || []).includes(S.team) : g.k === 'playoff' ? (P.field || []).includes(S.team) : T.w >= 6; }
 
   // ---- postseason ----
   function startCCG() {
@@ -3460,16 +3658,16 @@ const SimReplay = (() => {
       const me = order.indexOf(S.team); pool.sort((a, b) => Math.abs(order.indexOf(a) - me) - Math.abs(order.indexOf(b) - me));
       const opp = pickOne(pool.slice(0, 4).length ? pool.slice(0, 4) : order.filter((t) => t !== S.team).slice(30, 40));
       const BOWLS = ['Citrus Bowl', 'Gator Bowl', 'Holiday Bowl', 'Las Vegas Bowl', 'Music City Bowl', 'Liberty Bowl', 'Alamo Bowl', 'Pinstripe Bowl', 'Sun Bowl', 'Armed Forces Bowl'];
-      S.post.bowl = { a: opp, h: S.team, n: true, res: null, label: '🏈 ' + pickOne(BOWLS) };
+      S.post.bowl = { a: opp, h: S.team, n: true, res: null, label: '🏈 ' + pickOne(BOWLS) }; realBowl();
     }
     S.news.unshift(`🎟️ Playoff field set: ${field.map((t, i) => `(${i + 1}) ${t}`).join(', ')}.`);
-    if (S.inbox) selectionMail();
+    if (S.inbox) selectionMail(); bowlSeason();
   }
   function nextRound() {
     const rs = S.post.rounds, last = rs[rs.length - 1], win = (g) => (g.res[1] > g.res[0] ? g.h : g.a), f = S.post.field, sd = S.post.seed;
     const W = last.games.map(win);
-    if (rs.length === 1) rs.push({ name: 'Quarterfinals', games: [[f[0], W[0]], [f[1], W[3]], [f[2], W[2]], [f[3], W[1]]].map(([h, a]) => ({ a, h, n: true, res: null, label: `CFP quarterfinal · (${sd[a]}) vs (${sd[h]})` })) });
-    else if (rs.length === 2) rs.push({ name: 'Semifinals', games: [[W[0], W[1]], [W[2], W[3]]].map(([h, a]) => ({ a, h, n: true, res: null, label: `CFP semifinal · (${sd[a]}) vs (${sd[h]})` })) });
+    if (rs.length === 1) rs.push({ name: 'Quarterfinals', games: [[f[0], W[0]], [f[1], W[3]], [f[2], W[2]], [f[3], W[1]]].map(([h, a], i) => ({ a, h, n: true, res: null, label: `CFP quarterfinal · ${CFP_QF[i]} · (${sd[a]}) vs (${sd[h]})` })) });
+    else if (rs.length === 2) rs.push({ name: 'Semifinals', games: [[W[0], W[1]], [W[2], W[3]]].map(([h, a], i) => ({ a, h, n: true, res: null, label: `CFP semifinal · ${CFP_SF[i]} · (${sd[a]}) vs (${sd[h]})` })) });
     else if (rs.length === 3) rs.push({ name: 'National championship', games: [{ a: W[1], h: W[0], n: true, res: null, label: `🏆 National championship · (${sd[W[1]]}) vs (${sd[W[0]]})` }] });
     else { S.post.champion = W[0]; return false; }
     return true;
@@ -3546,7 +3744,7 @@ const SimReplay = (() => {
   const money = (m) => m >= 1 ? '$' + m.toFixed(1) + 'M' : '$' + Math.round(m * 1000) + 'K';
   const spent = (ids, list, f) => ids.reduce((t, id) => t + f(list.find((x) => x.id === id)), 0);
   function startOffseason() {
-    if (!S.prog) initProg();
+    if (!S.prog) initProg(); bossOffseason();
     const gone = [], keep = [], rsd = [];
     for (const p of S.roster) { setupPlayer(p); if (!p.rs && (p.gp || 0) <= 4 && (p.cls === 1 || p.injYr === S.year)) { p.rs = true; p.rsYr = 1; if (p.ovr >= 70) rsd.push(p.n); } } // the 4-game redshirt rule
     for (const p of S.roster) {
@@ -3587,6 +3785,7 @@ const SimReplay = (() => {
       for (const [rk, nm, ps] of pick) { const rp = mkPlayer(nm, realPos(ps), 1, 64 + (realRating(rk) - 89) * 1.2 + gauss() * 1.5, { stars: rk <= 32 ? 5 : 4, rank: rk, real: 1 }); homeTown(rp); recruits.push(rp); }
     }
     while (recruits.length < n) { const i = recruits.length; const x = R() * 0.5 + pr / 200; const stars = x > 0.93 ? 5 : x > 0.72 ? 4 : x > 0.32 ? 3 : 2; const g = i === 0 && !real.length && !fakeOnly ? 'K' : needPos(); const ovr = { 5: 72, 4: 67, 3: 61, 2: 55 }[stars] + 0.2 * (teamBaseOvr(TM(S.team).base) - 74) + gauss() * 3; { const rp = mkPlayer(fakeName(), g, 1, ovr, { stars: real.length ? Math.min(stars, 3) : stars, hs: pickState(stOf(S.team)) }); homeTown(rp); recruits.push(rp); } }
+    pipeBoard(recruits);
     recruits.sort((a, b) => (a.rank || 999) - (b.rank || 999) || b.stars - a.stars || b.ovr - a.ovr);
     return recruits;
   }
@@ -3609,7 +3808,7 @@ const SimReplay = (() => {
       p.st = 'open'; p.off = false; p.vis = 0; p.wk = {}; p.pref = pickOne(['Playing time', 'NIL money', 'Winning', 'Big stage', 'Scheme fit']);
       { const k = p.pref === 'Scheme fit' ? 2 : 1; p.mi = Math.round(clamp(p.mi + 3 * k * recFit(p), 0, 75)); p.ci = Math.round(clamp(p.ci + 3 * k * recFit(p, p.ct), 5, 65)); }
     }
-    const camp = S.prog && S.prog.camp; if (camp) { // summer camps pay off on the new board
+    pipeInterest(board); const camp = S.prog && S.prog.camp; if (camp) { // summer camps pay off on the new board
       for (const p of board) { if (camp === 'elite' && (p.stars === 3 || p.stars === 4)) p.mi += 8; if (camp === 'satellite') p.mi += 4; }
       if (camp === 'ov') board.slice().sort((a, b) => b.stars - a.stars).slice(0, 6).forEach((p) => { p.mi += 12; });
       if (camp === 'satellite') board.slice(-3).forEach((p) => { p.ovr += 5; p.gem = 1; });
@@ -3700,9 +3899,9 @@ const SimReplay = (() => {
   function resolveRecruiting() {
     const O = S.offseason; let spots = openSpots();
     let room = CLASS_HI;
-    for (const p of O.commits || []) { if (spots <= 0 || room <= 0) { O.noRoom = (O.noRoom || 0) + 1; continue; } p.pay = askRecruit(p); setupPlayer(p); revealNote(p); p.fresh = 1; S.roster.push(p); O.signed.push(p); spots--; room--; }
+    for (const p of O.commits || []) { if (spots <= 0 || room <= 0) { O.noRoom = (O.noRoom || 0) + 1; continue; } p.pay = askRecruit(p); setupPlayer(p); revealNote(p); p.fresh = 1; pipeSign(p); S.roster.push(p); O.signed.push(p); spots--; room--; }
     const tgt = O.pickedRec.map((id) => O.recruits.find((x) => x.id === id)).sort((a, b) => b.stars - a.stars);
-    for (const p of tgt) { if (spots <= 0 || room <= 0) break; if (askRecruit(p) <= poolLeft() + 0.02 && R() < chanceRecruit(p)) { p.pay = askRecruit(p); setupPlayer(p); revealNote(p); p.fresh = 1; S.roster.push(p); O.signed.push(p); spots--; room--; } }
+    for (const p of tgt) { if (spots <= 0 || room <= 0) break; if (askRecruit(p) <= poolLeft() + 0.02 && R() < chanceRecruit(p)) { p.pay = askRecruit(p); setupPlayer(p); revealNote(p); p.fresh = 1; pipeSign(p); S.roster.push(p); O.signed.push(p); spots--; room--; } }
     // walk-ons and late signees fill any group that's short
     fillRoster(S.roster, teamBaseOvr(TM(S.team).base) - 4, true); // walk-ons join as freshmen
     if (S.year === Y.year && Y.recruits) { // everyone you didn't sign picks a school: weighted by program pull and NIL money
@@ -3728,14 +3927,14 @@ const SimReplay = (() => {
     S.sched = S.year > Y.year ? SCHED.season(S.year) : buildSeason(false); S.schedV = 2; markConf();
     { const B = budget(), pr = payroll(); if (S.prog && pr > B * 0.95) { const k = B * 0.95 / pr; for (const p of S.roster) p.pay = +((p.pay || 0) * k).toFixed(2); S.news.unshift('💵 Payroll was over budget: every deal was restructured to fit.'); } }
     if (S.prog) { S.prog.fat = 10; S.prog.lobbied = false; S.prog.press = null; S.prog.event = null; academicsCheck(); }
-    syncAll(); if (!S.tac) initTac(); autoDepth(); S.inbox = S.inbox || []; battles('Fall camp'); S.base = rosterAvgs(); setGoals(); initRec(); initAw(); S.nextId = nextId; seasonMail();
+    syncAll(); if (!S.tac) initTac(); autoDepth(); S.inbox = S.inbox || []; battles('Fall camp'); S.base = rosterAvgs(); bossNewSeason(); setGoals(); initRec(); initAw(); S.nextId = nextId; seasonMail();
     S.news.unshift(`📅 The ${S.year} season begins. Preseason rank: ${rankOf(S.team) <= 25 ? '#' + rankOf(S.team) : 'unranked'}.`);
     save();
   }
   function takeJob(team) {
     const keepAd = S.ad.sec; S.team = team; S.roster = RR[team] ? realRoster(team, rating(team)) : fakeRoster(rating(team)); if (S.aw && S.aw.stars) delete S.aw.stars[team]; nextId = Math.max(nextId, S.nextId || 0); initTac(); autoDepth(); S.base = rosterAvgs(); const keepFund = S.prog ? S.prog.fund : 0; initProg(); S.prog.fund = Math.max(S.prog.fund, keepFund * 0.3);
     { const lu = S.lure && S.lure.team === team ? S.lure : null; if (S.contract) S.news.unshift(S.review && S.review.fired ? `💼 You collect a ${money(buyout())} buyout from your old school.` : `💼 ${team} pays your ${money(buyout())} buyout.`); initContract(lu ? lu.sal : 0); S.lure = null; }
-    S.ad.sec = Math.max(55, Math.min(70, keepAd)); S.news.unshift(`✍️ ${S.coach} is the new head coach at ${team}${hcOf(team) ? `, replacing ${hcOf(team)}` : ''}.`);
+    S.ad.sec = Math.max(55, Math.min(70, keepAd)); S.boss = null; ensureBoss(); if (S.fans) S.fans.mood = 64; if (S.pipe) for (const x of Object.values(S.pipe)) x.lv = Math.round(x.lv / 2); ensurePipes(); S.news.unshift(`✍️ ${S.coach} is the new head coach at ${team}${hcOf(team) ? `, replacing ${hcOf(team)}` : ''}.`);
   }
   function jobOffers(better) {
     const order = Object.keys(S.teams).sort((a, b) => rating(b) - rating(a)); const me = order.indexOf(S.team);
@@ -3777,7 +3976,7 @@ const SimReplay = (() => {
   function progAdj() { // points this week's preparation, staff, morale, fatigue and home crowd add to your team
     if (!S.prog) return { off: 0, def: 0 };
     const P = S.prog, prep = { full: 1.0, balanced: 0.5, walk: 0 }[P.prac.int] + (P.prac.focus === 'scout' ? 0.6 : P.prac.focus === 'young' ? -0.3 : 0);
-    const common = (prep + (teamMorale() - 65) / 15 - P.fat / 20 + (myHomeGame() ? (P.fac.stadium - 3) * 0.3 : 0)) / 2;
+    const common = (prep + (teamMorale() - 65) / 15 - P.fat / 20 + (myHomeGame() ? (P.fac.stadium - 3) * 0.3 : 0) + bowlPrep()) / 2;
     const t = tacAdj(), lp = S.lure && S.lure.now ? 2 : 0; return { off: (sr('OC') - 70) / 8 + common + t.off - lp, def: -(sr('DC') - 70) / 8 - common + t.def + lp }; // an interim coach costs you
   }
   const injMult = () => (!S.prog ? 1 : ({ full: 1.6, balanced: 1, walk: 0.6 })[S.prog.prac.int] * (1 - (sr('SC') - 70) / 100) * (1 - 0.06 * (S.prog.fac.weight - 1)) * (1 + S.prog.fat / 100));
@@ -3836,7 +4035,7 @@ const SimReplay = (() => {
   function resolveEvent(i) {
     const P = S.prog, ev = P.event, p = byId(ev.pid); P.event = null;
     if (!p) return;
-    if (ev.type === 'disc') {
+    if (ev.type === 'disc') { bossInc();
       if (i === 0) { p.susp = 1; p.m = clamp(p.m - 10, 5, 100); for (const q of S.roster) q.m = clamp(q.m + 1, 5, 100); S.news.unshift(`🚫 ${p.pos} ${p.n} suspended one game.`); }
       else if (i === 1) { p.m = clamp(p.m + 4, 5, 100); if (R() < (ev.serious ? 0.55 : 0.25)) { S.ad.sec = clamp(S.ad.sec - 4, 0, 100); P.boost = clamp(P.boost - 3, 0, 100); S.news.unshift(`📰 The story about ${p.n} got out. The AD isn't happy it was handled quietly.`); } }
       else { S.roster = S.roster.filter((q) => q !== p); for (const q of S.roster) q.m = clamp(q.m + 2, 5, 100); S.ad.sec = clamp(S.ad.sec + 2, 0, 100); S.news.unshift(`🚪 ${p.pos} ${p.n} dismissed from the team.`); }
@@ -3877,7 +4076,7 @@ const SimReplay = (() => {
     // boosters
     if (mg && res) { const tro = typeof trophyFor === 'function' ? trophyFor({ away: mg.a, home: mg.h, week: 1 }) : null; P.boost = clamp(P.boost + (res === 'W' ? 2 : -3) + (tro ? (res === 'W' ? 4 : -4) : 0), 0, 100); }
     if (mg && res) makePress(res);
-    makeEvent(); syncAll(); inboxWeek(mg); poyMail(); lureCheck();
+    bossWeek(mg, res); makeEvent(); syncAll(); inboxWeek(mg); poyMail(); lureCheck();
   }
   // ---- offseason pieces ----
   function staffCarousel() { // good assistants get poached after good seasons
@@ -4116,7 +4315,7 @@ const SimReplay = (() => {
     const ask = S.roster.filter((p) => p.per && p.per.amb >= 14 && p.ovr >= 76 && value(p) > (p.pay || 0) * 1.6 && p.askK !== S.year)[0];
     if (ask && !isAcad(S.team) && R() < 0.12) { ask.askK = S.year; const amt = value(ask); mail({ from: `${ask.pos} ${ask.n}'s agent`, ic: '💼', subj: `${ask.n} wants a new NIL deal`, body: `He's playing at a ${ask.ovr} level and making ${money(ask.pay || 0)}. They're asking for ${money(amt)} a year. Your payroll is ${money(payroll())} of ${money(budget())}.`, act: { type: 'raise', pid: ask.id, amt }, opts: [`💵 Pay him ${money(amt)}`, '🙅 Not now'] }); }
     if (S.phase === 'regular') { const d = depth(); for (const g of FIELD) { const ss = SLOTS.filter((s) => GROUP[s] === g), sts = ss.map((s) => d[s].st).filter(Boolean); if (!sts.length) continue; const worst = sts.slice().sort((a, b) => slotVal(a) - slotVal(b))[0]; const bk = S.roster.filter((p) => p.pos === g && !sts.includes(p) && !p.inj && !p.susp && !p.inel).sort((a, b) => slotVal(b) - slotVal(a))[0]; if (bk && slotVal(bk) >= slotVal(worst) + 3 && bk.sugK !== key) { bk.sugK = key; const off = OFFP.has(g); mail({ from: coachName(off ? 'OC' : 'DC'), ic: '📈', subj: `${bk.n} has earned a look at ${g}`, body: `${bk.pos} ${bk.n} (${bk.ovr}, ${fitLab(bk)[1].toLowerCase()}) has outplayed ${worst.n} (${worst.ovr}, ${fitLab(worst)[1].toLowerCase()}) in practice. I'd start him.`, act: { type: 'promote', pid: bk.id, over: worst.id }, opts: ['✅ Start him', '✋ Keep the depth chart'] }); break; } } }
-    if (S.phase === 'regular' && S.wi > 0 && S.wi % 4 === 0) { const v = S.ad.sec; mail({ from: 'Athletic director', ic: '🏛️', subj: 'Checking in', body: v >= 75 ? 'The board is thrilled with where the program is headed. Keep it up.' : v >= 50 ? 'We\'re on track. The goals we set in August still stand.' : v >= 30 ? 'I\'ll be honest: some people upstairs are getting restless. We need results.' : 'I\'m getting calls every day. If things don\'t turn around, I won\'t be able to protect you.', cat: 'ad' }); }
+    if (S.phase === 'regular' && S.wi > 0 && S.wi % 4 === 0) { const v = S.ad.sec; mail({ from: adFrom(), ic: '🏛️', subj: 'Checking in', body: v >= 75 ? 'The board is thrilled with where the program is headed. Keep it up.' : v >= 50 ? 'We\'re on track. The goals we set in August still stand.' : v >= 30 ? 'I\'ll be honest: some people upstairs are getting restless. We need results.' : 'I\'m getting calls every day. If things don\'t turn around, I won\'t be able to protect you.', cat: 'ad' }); }
   }
   function mailAct(id, i) {
     const m = (S.inbox || []).find((x) => x.id === id); if (!m || !m.act || m.done) return '';
@@ -4126,6 +4325,7 @@ const SimReplay = (() => {
       else { m.done = 'Not interested'; S.prog.boost = clamp(S.prog.boost + 4, 0, 100); S.ad.sec = clamp(S.ad.sec + 2, 0, 100); S.news.unshift(`🤝 ${S.coach} turns down ${a.team}: "I'm not going anywhere."`); }
       save(); return '';
     }
+    { const r = bossMail(m, a, i); if (r !== undefined) { save(); return r; } }
     if (a.type === 'talk') { view = a.pid; m.done = 'Opened'; return ''; }
     if (!p) { m.done = 'He is no longer on the team'; return ''; }
     if (a.type === 'raise') {
@@ -4155,10 +4355,10 @@ const SimReplay = (() => {
   }
   function scoutMail(p) { genExtra(p); const ks = Object.keys(POS_ATTR[p.pos]).sort((a, b) => p.at[b] - p.at[a]); mail({ from: coachName('SD'), ic: '🔍', subj: `Scouting report: ${'★'.repeat(p.stars || 0)} ${p.pos} ${p.n}`, body: `We now have him at ${ovrTxt(p)} overall with about ${paStars(p)}-star potential. Strengths: ${ks.slice(0, 2).map((k) => ATTR_LAB[k].toLowerCase()).join(' and ')}. Weakness: ${ATTR_LAB[ks[ks.length - 1]].toLowerCase()}. Personality: ${perLabel(p).toLowerCase()}. He'd be a ${fitLab(p)[1].toLowerCase()} in our scheme.`, act: { type: 'talk', pid: p.id }, opts: ['👤 View his profile'], cat: 'scout' }); }
   function welcomeMail() {
-    mail({ from: 'Athletic director', ic: '🏛️', subj: `Welcome to ${S.team}`, body: `Glad to have you, Coach. Our expectations this year: ${S.ad.goals.map((g) => g.t.toLowerCase()).join(', ')}. Your staff will send you scouting reports, medical updates and depth chart suggestions here every week, and players will come to you when something's on their mind.`, cat: 'ad' });
+    mail({ from: adFrom(), ic: '🏛️', subj: `Welcome to ${S.team}`, body: `Glad to have you, Coach. Our expectations this year: ${S.ad.goals.map((g) => g.t.toLowerCase()).join(', ')}. Your staff will send you scouting reports, medical updates and depth chart suggestions here every week, and players will come to you when something's on their mind.`, cat: 'ad' });
     mail({ from: coachName('OC'), ic: '📋', subj: `We're running the ${offS().n} and ${defS().n}`, body: `That's what this roster was built for. If you want a different system, the Tactics tab has the options; just know the players need weeks to learn a new one.`, cat: 'report' });
   }
-  function seasonMail() { mail({ from: 'Athletic director', ic: '🏛️', subj: `Expectations for ${S.year}`, body: `Here's what the board expects this season: ${S.ad.goals.map((g) => g.t.toLowerCase()).join(', ')}. Job security: ${S.ad.sec}/100.`, cat: 'ad' }); }
+  function seasonMail() { mail({ from: adFrom(), ic: '🏛️', subj: `Expectations for ${S.year}`, body: `Here's what the board expects this season: ${S.ad.goals.map((g) => g.t.toLowerCase()).join(', ')}. Job security: ${S.ad.sec}/100.`, cat: 'ad' }); }
 
   // ==== Awards: season stats for every key player in the country, a weekly Player of the Year race,
   // position awards, All-Americans and all-conference teams (decided after championship week, like the real ones) ====
@@ -4565,16 +4765,16 @@ const SimReplay = (() => {
   const capOf = (t) => (ATT[t] && ATT[t][1]) || Math.round((22000 + Math.pow(clamp(TM(t).base + 25, 0, 50) / 50, 1.6) * 83000) / 500) * 500;
   function crowd(gm) {
     if (gm.n || !TM(gm.h)) return null; const T = TM(gm.h), opp = gm.a, A = ATT[gm.h] || [0, 0, ''], cap = capOf(gm.h), base = A[0] || Math.round(cap * 0.72);
-    const adj = (T.w - T.l) * 0.012 + (S.prog && gm.h === S.team ? (S.prog.boost - 60) / 400 : 0) + (rankOf(opp) <= 25 ? 0.05 : 0) + (rankOf(gm.h) <= 10 ? 0.03 : 0) + (isGd(gm) ? 0.05 : 0) + (rivalOf(gm.a, gm.h) ? 0.06 : 0) - (isFbs(opp) ? 0 : 0.07);
+    const adj = (T.w - T.l) * 0.012 + (S.prog && gm.h === S.team ? (S.prog.boost - 60) / 400 + (S.fans ? (S.fans.mood - 60) / 600 : 0) : 0) + (rankOf(opp) <= 25 ? 0.05 : 0) + (rankOf(gm.h) <= 10 ? 0.03 : 0) + (isGd(gm) ? 0.05 : 0) + (rivalOf(gm.a, gm.h) ? 0.06 : 0) - (isFbs(opp) ? 0 : 0.07);
     const att = clamp(Math.round(base * (1 + adj)), Math.round(base * 0.6), Math.round(cap * 1.04)); // sellouts can top the listed capacity a little
     return { cap, att: Math.round(att / 100) * 100, avg: A[0], st: A[2] };
   }
   function gameDayLine(gm) {
     const tv = tvSlot(gm), wx = wxFor(gm), me = S.team, tr = travel(gm, me), rv = rivalOf(gm.a, gm.h), cr = crowd(gm), x = rv && S.riv && S.riv[gm.h === me ? gm.a : gm.h];
-    return [rv ? `${rv.e} ${esc(rv.n)}${x ? ` (you're ${x.w}-${x.l})` : ''}` : '', `📺 ${tv.s}${tv.night ? ' · 🌙 night game' : ''}`, isGd(gm) ? '🎙️ The pregame show is here' : '', wx.txt, cr ? `🏟️ ${cr.att.toLocaleString('en-US')} expected${cr.st ? ' at ' + esc(cr.st) : ''} (${cr.cap.toLocaleString('en-US')} seats${cr.avg ? `; 2025 average ${cr.avg.toLocaleString('en-US')}` : ''})` : '', tr.mi ? `✈️ ${tr.mi.toLocaleString('en-US')} miles${tr.tz ? `, ${tr.tz} time zone${tr.tz > 1 ? 's' : ''}` : ''}` : ''].filter(Boolean).join(' · ');
+    return [rv ? `${rv.e} ${esc(rv.n)}${x ? ` (you're ${x.w}-${x.l})` : ''}` : '', `📺 ${tv.s}${tv.night ? ' · 🌙 night game' : ''}`, isGd(gm) ? '🎙️ The pregame show is here' : '', studentTxt(gm), wx.txt, cr ? `🏟️ ${cr.att.toLocaleString('en-US')} expected${cr.st ? ' at ' + esc(cr.st) : ''} (${cr.cap.toLocaleString('en-US')} seats${cr.avg ? `; 2025 average ${cr.avg.toLocaleString('en-US')}` : ''})` : '', tr.mi ? `✈️ ${tr.mi.toLocaleString('en-US')} miles${tr.tz ? `, ${tr.tz} time zone${tr.tz > 1 ? 's' : ''}` : ''}` : ''].filter(Boolean).join(' · ');
   }
   function gameDayAfter(gm) { // ticket money for home games
-    const cr = crowd(gm); if (!cr || gm.h !== S.team || !S.prog) return; const rev = +(cr.att * 0.000004).toFixed(2); S.prog.fund = +(S.prog.fund + rev).toFixed(2); S.lastGate = cr.att;
+    const cr = crowd(gm); if (!cr || gm.h !== S.team || !S.prog) return; const rev = +(cr.att * 0.000004).toFixed(2); S.prog.fund = +(S.prog.fund + rev).toFixed(2); S.lastGate = cr.att; bossGate(cr);
   }
   // ---- two sets of rankings: an AP-style poll every week, the committee's top 25 from late October ----
   let apCache = null;
@@ -4880,7 +5080,7 @@ const SimReplay = (() => {
   }
   function homeTab() {
     const games = currentGames(), mg = games.find((g) => g.a === S.team || g.h === S.team);
-    let h = `<div><div class="hint">🎯 Athletic director's goals: ${S.ad.goals.map((g) => esc(g.t)).join(' · ')}</div><div class="hint">📋 ${esc(offS().n)} offense (${Math.round(S.tac.fo)}% learned) · ${esc(defS().n)} defense (${Math.round(S.tac.fd)}% learned)</div><div class="hint" style="margin:4px 0 2px">🔥 Job security: ${S.ad.sec}/100${S.ad.sec < 30 ? ' (hot seat)' : ''}</div>${secMeter(S.ad.sec)}</div>`;
+    let h = bossCard() + `<div><div class="hint">🎯 ${esc(adName())}'s goals: ${S.ad.goals.map((g) => esc(g.t)).join(' · ')}</div><div class="hint">📋 ${esc(offS().n)} offense (${Math.round(S.tac.fo)}% learned) · ${esc(defS().n)} defense (${Math.round(S.tac.fd)}% learned)</div><div class="hint" style="margin:4px 0 2px">🔥 Job security: ${S.ad.sec}/100${S.ad.sec < 30 ? ' (hot seat)' : ''}</div>${secMeter(S.ad.sec)}</div>`;
     const n = unread();
     if (n) h += `<button class="btn alert" data-tab="inbox" style="width:100%;margin-top:10px;text-align:left">📥 ${n} new in your inbox${S.prog.press ? ' · 🎤 press conference waiting' : ''}${S.prog.event ? ' · ⚠️ a decision needs you' : ''}</button>`;
     h += lureCard();
@@ -4912,7 +5112,7 @@ const SimReplay = (() => {
     h += `<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0"><span class="hint">${M.filter((m) => !m.read).length} unread · ${M.length} messages</span><button class="btn" id="mailAll" style="padding:4px 10px">✔ Mark all read</button></div>`;
     return h + M.map((m) => `<details class="mail${m.read ? '' : ' unread'}" data-mid="${m.id}"><summary>${m.ic || '✉️'} <b>${esc(m.subj)}</b><div class="hint">${esc(m.from)} · ${esc(m.when)}</div></summary><p style="margin:6px 0">${esc(m.body)}</p>${m.act ? (m.done ? `<p class="hint">✔ ${esc(m.done)}</p>` : m.opts.map((o, i) => `<button class="btn" data-mail="${m.id}:${i}" style="margin:2px 4px 2px 0">${esc(o)}</button>`).join('')) : ''}</details>`).join('');
   }
-  function statusIcons(p) { return `${p.inj ? ' 🩹' : ''}${p.susp ? ' 🚫' : ''}${p.inel ? ' 📕' : ''}${p.promise ? ' 🤝' : ''}${p.tamper ? ' 🕵️' : ''}`; }
+  function statusIcons(p) { return `${p.inj ? ' 🩹' : ''}${p.susp ? ' 🚫' : ''}${p.inel ? ' 📕' : ''}${p.oo ? ' 🧳' : ''}${p.promise ? ' 🤝' : ''}${p.tamper ? ' 🕵️' : ''}`; }
   function squadTab() {
     syncAll(); const st = starterIds();
     let L = S.roster.slice();
@@ -4977,6 +5177,7 @@ const SimReplay = (() => {
     box.querySelectorAll('[data-mail]').forEach((b) => b.onclick = () => { const [id, i] = b.dataset.mail.split(':').map(Number); mailMsg = mailAct(id, i); render(); });
     box.querySelectorAll('details.mail').forEach((d) => d.ontoggle = () => { if (d.open) { const m = S.inbox.find((x) => x.id === +d.dataset.mid); if (m && !m.read) { m.read = true; save(); d.classList.remove('unread'); } } });
     { const b = $('mailAll'); if (b) b.onclick = () => { for (const m of S.inbox) m.read = true; save(); render(); }; }
+    box.querySelectorAll('[data-pipe]').forEach((b) => b.onclick = () => { recMsg = pipeVisit(b.dataset.pipe); render(); });
     box.querySelectorAll('[data-sch]').forEach((b) => b.onclick = () => { const [sd, k] = b.dataset.sch.split(':'); setScheme(sd, k); render(); });
     box.querySelectorAll('[data-sort]').forEach((b) => b.onclick = () => { sq.sort = b.dataset.sort; render(); });
     { const g = $('sqGrp'); if (g) g.onchange = () => { sq.grp = g.value; render(); }; }
@@ -4987,7 +5188,7 @@ const SimReplay = (() => {
       const lead = p.mi >= p.ci ? 'you' : p.ct, pct = (v) => Math.max(0, Math.min(100, v));
       const btns = p.st === 'me' && !p.signed ? commitBtns(p, homeNext) : p.st !== 'open' ? '' : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${p.off ? '' : `<button data-ra="offer:${p.id}">📩 Offer</button>`}<button data-ra="scout:${p.id}" ${p.wk.scout || know(p) >= 100 ? 'disabled' : ''}>🔍 Scout 5h</button><button data-ra="call:${p.id}" ${p.wk.call ? 'disabled' : ''}>📞 Call 5h</button><button data-ra="nil:${p.id}" ${p.wk.nil ? 'disabled' : ''}>${isAcad(S.team) ? '🎖️ Service pitch' : '💰 NIL pitch'} 10h</button>${homeNext && !p.vis ? `<button data-ra="visit:${p.id}">🏟️ Official visit 15h</button>` : ''}${homeNext && !p.uv ? `<button data-ra="unof:${p.id}">🎟️ Game-day visit 8h</button>` : ''}${contactPeriod() && !p.ih ? `<button data-ra="home:${p.id}">🏠 In-home visit 12h</button>` : ''}${p.off && !p.promise ? `<button data-ra="promise:${p.id}" title="Promise he'll start. Big boost, but if he isn't starting by midseason he'll be unhappy">🤝 Promise PT</button>` : ''}</div>`;
       return `<div class="pl${p.off && p.st === 'open' ? ' offd' : ''}" style="display:block;padding:6px 0"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="stars">${'★'.repeat(p.stars)}</span> <b>${esc(p.pos)}</b> <a class="pf" data-pf="${p.id}">${esc(p.n)}</a>${archTag(p)}${p.off && p.st === 'open' ? ' <span class="offtag">📩 OFFERED</span>' : ''}${p.rank ? ` <span class="hint">No. ${p.rank}</span>` : ''}<span class="o">${p.st === 'me' ? '✅ ' : ''}${ovrTxt(p)} ${potTxt(p)}</span></div>
-        ${p.st === 'open' ? `<div class="hint">${p.town ? esc(fromTxt(p)) + ' · ' : ''}${p.top && p.top.length ? 'considering ' + esc([S.team, ...p.top.filter((t) => t !== S.team)].slice(0, 4).join(', ')) + ' · ' : ''}${p.hs ? esc(proxTag(p).replace(/^📍 \w+ · /, '📍 ')) + ' · ' : ''}🔍 ${know(p)}% scouted · wants: ${esc(p.pref)} · ${fitWord(recFit(p))} for you ${p.off ? '' : ' · no offer yet'}${p.vis ? ' · visited' : ''}${p.promise ? ' · 🤝 promised PT' : ''}${p.gem ? ' · 💎 camp find' : ''} · leader: ${esc(lead)}${predictions(p) ? ' · ' + predictions(p) : ''} · ask ${money(askRecruit(p))}${p.full ? ' · <b>your class is full at ' + esc(p.pos) + '</b>' : ''}</div>
+        ${p.st === 'open' ? `<div class="hint">${p.town ? esc(fromTxt(p)) + ' · ' : ''}${p.top && p.top.length ? 'considering ' + esc([S.team, ...p.top.filter((t) => t !== S.team)].slice(0, 4).join(', ')) + ' · ' : ''}${p.hs ? esc(proxTag(p).replace(/^📍 \w+ · /, '📍 ')) + ' · ' : ''}🔍 ${know(p)}% scouted · wants: ${esc(p.pref)} · ${fitWord(recFit(p))} for you ${p.off ? '' : ' · no offer yet'}${p.vis ? ' · visited' : ''}${p.promise ? ' · 🤝 promised PT' : ''}${p.gem ? ' · 💎 camp find' : ''}${pipeOf(p) ? ' · 🏫 pipeline school' : ''}${p.juco ? ' · 🚌 junior college transfer' : ''} · leader: ${esc(lead)}${predictions(p) ? ' · ' + predictions(p) : ''} · ask ${money(askRecruit(p))}${p.full ? ' · <b>your class is full at ' + esc(p.pos) + '</b>' : ''}</div>
         <div style="display:grid;grid-template-columns:52px 1fr 34px;gap:4px;align-items:center;font-size:11px"><span>You</span><div class="meter"><div style="width:${pct(p.mi)}%;background:var(--accent)"></div></div><span>${p.mi}</span><span>${esc(p.ct.length > 8 ? p.ct.slice(0, 8) + '…' : p.ct)}</span><div class="meter"><div style="width:${pct(p.ci)}%;background:var(--muted)"></div></div><span>${p.ci}</span></div>` : ''}${btns}</div>`;
     };
     const pf = S.rec.pf || '', sb = S.rec.sb || 'best', NS = recNeeds(), gi = (g) => GROUPS.indexOf(g);
@@ -5002,7 +5203,7 @@ const SimReplay = (() => {
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px">${GROUPS.map((g) => { const n = NS[g]; const hot = n.need >= 2 || n.lostSt; return `<button data-rpf="${g}" class="${pf === g ? 'on' : ''}" style="text-align:left;padding:6px 8px;border-radius:10px;border:1px solid ${hot ? 'var(--accent)' : 'var(--line)'};background:${pf === g ? 'rgba(62,224,255,.18)' : 'rgba(8,12,22,.6)'};color:var(--fg);font:inherit;font-size:12px;cursor:pointer"><b>${g}</b> ${n.need ? `<span style="color:${n.need >= 2 ? 'var(--bad)' : 'var(--accent)'}">need ${n.need}</span>` : '<span style="color:var(--good)">set</span>'}<br><span class="hint">${n.ret} back${n.com ? ` · ${n.com} commit${n.com > 1 ? 's' : ''}` : ''}${n.lostSt ? ` · losing ${n.lostSt} starter${n.lostSt > 1 ? 's' : ''}` : ''}</span></button>`; }).join('')}</div></details>`;
     const ctl = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0"><select id="recPf" style="flex:1;min-width:120px"><option value="">All positions</option>${GROUPS.map((g) => `<option value="${g}" ${pf === g ? 'selected' : ''}>${g}${NS[g].need ? ' (need ' + NS[g].need + ')' : ''}</option>`).join('')}</select><select id="recSb" style="flex:1;min-width:140px">${[['best', 'Sort: best fit'], ['pos', 'Sort: position'], ['need', 'Sort: biggest need'], ['stars', 'Sort: stars'], ['interest', 'Sort: your lead'], ['near', 'Sort: closest to home']].map(([k, l]) => `<option value="${k}" ${sb === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
     return `<p class="hint">Most programs sign ${CLASS_LO}-${CLASS_HI} high schoolers a year; your class target is ${S.rec.spots} (a few roster spots stay open for transfers). Each week your staff has ${hours()} recruiting hours (your recruiting coordinator adds or costs hours). Offer a scholarship (needed to commit), call, make an NIL pitch, or bring him in for an official visit at a home game (a win that week helps). Your board comes from your recruiting footprint: mostly your state and the ones around it, wider for bigger programs. Prospects lean toward schools near home, so you start ahead with in-state kids and behind with ones from far away. Recruits commit at 100 interest; rival schools are recruiting them too, and wins and losses move everyone. ${S.year === Y.year && Y.recruits ? 'Real names: the 2027 Rivals/On3 top 200.' : ''}</p>${recMsg ? `<p><b>${esc(recMsg)}</b></p>` : ''}
-      ${mine.length ? `<b>🤝 Commits (${mine.length}/${S.rec.spots})</b>${mine.map(row).join('')}` : ''}<button class="btn" id="recAuto" style="width:100%;margin:6px 0">🧑‍💼 Let my staff spend the rest of this week's hours</button>${needBox}<b>🎯 Your board${pf ? ' · ' + pf : ''}</b>${ctl}<div class="h3" style="color:#9fe9ff">📩 Offered (${offd.length})</div>${offd.map(row).join('') || `<p class="hint">${pf ? `No open ${pf} prospects with an offer.` : 'No offers out yet. Tap 📩 Offer on a prospect below: he can only commit once you offer.'}</p>`}<div class="h3">🔎 Not offered yet (${rest.length})</div>${rest.slice(0, 8).map(row).join('') || `<p class="hint">${pf ? `No other open ${pf} prospects.` : 'Everyone left on your board has an offer.'}</p>`}${rest.length > 8 ? `<details style="margin-top:6px"${S.rec.more ? ' open' : ''} id="recMore"><summary class="hint">More prospects (${rest.length - 8})</summary>${rest.slice(8).map(row).join('')}</details>` : ''}
+      ${mine.length ? `<b>🤝 Commits (${mine.length}/${S.rec.spots})</b>${mine.map(row).join('')}` : ''}<button class="btn" id="recAuto" style="width:100%;margin:6px 0">🧑‍💼 Let my staff spend the rest of this week's hours</button>${needBox}${pipeUI()}<b>🎯 Your board${pf ? ' · ' + pf : ''}</b>${ctl}<div class="h3" style="color:#9fe9ff">📩 Offered (${offd.length})</div>${offd.map(row).join('') || `<p class="hint">${pf ? `No open ${pf} prospects with an offer.` : 'No offers out yet. Tap 📩 Offer on a prospect below: he can only commit once you offer.'}</p>`}<div class="h3">🔎 Not offered yet (${rest.length})</div>${rest.slice(0, 8).map(row).join('') || `<p class="hint">${pf ? `No other open ${pf} prospects.` : 'Everyone left on your board has an offer.'}</p>`}${rest.length > 8 ? `<details style="margin-top:6px"${S.rec.more ? ' open' : ''} id="recMore"><summary class="hint">More prospects (${rest.length - 8})</summary>${rest.slice(8).map(row).join('')}</details>` : ''}
       ${gone.length ? `<details style="margin-top:6px"><summary class="hint">Committed elsewhere (${gone.length})</summary>${gone.map((p) => `<div class="pl">${'★'.repeat(p.stars)} ${esc(p.pos)} <a class="pf" data-pf="${p.id}">${esc(p.n)}</a><span class="o">${esc(p.ct)}</span></div>`).join('')}</details>` : ''}
       <p class="hint">Offers left: ${60 - S.rec.offers}. Scholarships for this class: ${S.rec.spots}.</p>`;
   }
