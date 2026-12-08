@@ -251,30 +251,25 @@ function pgBuild(r) {
   pg.append(bar, body); back.append(pg); document.body.append(back); document.body.style.overflow = 'hidden'; x.focus();
 }
 
-function pgLoadPdf() {
+function pgLoadPdf_unused() {
   if (window.jspdf) return Promise.resolve(window.jspdf);
   return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'; sc.onload = () => res(window.jspdf); sc.onerror = () => rej(new Error('Could not load the PDF tool')); document.head.append(sc); });
 }
-function pgPdfBtn(pg, body, name, paper) { // one PDF page per program page, letter width, saved or shared as a file
-  const b = igEl('button', 'ig-save', '⤓ Save PDF'); b.type = 'button'; b.title = 'Save this program as a PDF';
-  b.onclick = async () => {
-    b.disabled = true; const old = b.textContent; b.textContent = 'Making PDF…'; const w0 = pg.style.width;
-    try {
-      const [lib, jp] = await Promise.all([igLoadLib(), pgLoadPdf()]);
-      pg.style.width = '720px'; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const pages = [...body.querySelectorAll('.pg-page')]; let doc = null;
-      for (let i = 0; i < pages.length; i++) {
-        b.textContent = `Page ${i + 1} of ${pages.length}…`;
-        const el = pages[i], W = el.offsetWidth, H = el.offsetHeight, pw = 612, ph = Math.round(pw * H / W);
-        const img = await lib.toJpeg(el, { quality: 0.92, pixelRatio: 2, width: W, height: H, backgroundColor: paper });
-        if (!doc) doc = new jp.jsPDF({ unit: 'pt', format: [pw, ph] }); else doc.addPage([pw, ph]);
-        doc.addImage(img, 'JPEG', 0, 0, pw, ph);
-      }
-      const blob = doc.output('blob'), file = new File([blob], name + '.pdf', { type: 'application/pdf' });
-      if (navigator.canShare && navigator.canShare({ files: [file] }) && /Mobi|iPhone|iPad|Android/i.test(navigator.userAgent)) await navigator.share({ files: [file], title: name });
-      else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.pdf'; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
-    } catch (e) { if (!e || e.name !== 'AbortError') { b.textContent = 'Couldn’t make the PDF'; await new Promise((r) => setTimeout(r, 2000)); } }
-    pg.style.width = w0; b.disabled = false; b.textContent = old;
+function pgPdfBtn(pg, body, name, paper) { // browser print-to-PDF: one sheet per program page, scaled to fit
+  const b = igEl('button', 'ig-save', '⤓ Save PDF'); b.type = 'button'; b.title = 'Save this program as a PDF (choose "Save as PDF" in the print window)';
+  b.onclick = () => {
+    if (!document.getElementById('pg-print-css')) { const st = document.createElement('style'); st.id = 'pg-print-css';
+      st.textContent = `@page { size: letter; margin: 0; }
+@media print { :root, html, html body, html:root body { background: #fff !important; background-image: none !important; } body::before, body::after { display: none !important; } .pg-back, .pg, .pg-body { background: #fff !important; } body > *:not(.pg-back) { display: none !important; }
+  .pg-back { position: static !important; overflow: visible !important; background: none !important; padding: 0 !important; inset: auto !important; }
+  .pg { width: 8.5in !important; max-width: none !important; margin: 0 !important; padding: 0.3in !important; box-sizing: border-box !important; } .pg-bar { display: none !important; } .pg-body { gap: 0 !important; padding: 0 !important; }
+  .pg-page { box-shadow: none !important; break-after: page; margin-bottom: 0.6in; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pg-page:last-child { break-after: auto; } .pg-page * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`; document.head.append(st); }
+    const pages = [...body.querySelectorAll('.pg-page')], w0 = pg.style.width, t0 = document.title;
+    pg.style.width = '8.5in'; pg.style.padding = '0.3in'; pg.style.boxSizing = 'border-box'; const H = 10.3 * 96; // printable height of a letter sheet at 0.3in margins
+    for (const el of pages) { el.style.zoom = ''; const h = el.offsetHeight; if (h > H) el.style.zoom = (H / h).toFixed(3); }
+    const done = () => { for (const el of pages) el.style.zoom = ''; pg.style.width = w0; pg.style.padding = ''; pg.style.boxSizing = ''; document.title = t0; window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done); document.title = name; setTimeout(() => { window.print(); setTimeout(done, 1500); }, 50);
   };
   return b;
 }
