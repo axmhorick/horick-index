@@ -246,8 +246,36 @@ function pgBuild(r) {
   back.addEventListener('click', (ev) => { if (ev.target === back) close(); }); document.addEventListener('keydown', esc);
   const bar = igEl('div', 'pg-bar'); const x = igEl('button', 'ig-close', 'Close ✕'); x.type = 'button'; x.onclick = close;
   const body = igEl('div', 'pg-body'); body.innerHTML = cover + proj + tapeP + scout + lu;
-  bar.append(igSaveBtn(body, igFile(r, 'program')), x);
+  bar.append(pgPdfBtn(pg, body, igFile(r, 'program'), paper), x);
   pg.append(bar, body); back.append(pg); document.body.append(back); document.body.style.overflow = 'hidden'; x.focus();
+}
+
+function pgLoadPdf() {
+  if (window.jspdf) return Promise.resolve(window.jspdf);
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'; sc.onload = () => res(window.jspdf); sc.onerror = () => rej(new Error('Could not load the PDF tool')); document.head.append(sc); });
+}
+function pgPdfBtn(pg, body, name, paper) { // one PDF page per program page, letter width, saved or shared as a file
+  const b = igEl('button', 'ig-save', '⤓ Save PDF'); b.type = 'button'; b.title = 'Save this program as a PDF';
+  b.onclick = async () => {
+    b.disabled = true; const old = b.textContent; b.textContent = 'Making PDF…'; const w0 = pg.style.width;
+    try {
+      const [lib, jp] = await Promise.all([igLoadLib(), pgLoadPdf()]);
+      pg.style.width = '720px'; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const pages = [...body.querySelectorAll('.pg-page')]; let doc = null;
+      for (let i = 0; i < pages.length; i++) {
+        b.textContent = `Page ${i + 1} of ${pages.length}…`;
+        const el = pages[i], W = el.offsetWidth, H = el.offsetHeight, pw = 612, ph = Math.round(pw * H / W);
+        const img = await lib.toJpeg(el, { quality: 0.92, pixelRatio: 2, width: W, height: H, backgroundColor: paper });
+        if (!doc) doc = new jp.jsPDF({ unit: 'pt', format: [pw, ph] }); else doc.addPage([pw, ph]);
+        doc.addImage(img, 'JPEG', 0, 0, pw, ph);
+      }
+      const blob = doc.output('blob'), file = new File([blob], name + '.pdf', { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && /Mobi|iPhone|iPad|Android/i.test(navigator.userAgent)) await navigator.share({ files: [file], title: name });
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.pdf'; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+    } catch (e) { if (!e || e.name !== 'AbortError') { b.textContent = 'Couldn’t make the PDF'; await new Promise((r) => setTimeout(r, 2000)); } }
+    pg.style.width = w0; b.disabled = false; b.textContent = old;
+  };
+  return b;
 }
 
 window.pgOpen = (r) => pgLoadArt().then(() => pgBuild(r));
