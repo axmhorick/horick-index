@@ -4054,11 +4054,16 @@ const SimReplay = (() => {
     else { if (C.trust >= 55 || R() < 0.3) { p.m = clamp((p.m ?? 70) + 20, 5, 100); p.metTxt = `${C.hc} got him NIL help. He is staying.`; } else { p.m = clamp((p.m ?? 70) + 4, 5, 100); p.metTxt = `${C.hc} said no to more NIL money.`; } }
     save();
   }
+  const draftPts = (L) => L.reduce((t, x) => t + (x.rd === 1 ? 3 : x.rd === 2 ? 2 : x.rd === 3 ? 1.5 : 1), 0);
+  function pipeline() { // round-weighted NFL picks you coached in the last three drafts
+    const R2 = ensureRes(), C = S.car || {}; const L = [...(C.nfl || []), ...(R2.nfl || [])].filter((x) => x.yr >= S.year - 3);
+    const seen = new Set(); return draftPts(L.filter((x) => { const k = x.n + x.yr; if (seen.has(k)) return false; seen.add(k); return true; }));
+  }
   function careerDraftCredit() {
     const O = S.offseason, C = S.car; careerExtrasInit(); if (!O || O.carNfl) return; O.carNfl = 1;
     const same = C.coachedTeam === S.team, coached = new Set(C.coachedN || []);
     const mine = same ? (O.draft || []).filter((x) => coached.has(x.n)) : (C.pendNfl || []); for (const x of mine) C.nfl.push({ n: x.n, pos: x.pos, rd: x.rd, yr: S.year });
-    if (mine.length) { C.rep = clamp(C.rep + Math.min(5, mine.length * 1.5), 0, 100); S.news.unshift(`🏈 Draft résumé: ${mine.length} of your ${same ? '' : 'former '}players ${same ? 'were' : 'are headed to the'} ${same ? 'drafted' : 'draft'} (${mine.map((x) => x.n).join(', ')}). Reputation +${Math.min(5, mine.length * 1.5)}.`); }
+    if (mine.length) { const up = Math.min(8, draftPts(mine)); C.rep = clamp(C.rep + up, 0, 100); const r1 = mine.filter((x) => x.rd === 1).length; S.news.unshift(`🏈 Draft résumé: ${mine.length} of your ${same ? '' : 'former '}players ${same ? (mine.length === 1 ? 'was' : 'were') : (mine.length === 1 ? 'is headed to the' : 'are headed to the')} ${same ? 'drafted' : 'draft'}${r1 ? `, ${r1} in the first round` : ''} (${mine.map((x) => x.n).join(', ')}). Coaching circles noticed: reputation +${up}.`); }
     const lost = same ? (O.gone || []).filter((x) => coached.has(x.n) && /portal|transfer/i.test(x.why) && x.ovr >= 70) : [];
     if (lost.length) { C.rep = clamp(C.rep - lost.length, 0, 100); S.news.unshift(`🚪 Your room lost ${lost.map((x) => x.n).join(', ')} to the transfer portal. Reputation −${lost.length}.`); }
     save();
@@ -4189,6 +4194,8 @@ const SimReplay = (() => {
   function resumeDraft() { // the draft each spring: your program's picks as head coach (assistants: careerDraftCredit)
     const O = S.offseason, R2 = ensureRes(); if (!O || O.resNfl || isCareer()) return; O.resNfl = 1;
     for (const x of O.draft || []) R2.nfl.push({ n: x.n, pos: x.pos, rd: x.rd, yr: S.year, team: S.team });
+    const pp = pipeline(), n = (O.draft || []).length, r1 = (O.draft || []).filter((x) => x.rd === 1).length;
+    if (n) S.news.unshift(`🏈 ${n} of your players ${n === 1 ? 'was' : 'were'} drafted${r1 ? `, ${r1} in the first round` : ''}. ${pp >= 12 ? 'You are known as an NFL factory: bigger programs are taking notice.' : pp >= 6 ? 'Your NFL pipeline is getting noticed around the sport.' : 'Every pick helps your reputation in coaching circles.'}`);
   }
   function resumeUI() {
     const R2 = ensureRes(), C = S.car || {}, H = (S.hist || []).slice().reverse();
@@ -4197,7 +4204,7 @@ const SimReplay = (() => {
     const nfl = [...(C.nfl || []).map((x) => Object.assign({ team: '' }, x)), ...R2.nfl], hon = R2.hon;
     const allAm = hon.filter((x) => /All-American/i.test(x.h)), allConf = hon.filter((x) => /^All-(?!American)/i.test(x.h) || /all-conf|all conference/i.test(x.h)), other = hon.filter((x) => !allAm.includes(x) && !allConf.includes(x));
     const titles = H.filter((h) => /champion/i.test(h.result || '')), cfp = H.filter((h) => /playoff|CFP|semifinal|quarterfinal|first round|national championship/i.test(h.result || ''));
-    const line = [`${H.length} season${H.length === 1 ? '' : 's'}`, hc.length ? `${w}-${l} as a head coach` : '', nfl.length ? `${nfl.length} NFL draft pick${nfl.length > 1 ? 's' : ''} coached` : '', allAm.length ? `${allAm.length} All-American${allAm.length > 1 ? 's' : ''}` : '', allConf.length ? `${allConf.length} all-conference pick${allConf.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    const line = [`${H.length} season${H.length === 1 ? '' : 's'}`, hc.length ? `${w}-${l} as a head coach` : '', nfl.length ? `${nfl.length} NFL draft pick${nfl.length > 1 ? 's' : ''} coached${nfl.filter((x) => x.rd === 1).length ? ` (${nfl.filter((x) => x.rd === 1).length} first-rounder${nfl.filter((x) => x.rd === 1).length > 1 ? 's' : ''})` : ''}` : '', allAm.length ? `${allAm.length} All-American${allAm.length > 1 ? 's' : ''}` : '', allConf.length ? `${allConf.length} all-conference pick${allConf.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
     const li = (L) => L.map((x) => `<li>${x}</li>`).join('');
     return `<details class="sec" style="margin-bottom:8px"><summary>📜 ${esc(S.coach)}'s résumé</summary>
       ${S.prof ? `<p style="margin:4px 0">${esc(profBio())}</p>` : ''}<p class="hint">${esc(line || 'Your first season is under way.')}</p>
@@ -4630,7 +4637,8 @@ const SimReplay = (() => {
   document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-follow],[data-fpush]'); if (!b || !S) return; if (b.dataset.follow != null) followInvite(+b.dataset.follow); else followPush(+b.dataset.fpush); save(); render(); });
   function jobOffers(better) {
     const order = Object.keys(S.teams).sort((a, b) => rating(b) - rating(a)); const me = order.indexOf(S.team);
-    const pool = better ? order.slice(Math.max(0, me - 40), Math.max(1, me - 8)) : order.slice(Math.min(order.length - 1, me + 15), Math.min(order.length, me + 60));
+    const pb = better ? Math.min(20, Math.round(pipeline())) : 0;
+    const pool = better ? order.slice(Math.max(0, me - 40 - pb), Math.max(1, me - 8 - Math.round(pb / 2))) : order.slice(Math.min(order.length - 1, me + 15), Math.min(order.length, me + 60));
     const out = []; while (out.length < 3 && pool.length) { const t = pool.splice(Math.floor(R() * pool.length), 1)[0]; if (t !== S.team) out.push(t); }
     return out;
   }
@@ -6141,7 +6149,7 @@ const SimReplay = (() => {
       const offers = rv.offers || (rv.offers = jobOffers(false)); save();
       h += `<p><b>You've been fired.</b> A few programs still want you:</p>${offers.map((t) => `<button class="btn" data-job="${esc(t)}" style="width:100%;margin:4px 0">✍️ Take the ${esc(t)} job (${esc(confOf(t))})</button>`).join('')}`;
     } else {
-      if (rv.sec >= 80 && !rv.offers) { rv.offers = jobOffers(true); save(); }
+      if ((rv.sec >= 80 || (rv.sec >= 50 && pipeline() >= 8)) && !rv.offers) { rv.offers = jobOffers(true); save(); }
       if (S.lure && S.lure.later) h += `<div class="gm"><b>📞 ${esc(S.lure.team)} is waiting for your answer</b><p class="hint">${money(S.lure.sal)} a year, and they pay your buyout.</p><button class="btn primary" data-job="${esc(S.lure.team)}" style="width:100%">✍️ Take the ${esc(S.lure.team)} job</button></div>`;
       h += carouselUI(); if (rv.offers && rv.offers.length) h += `<details class="sec"><summary>📞 Other schools are calling</summary>${rv.offers.map((t) => `<button class="btn" data-job="${esc(t)}" style="width:100%;margin:4px 0">✍️ Leave for ${esc(t)} (${esc(confOf(t))})</button>`).join('')}<p class="hint">Leaving means a new roster and a fresh start with that program.</p></details>`;
       h += reviewExtras();
