@@ -4210,7 +4210,7 @@ const SimReplay = (() => {
     const li = (L) => L.map((x) => `<li>${x}</li>`).join('');
     return `<details class="sec" style="margin-bottom:8px"><summary>📜 ${esc(S.coach)}'s résumé</summary>
       ${S.prof ? `<p style="margin:4px 0">${esc(profBio())}</p>` : ''}<p class="hint">${esc(line || 'Your first season is under way.')}</p>
-      ${H.length ? `<div class="hint" style="margin-top:6px">Coaching history</div>${H.slice().reverse().map((h) => `<div class="pl"><span>${h.year} · ${esc(h.team)} · ${esc(roleOf(h))}</span><span class="o">${h.w}-${h.l}${resTxt(h) ? ' · ' + esc(resTxt(h)) : ''}</span></div>${h.st ? `<div class="hint" style="margin:0 0 4px 8px">${esc(snapTxt(h.st))}</div>` : ''}`).join('')}` : ''}
+      ${H.length ? `<div class="hint" style="margin-top:6px">Coaching history</div>${H.slice().reverse().map((h) => `<div class="pl"><span>${h.year} · ${esc(h.team)} · ${esc(roleOf(h))}</span><span class="o">${h.w}-${h.l}${resTxt(h) ? ' · ' + esc(resTxt(h)) : ''}</span></div>${h.st ? `<div class="hint" style="margin:0 0 4px 8px">${esc(unitLine(h.st).split('\n').slice(0, !h.st.role || h.st.role === 'HC' ? 2 : 1).join(' · '))}</div>` : ''}`).join('')}` : ''}
       ${titles.length || cfp.length || confT.length || R2.notes.length ? `<div class="hint" style="margin-top:6px">Highlights</div><ul class="news">${li([...titles.map((h) => `🏆 ${h.year} ${esc(h.team)}: ${esc(h.result.replace(/^🏆\s*/, ''))}`), ...confT.map((h) => `🥇 ${h.year} ${esc(h.team)}: ${esc(confOf(h.team))} champions`), ...cfp.map((h) => `🎟️ ${h.year} ${esc(h.team)}: ${esc(h.result)}`), ...R2.notes.map((x) => `${esc(x.t)} (${x.yr}, ${esc(x.team)})`)])}</ul>` : ''}
       ${nfl.length ? `<div class="hint" style="margin-top:6px">🏈 NFL draft picks you coached (${nfl.length})</div><ul class="news">${li(nfl.slice().reverse().slice(0, 25).map((x) => `${x.yr + 1} draft · ${esc(x.pos)} ${esc(x.n)}${x.rd ? ', ' + (typeof rdTxt === 'function' ? esc(rdTxt(x.rd)) : 'round ' + x.rd) : ''}${x.team ? ' (' + esc(x.team) + ')' : ''}`))}</ul>` : ''}
       ${R2.stand && R2.stand.length ? `<div class="hint" style="margin-top:6px">⭐ Standout players you coached</div><ul class="news">${li(R2.stand.slice().reverse().slice(0, 18).map((x) => esc(standLine(x))))}</ul>` : ''}
@@ -4226,6 +4226,36 @@ const SimReplay = (() => {
     if (h.result && !/^no bowl/i.test(h.result)) L.push(h.result.replace(/^🏆\s*/, '🏆 '));
     return L.join(' · ');
   }
+  const ROOM_SL = { QB: ['QB'], RB: ['RB'], WR: ['WR1', 'WR2', 'SLOT'], TE: ['TE'], OL: ['LT', 'LG', 'C', 'RG', 'RT'], DL: ['EDGE', 'EDGE2', 'DT'], LB: ['LB', 'LB2'], DB: ['CB1', 'CB2', 'S'], ST: ['K', 'P'] };
+  const ROOM_N = new Proxy({}, { get: (o, k) => (k === 'ST' ? 'Kickers and punters' : PGRP[k]) }); // lazy: PGRP is defined later in the file
+  function roomRanks(played) { // each position room's starters' rating, ranked against every FBS team's starters
+    const d = depth(), q = (t) => t === S.team ? (sl) => (d[sl] && d[sl].st ? d[sl].st.ovr : null) : (sl) => { const L = S.aw && S.aw.stars && S.aw.stars[t]; return L && L[sl] ? L[sl].q : null; };
+    const out = {};
+    for (const [k, sls] of Object.entries(ROOM_SL)) {
+      const v = {}; for (const t of played) { const f = q(t), xs = sls.map(f).filter((x) => x != null); if (xs.length) v[t] = xs.reduce((a, b) => a + b, 0) / xs.length; }
+      if (v[S.team] == null) continue; const all = Object.values(v);
+      out[k] = { v: +v[S.team].toFixed(1), rk: all.filter((x) => x > v[S.team]).length + 1, n: all.length };
+    }
+    return out;
+  }
+  function roleKey(txt) { // résumé role text -> { r: HC/OC/DC/ST/POS, grp }
+    const t = String(txt || 'head coach').toLowerCase();
+    if (/head coach/.test(t)) return { r: 'HC' }; if (/offensive coord/.test(t)) return { r: 'OC' }; if (/defensive coord/.test(t)) return { r: 'DC' }; if (/special teams/.test(t)) return { r: 'ST' };
+    const g = Object.keys(PGRP).find((k) => t.startsWith(PGRP[k].toLowerCase())); return g ? { r: 'POS', grp: g } : { r: 'HC' };
+  }
+  function unitLine(x, rk) { // what the unit(s) you were responsible for did, with national ranks
+    if (!x) return ''; rk = x.role ? { r: x.role, grp: x.grp } : rk || { r: 'HC' }; const R0 = x.rooms || {};
+    const rm = (k) => R0[k] ? `${k === 'ST' ? 'K/P' : k} No. ${R0[k].rk}` : '';
+    const off = `Offense: rated No. ${x.offRk}, scoring No. ${x.ppgRk} (${x.ppg} pts/g), passing No. ${x.pyRk}, rushing No. ${x.ryRk}`;
+    const def = `Defense: rated No. ${x.defRk}, scoring defense No. ${x.papgRk} (${x.papg} allowed), sacks No. ${x.skRk}, INTs No. ${x.intRk}`;
+    const rooms = (ks) => { const L = ks.map(rm).filter(Boolean); return L.length ? `Rooms: ${L.join(' · ')}` : ''; };
+    if (rk.r === 'OC') return [`Your offense ${off.replace(/^Offense: /, '')}`, rooms(['QB', 'RB', 'WR', 'TE', 'OL'])].filter(Boolean).join('\n');
+    if (rk.r === 'DC') return [`Your defense ${def.replace(/^Defense: /, '')}`, rooms(['DL', 'LB', 'DB'])].filter(Boolean).join('\n');
+    if (rk.r === 'ST') return R0.ST ? `Your kickers and punters: No. ${R0.ST.rk} of ${R0.ST.n}` : '';
+    if (rk.r === 'POS') { const g = R0[rk.grp], sideOff = ['QB', 'RB', 'WR', 'TE', 'OL'].includes(rk.grp);
+      return [g ? `Your ${ROOM_N[rk.grp].toLowerCase()} room: No. ${g.rk} of ${g.n} (starters rated ${g.v})` : '', sideOff ? `Offense rated No. ${x.offRk}, scoring No. ${x.ppgRk}` : `Defense rated No. ${x.defRk}, scoring defense No. ${x.papgRk}`].filter(Boolean).join('\n'); }
+    return [off, def, rooms(['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB', 'ST'])].filter(Boolean).join('\n');
+  }
   function seasonSnap(team) { // fact-based numbers for a season, each with its national rank among FBS teams
     team = team || S.team; const L = Object.keys(S.teams), sum = {};
     for (const t of L) sum[t] = { py: 0, ry: 0, sk: 0, int: 0 };
@@ -4237,6 +4267,8 @@ const SimReplay = (() => {
     if (!out.g) return null;
     for (const [k, f] of Object.entries(val)) { const v = f(team); out[k] = +v.toFixed(1); out[k + 'Rk'] = played.filter((t) => (low[k] ? f(t) < v : f(t) > v)).length + 1; }
     if (S.phase !== 'regular') try { const cr = classRanks(); if (cr && cr.mine) out.cls = cr.mine; } catch (e) {} // class rank only once the season is done
+    try { out.rooms = roomRanks(played); } catch (e) {}
+    out.role = S.car && S.car.role ? S.car.role : 'HC'; if (out.role === 'POS') out.grp = S.car.grp;
     return out;
   }
   const snapTxt = (x) => !x ? '' : [`${x.ppg} pts/g (No. ${x.ppgRk})`, `${x.papg} allowed (No. ${x.papgRk})`, `offense No. ${x.offRk}, defense No. ${x.defRk}`].join(' · ');
@@ -4284,11 +4316,16 @@ const SimReplay = (() => {
     const seasons = D.H.slice().sort((a, b) => b.year - a.year).map((h) => ({ h, x: h.st }));
     if (S.phase !== 'offseason' && !D.H.some((h) => h.year === S.year)) { let x = null; try { x = seasonSnap(); } catch (er) {} const T = TM(S.team); seasons.unshift({ h: { year: S.year, team: S.team, w: T.w, l: T.l, cw: T.cw, cl: T.cl, rank: rankOf(S.team), now: 1 }, x }); }
     const best = (k) => seasons.filter((r) => r.x).sort((a, b) => a.x[k] - b.x[k])[0];
-    { const bo = best('ppgRk'), bd = best('papgRk'); if (bo && bo.x.ppgRk <= 40) sum.push(`best scoring offense No. ${bo.x.ppgRk} (${bo.h.year}, ${bo.x.ppg} pts/g)`); if (bd && bd.x.papgRk <= 40) sum.push(`best scoring defense No. ${bd.x.papgRk} (${bd.h.year}, ${bd.x.papg} allowed)`); }
-    const seasonL = seasons.map(({ h, x }) => `<div class="cv-job"><div><span><b>${h.year}</b> · ${e(h.team)} · ${h.w}-${h.l}${h.cw + h.cl ? ` (${h.cw}-${h.cl} conf.)` : ''}${h.rank ? ` · ${h.now ? 'ranked' : 'final rank'} No. ${h.rank}` : ''}${h.now ? ' · so far' : ''}</span><span class="cv-yr">${e(resTxt(h) || (h.now ? 'in progress' : ''))}</span></div><div class="cv-sub">${x ? e(snapLong(x)).replace(' Defense:', '<br>Defense:').replace(' Recruiting class', '<br>Recruiting class') : h.now ? 'No games played yet.' : ''}</div></div>`).join('') + (seasons.some(({ h, x }) => !x && !h.now) ? '<p class="cv-sub" style="margin-top:4px"><i>Detailed season stats are saved for seasons finished after Dec 9, 2026.</i></p>' : '');
+    { const W = seasons.filter((r) => r.x), by = (f) => W.filter(f), bst = (L, k) => L.slice().sort((a, b) => a.x[k] - b.x[k])[0];
+      const offL = by((r) => ['HC', 'OC'].includes(r.x.role || 'HC')), defL = by((r) => ['HC', 'DC'].includes(r.x.role || 'HC')), bo = bst(offL, 'offRk'), bd = bst(defL, 'defRk');
+      if (bo) sum.push(`best offense No. ${bo.x.offRk} (${bo.h.year}, scoring No. ${bo.x.ppgRk})`); if (bd) sum.push(`best defense No. ${bd.x.defRk} (${bd.h.year}, scoring defense No. ${bd.x.papgRk})`);
+      const rmL = W.filter((r) => r.x.role === 'POS' && r.x.rooms && r.x.rooms[r.x.grp]).sort((a, b) => a.x.rooms[a.x.grp].rk - b.x.rooms[b.x.grp].rk)[0];
+      if (rmL) sum.push(`best position room No. ${rmL.x.rooms[rmL.x.grp].rk} (${rmL.h.year}, ${ROOM_N[rmL.x.grp].toLowerCase()})`); }
+    const seasonL = seasons.map(({ h, x }) => `<div class="cv-job"><div><span><b>${h.year}</b> · ${e(h.team)} · ${h.w}-${h.l}${h.cw + h.cl ? ` (${h.cw}-${h.cl} conf.)` : ''}${h.rank ? ` · ${h.now ? 'ranked' : 'final rank'} No. ${h.rank}` : ''}${h.now ? ' · so far' : ''}</span><span class="cv-yr">${e(resTxt(h) || (h.now ? 'in progress' : ''))}</span></div><div class="cv-sub">${x ? `<b>${e(unitLine(x)).replace(/\n/g, '<br>')}</b>${x.role && x.role !== 'HC' ? '<br>Team: ' + e(snapTxt(x)) : ''}${x.cls ? `<br>Recruiting class No. ${x.cls}` : ''}` : h.now ? 'No games played yet.' : ''}</div></div>`).join('') + (seasons.some(({ h, x }) => !x && !h.now) ? '<p class="cv-sub" style="margin-top:4px"><i>Detailed season stats are saved for seasons finished after Dec 9, 2026.</i></p>' : '');
     const pffL = []; for (const j of D.jobs) { if (j.y0 > 2026 || j.y1 < 2026) continue; const u = pffUnits(j.team); if (!u) continue;
       const f = (k) => u[k] ? `${k} ${u[k].g} (No. ${u[k].rk} of ${u[k].n})` : '';
-      pffL.push(`<div class="cv-job"><div><span><b>${e(j.team)}</b>, 2026 · ${e(cap(j.role))}</span></div><div class="cv-sub">${[f('Offense'), f('Defense')].filter(Boolean).join(' · ')}</div><div class="cv-sub">Rooms: ${['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB'].map(f).filter(Boolean).join(' · ')}</div></div>`); }
+      const rk = roleKey(j.role), mineK = rk.r === 'OC' ? 'Offense' : rk.r === 'DC' ? 'Defense' : rk.r === 'POS' ? rk.grp : null;
+      pffL.push(`<div class="cv-job"><div><span><b>${e(j.team)}</b>, 2026 · ${e(cap(j.role))}</span></div>${mineK && u[mineK] ? `<div class="cv-sub"><b>Your ${mineK === 'Offense' || mineK === 'Defense' ? mineK.toLowerCase() : ROOM_N[mineK].toLowerCase() + ' room'}: PFF ${u[mineK].g}, No. ${u[mineK].rk} of ${u[mineK].n}</b></div>` : ''}<div class="cv-sub">${[f('Offense'), f('Defense')].filter(Boolean).join(' · ')}</div><div class="cv-sub">Rooms: ${['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB'].map(f).filter(Boolean).join(' · ')}</div></div>`); }
     const lvl = P ? ({ none: '', walk: 'Walk-on', start: 'Starter', star: 'All-conference', nfl: 'NFL player; college' })[P.lvl] : '';
     const pers = P ? `<div class="cv-pers">Age ${P.age} · ${e(P.city)}, ${e(P.st)}${P.alma ? ` · ${e(P.alma)} alum` : ''}${P.lvl !== 'none' ? ` · ${e(lvl)} ${e(PROF_POS[P.pos])}${P.alma ? ' at ' + e(P.alma) : ''}` : ''} · ${e(PROF_TYPES[P.type][0].replace(/^\S+ /, ''))}</div>` : '';
     const html = `<div class="cv-name">${e(S.coach)}</div><div class="cv-title">${e(cap(cur ? cur.role : 'head coach'))}, ${e(S.team)}</div>${pers}
