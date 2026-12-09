@@ -3409,11 +3409,13 @@ const SimReplay = (() => {
     const per = {}; for (const sl of SLOTS) per[GROUP[sl]] = (per[GROUP[sl]] || 0) + 1;
     const pool = [];
     for (const r of L) { const cls = r[2] + age; if (cls > 4) continue; pool.push({ n: r[0], g: r[1], cls, num: String(r[3] || ''), bb: r[7] || 0, sc: (({ S: 90, R: 82, B: 74 })[r[6]] ?? 66 + r[2] * 2) + age * 3 }); }
-    const taken = new Set(pool.map((x) => x.num));
+    const taken = new Set(pool.map((x) => x.num)), tk = new Set(pool.map((x) => SIDE(x.g) + '|' + +x.num)); // num-fit (Dec 9): tk = side|number already worn
     for (let k = 0; k < 4; k++) { const cls = 4 - k, yrIn = S.year - cls + 1; if (yrIn <= Y.year) continue; // signing classes after the real roster
       for (const g of Object.keys(per)) { const n = g === 'QB' || g === 'K' || g === 'P' ? 1 : Math.ceil(per[g] * 0.9);
         for (let i = 0; i < n; i++) { const rr = rng(hs(team + '|' + yrIn + '|' + g + '|' + i)); const nm = FIRST[Math.floor(rr() * FIRST.length)] + ' ' + LAST[Math.floor(rr() * LAST.length)];
           let num = String(1 + Math.floor(rr() * 99)), tries = 0; while (taken.has(num) && tries++ < 20) num = String(1 + Math.floor(rr() * 99)); taken.add(num);
+          { const r2 = rng(hs(team + '|' + yrIn + '|' + g + '|' + i + '|num')), L0 = NUMS[g] || [rng_(1, 99), []], free = (P0) => P0.filter((x) => !tk.has(SIDE(g) + '|' + x)); // a number that fits his position (separate generator: ratings unchanged)
+            const c = free(L0[0]).length ? free(L0[0]) : free(L0[0].concat(L0[1])).length ? free(L0[0].concat(L0[1])) : L0[0]; num = String(c[Math.floor(r2() * c.length)]); tk.add(SIDE(g) + '|' + num); }
           const q = rr() * 22; pool.push({ n: nm, g, cls, num, bb: q > 20 ? 150 : 0, sc: 62 + q + cls * 4 }); } } }
     const mk = (x) => ({ n: x.n, num: x.num, c: CLS[Math.min(4, x.cls)], bb: x.bb, note: '' });
     const best = (g) => pool.filter((x) => x.g === g && !used.has(x.n)).sort((a, b) => b.sc - a.sc)[0];
@@ -6195,6 +6197,7 @@ const SimReplay = (() => {
   }
   function profileUI(p) {
     if (!p) { view = null; return '<p class="hint">That player is gone.</p>'; }
+    if (!p.town && !p.rl && !p.real && !p.from && POS_ATTR[p.pos]) { try { if (!p.hs) p.hs = pickState(stOf(S.team), S.team); homeTown(p); } catch (e) {} } // made-up players get a hometown and high school
     genExtra(p); const mine = isMine(p), k = know(p), fl = fitLab(p), keyA = new Set(((OFFP.has(p.pos) ? offS() : defS()).key[p.pos]) || []);
     let h = `<div class="gm"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="big">${esc(p.n)}</div><div class="hint">${esc(p.pos)}${p.num ? ' · #' + esc(p.num) : ''}${p.h ? ` · ${Math.floor(p.h / 12)}'${p.h % 12}" ${p.w} lbs` : ''}${archTxt(p) ? ' · <b>' + esc(archTxt(p)) + '</b>' : ''}${p.from ? ' · from ' + esc(p.from) : ''}${isMine(p) && p.town ? ' · ' + esc(p.town) + ', ' + esc(p.hs) : ''} · ${mine ? esc(clsText(p)) : p.tr ? 'Transfer' : 'High school recruit'}${p.stars ? ' · ' + '★'.repeat(p.stars) + ' recruit' : ''}${p.rank ? ' · No. ' + p.rank + ' nationally' : ''}</div></div><button class="btn" data-close="1" style="padding:4px 10px">✕</button></div>
       <div class="pgrid"><div><div class="hint">Overall</div><b style="font-size:20px">${mine ? p.ovr : ovrTxt(p)}</b></div><div><div class="hint">Ability</div>${starTxt(caStars(p))}</div><div><div class="hint">Potential</div>${potTxt(p)}</div><div><div class="hint">Scheme fit</div>${fl[0]} ${fl[1]}</div></div>
