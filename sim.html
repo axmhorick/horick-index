@@ -5909,6 +5909,26 @@ const SimReplay = (() => {
   }
   const acol = (v) => v >= 16 ? 'a4' : v >= 11 ? 'a3' : v >= 6 ? 'a2' : 'a1';
   const perWord = (v) => v >= 15 ? 'High' : v <= 6 ? 'Low' : 'Average';
+  let PFFR = null;
+  function pffRank(p) { // national rank at his position from the 2026 PFF grades
+    if (!window.__DYNPFF__) return null;
+    if (!PFFR) { PFFR = {}; for (const [t, L] of Object.entries(RR)) for (const r of L) { const f = pffOf(t, r[1], r[3]); if (f && f[1] >= 150) (PFFR[r[1]] = PFFR[r[1]] || []).push(f[0]); } for (const g in PFFR) PFFR[g].sort((a, b) => b - a); }
+    let g0 = p.pff, sn = p.pffSnaps;
+    if (g0 == null && p.from && p.num) { const f = pffOf(p.from, p.pos, p.num); if (f) { g0 = f[0]; sn = f[1]; } }
+    if (g0 == null) return null;
+    const L = PFFR[p.pos] || [], rk = L.filter((x) => x > g0).length + 1, pct = L.length ? Math.round(100 * (1 - (rk - 1) / L.length)) : 0;
+    const tier = g0 >= 90 ? 'Elite' : g0 >= 80 ? 'High quality' : g0 >= 70 ? 'Above average' : g0 >= 60 ? 'Average' : g0 >= 50 ? 'Below average' : 'Poor';
+    return { g: g0, sn, rk, n: L.length, pct, tier, qual: sn >= 150 };
+  }
+  function pffBlock(p) {
+    const x = pffRank(p); if (!x) return '';
+    const col = x.g >= 80 ? '#35d07f' : x.g >= 70 ? '#9be37a' : x.g >= 60 ? '#ffcf4a' : '#ff7a5c';
+    return `<div class="h3">🔒 PFF grade (2026 season)</div><div class="attrs"><div class="arow"><span>Season grade</span><span style="color:${col};font-weight:700">${x.g.toFixed(1)} · ${x.tier}</span></div>
+      <div class="arow"><span>Snaps</span><span>${x.sn}</span></div>
+      <div class="arow"><span>National rank (${esc(p.pos)})</span><span>${x.qual ? `No. ${x.rk} of ${x.n}` : `would rank No. ${x.rk} of ${x.n}`}</span></div></div>
+      <div style="height:8px;border-radius:4px;background:rgba(255,255,255,.08);margin:6px 0 2px"><div style="height:100%;width:${Math.max(3, x.pct)}%;border-radius:4px;background:${col}"></div></div>
+      <p class="hint">${x.qual ? `Better than ${Math.max(0, x.pct - 1)}% of FBS ${({ QB: 'quarterbacks', RB: 'running backs', WR: 'receivers', TE: 'tight ends', OT: 'offensive tackles', IOL: 'interior offensive linemen', EDGE: 'edge rushers', DT: 'defensive tackles', LB: 'linebackers', CB: 'cornerbacks', S: 'safeties', K: 'kickers', P: 'punters' })[p.pos] || esc(p.pos) + 's'} with 150+ snaps.` : 'Fewer than 150 snaps, so he is not in the official ranking.'} ${p.pff != null ? 'This grade set his starting rating in this private build.' : ''}</p>`;
+  }
   function profileUI(p) {
     if (!p) { view = null; return '<p class="hint">That player is gone.</p>'; }
     genExtra(p); const mine = isMine(p), k = know(p), fl = fitLab(p), keyA = new Set(((OFFP.has(p.pos) ? offS() : defS()).key[p.pos]) || []);
@@ -5916,7 +5936,7 @@ const SimReplay = (() => {
       <div class="pgrid"><div><div class="hint">Overall</div><b style="font-size:20px">${mine ? p.ovr : ovrTxt(p)}</b></div><div><div class="hint">Ability</div>${starTxt(caStars(p))}</div><div><div class="hint">Potential</div>${potTxt(p)}</div><div><div class="hint">Scheme fit</div>${fl[0]} ${fl[1]}</div></div>
       ${p.town ? `<div class="h3">🏠 Background</div><div class="attrs"><div class="arow"><span>Hometown</span><span>${esc(p.town)}, ${esc(p.hs)}</span></div><div class="arow"><span>High school</span><span>${esc(p.hsch || '—')}</span></div>${p.hs && S.team ? `<div class="arow"><span>From campus</span><span>${esc(proxTag(p).replace(/^📍 \w+ · /, ''))}${(() => { const d = stDist(stOf(S.team), p.hs); return d > 0 ? ` (~${Math.round(d / 50) * 50} mi)` : ''; })()}</span></div>` : ''}${!mine && p.top && p.top.length ? `<div class="arow"><span>Top schools</span><span style="text-align:right">${esc(p.top.join(', '))}</span></div>` : ''}${!mine && p.ct && S.rec && S.rec.board.includes(p) ? `<div class="arow"><span>Leader</span><span>${p.st === 'me' ? 'you (committed)' : p.st === 'other' ? esc(nm(p.ct)) + ' (committed)' : esc(p.mi >= p.ci ? 'you' : nm(p.ct))}</span></div>` : ''}</div>${p.made ? '<p class="hint">Hometown and high school are made up for the game (real recruits are listed by name, position and ranking only).</p>' : ''}` : ''}
       ${archOf(p) ? `<p class="hint">🧬 <b>${esc(archOf(p).n)}</b>: ${esc(archOf(p).d)}</p>` : ''}${mine ? '' : `<p class="hint">🔍 Scouted ${k}%. ${k < 100 ? 'Ranges narrow as your scouts see more of him.' : ''}</p>`}
-      ${p.pff != null ? `<p class="hint">🔒 PFF season grade ${p.pff} on ${p.pffSnaps} snaps (sets his starting rating in this private build).</p>` : ''}<div class="h3">Attributes</div><div class="attrs">${Object.keys(POS_ATTR[p.pos]).sort((a, b) => POS_ATTR[p.pos][b] - POS_ATTR[p.pos][a]).map((a) => { const t = mine ? String(p.at[a]) : attrTxt(p, a), v = +t.split('-')[0]; return `<div class="arow"><span>${keyA.has(a) ? '🔑 ' : ''}${ATTR_LAB[a]}</span><span class="av ${mine || k >= 100 ? acol(p.at[a]) : acol(v)}">${t}</span></div>`; }).join('')}</div>
+      ${pffBlock(p)}<div class="h3">Attributes</div><div class="attrs">${Object.keys(POS_ATTR[p.pos]).sort((a, b) => POS_ATTR[p.pos][b] - POS_ATTR[p.pos][a]).map((a) => { const t = mine ? String(p.at[a]) : attrTxt(p, a), v = +t.split('-')[0]; return `<div class="arow"><span>${keyA.has(a) ? '🔑 ' : ''}${ATTR_LAB[a]}</span><span class="av ${mine || k >= 100 ? acol(p.at[a]) : acol(v)}">${t}</span></div>`; }).join('')}</div>
       <p class="hint">Attributes run 1-20. 🔑 marks what your ${OFFP.has(p.pos) ? esc(offS().n) : esc(defS().n)} asks of a ${esc(p.pos)}.</p>
       <div class="h3">Personality: ${mine || k >= 60 ? esc(perLabel(p)) : 'unknown'}</div>${mine || k >= 60 ? `<div class="attrs">${Object.entries(PER_KEYS).map(([q, t]) => `<div class="arow"><span>${t}</span><span>${perWord(p.per[q])}</span></div>`).join('')}</div>` : '<p class="hint">Scout him to at least 60% to learn his personality.</p>'}`;
     if (mine) {
