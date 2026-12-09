@@ -3730,7 +3730,7 @@ const SimReplay = (() => {
     const rep0 = C.rep; C.rep = clamp(Math.round(C.rep + d), 0, 100);
     // the head coach: fired, hired away or staying
     let hcNews = '', out = false;
-    const leaves = rv.fired ? 'fired' : (rv.sec >= 85 && R() < 0.15 ? 'hired' : null);
+    const TT = TM(S.team) || { w: 6 }; const leaves = rv.fired || (TT.w <= 4 && R() < 0.35) || (TT.w <= 6 && prestige() >= 75 && R() < 0.25) ? 'fired' : ((rv.sec >= 80 || TT.w >= 11) && R() < 0.22 ? 'hired' : null);
     if (leaves) {
       const old = C.hc, pool = Object.keys(S.teams).filter((t) => t !== S.team && RS[t] && RS[t].st && RS[t].st.some((x) => x[2].includes('OC') || x[2].includes('DC'))), src = pool.length ? pickOne(pool) : null, e = src ? RS[src].st.find((x) => x[2].includes('OC') || x[2].includes('DC')) : null;
       C.hc = e ? e[0] : fakeName(); S.ad.sec = 60;
@@ -4362,7 +4362,7 @@ const SimReplay = (() => {
     S.hist.unshift({ year: S.year, team: S.team, w: T.w, l: T.l, cw: T.cw, cl: T.cl, rank: rankOf(S.team), result, conf, champion: P.champion });
     S.career.w += T.w; S.career.l += T.l; if (champ) S.career.titles++; if (conf) S.career.conf++; if (inField) S.career.playoffs++;
     careerRollup();
-    S.phase = 'review'; S.review = { met, sec0, sec: S.ad.sec, result, champion: P.champion, fired: S.ad.sec < 15 };
+    S.phase = 'review'; S.review = { met, sec0, sec: S.ad.sec, result, champion: P.champion, fired: S.ad.sec < 15 }; try { leagueCarousel(); } catch (e) { console.error(e); }
     recordBook(); S.draftDec = draftDecisions();
     S.news.unshift(`🏁 ${S.year} final: ${S.team} ${T.w}-${T.l}. ${result}. National champion: ${P.champion}.`);
   }
@@ -4750,17 +4750,54 @@ const SimReplay = (() => {
     bossWeek(mg, res); careerWeek(mg, res); profWeek(mg, res); if (!isCareer()) makeEvent(); syncAll(); inboxWeek(mg); poyMail(); lureCheck();
   }
   // ---- offseason pieces ----
+  function leagueCarousel() { // every other program's head coach: fired, retired or hired away
+    if (!S.teams) return; S.hcx = S.hcx || {}; const yr = S.year, log = [], skip = new Set([S.team]);
+    if (S.carousel && S.carousel.year === yr) return;
+    const info = (t) => S.hcx[t] || { n: hcOf(t), since: yr - 4 };
+    const teams = Object.keys(S.teams).filter((t) => !skip.has(t) && TM(t));
+    const open = [];
+    for (const t of teams) { const I = info(t), T = TM(t); if (!I.n) continue; const pr = prestigeOf(t), expW = 4 + pr / 100 * 6, ten = yr - I.since;
+      let pf = (T.w >= expW ? 0.004 : 0.01) + Math.max(0, expW - T.w - 0.5) * 0.06 + (T.w <= 3 ? 0.15 : 0) + (pr >= 75 && T.w <= 7 ? 0.08 : 0); if (ten <= 1) pf *= 0.3; else if (ten === 2) pf *= 0.6;
+      if (R() < Math.min(0.75, pf)) { open.push(t); log.push({ t, k: 'fired', old: I.n, rec: `${T.w}-${T.l}` }); continue; }
+      if (ten >= 8 && R() < 0.05) { open.push(t); log.push({ t, k: 'retired', old: I.n, rec: `${T.w}-${T.l}` }); }
+    }
+    const used = new Set(open), takenN = new Set(Object.values(S.hcx).map((x) => x.n)); let guard = 0;
+    while (open.length && guard++ < 80) {
+      open.sort((a, b) => prestigeOf(b) - prestigeOf(a)); const o = open.shift(), po = prestigeOf(o);
+      const hot = teams.filter((c) => !used.has(c) && prestigeOf(c) < po - 8 && TM(c).w >= 9 && yr - info(c).since >= 1).sort((a, b) => TM(b).w - TM(a).w || prestigeOf(b) - prestigeOf(a));
+      if (hot.length && R() < 0.55) { const c = hot[0], I = info(c); used.add(c); S.hcx[o] = { n: I.n, since: yr + 1, from: c }; takenN.add(I.n); open.push(c); log.push({ t: o, k: 'hired', n: I.n, from: `head coach at ${c}` }); log.push({ t: c, k: 'left', old: I.n, to: o }); continue; }
+      const isCo = (x) => /coordinator/i.test(x[1] || '') && / /.test(x[0] || '') && !takenN.has(x[0]);
+      const pool = Object.keys(S.teams).filter((t) => t !== o && prestigeOf(t) >= po - 5 && RS[t] && RS[t].st && RS[t].st.some(isCo));
+      const src = pool.length ? pickOne(pool) : null, e = src ? RS[src].st.find(isCo) : null;
+      const n = e ? e[0] : fakeName(); takenN.add(n); S.hcx[o] = { n, since: yr + 1, from: src };
+      const role = e ? (String(e[1]).split('/')[0].replace(/^(interim|associate head coach,?|assistant head coach,?)\s*/i, '').replace(/^(co-)?(offensive|defensive) coordinator.*/i, (m) => /off/i.test(m) ? 'OC' : 'DC').replace(/special teams coordinator/i, 'ST coordinator')) : '';
+      log.push({ t: o, k: 'hired', n, from: e ? `${role} at ${src}` : 'a longtime assistant' });
+    }
+    S.carousel = { year: yr, log };
+    const ch = log.filter((x) => x.k === 'hired').length;
+    if (ch) { const big = log.filter((x) => x.k === 'fired' && prestigeOf(x.t) >= 70).slice(0, 2).map((x) => `${x.old} out at ${x.t} (${x.rec})`), mv = log.filter((x) => x.k === 'left').slice(0, 1).map((x) => `${x.old} leaves ${x.t} for ${x.to}`);
+      S.news.unshift(`🎠 Coaching carousel: ${ch} head coaching change${ch > 1 ? 's' : ''} around the country${[...big, ...mv].length ? '. ' + [...big, ...mv].join('; ') : ''}. Full list on the League tab.`); }
+  }
+  function carouselUI() {
+    const C = S.carousel; if (!C || !C.log.length) return '';
+    const by = {}; for (const x of C.log) (by[x.t] = by[x.t] || {})[x.k] = x;
+    const rows = Object.keys(by).filter((t) => by[t].hired).sort((a, b) => prestigeOf(b) - prestigeOf(a)).map((t) => { const B = by[t], out = B.fired ? `🔥 ${esc(B.fired.old)} fired (${esc(B.fired.rec)})` : B.retired ? `👋 ${esc(B.retired.old)} retired` : B.left ? `🚪 ${esc(B.left.old)} left for ${esc(B.left.to)}` : '';
+      return `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)"><b>${esc(t)}</b><div class="hint">${out}${out ? '<br>' : ''}✍️ In: <b>${esc(B.hired.n)}</b>, ${esc(B.hired.from)}</div></div>`; });
+    return `<details class="sec"><summary>🎠 Coaching carousel · ${C.year} (${rows.length} changes)</summary>${rows.join('')}</details>`;
+  }
   function staffCarousel() { // good assistants get poached after good seasons
     const out = [], T = TM(S.team);
     for (const [k, c] of Object.entries(S.prog.staff)) {
       if (!c || c.me) continue; c.yrs++; c.r = clamp(c.r + (R() < 0.5 ? 1 : 0), 45, 97);
       const pr = c.r >= 78 ? (c.r - 76) / 40 + (T.w >= 10 ? 0.12 : 0) : 0;
-      if (R() < pr) { const job = pickOne(Object.keys(S.teams).filter((t) => t !== S.team)); out.push(`${STAFF_ROLES[k]} ${c.n} left to become the head coach at ${job}.`); treeAdd(c.n, k, job, c.r); S.prog.staff[k] = null; }
+      if (R() < pr) { const job = pickOne(Object.keys(S.teams).filter((t) => t !== S.team)); out.push(`${STAFF_ROLES[k]} ${c.n} left to become the head coach at ${job}.`); treeAdd(c.n, k, job, c.r); S.prog.staff[k] = null; continue; }
+      const lat = 0.1 + (T.w <= 4 ? 0.12 : 0) + (c.yrs >= 4 ? 0.05 : 0) + (c.r >= 70 && T.w >= 9 ? 0.06 : 0);
+      if (R() < lat) { const up = pickOne(Object.keys(S.teams).filter((t) => t !== S.team && prestigeOf(t) >= prestige() - 10)); const why = c.yrs >= 10 && R() < 0.35 ? `${STAFF_ROLES[k]} ${c.n} retired.` : `${STAFF_ROLES[k]} ${c.n} left for the same job at ${up}.`; out.push(why); S.prog.staff[k] = null; }
     }
     if (!S.prog.pos) S.prog.pos = realStaffFor(S.team).pos;
     for (const c of S.prog.pos.slice()) {
       if (c.me) continue; c.yrs = (c.yrs || 0) + 1; if (R() < 0.5) c.r = Math.min(97, c.r + 1);
-      const pp = c.r >= 76 ? (c.r - 74) / 45 + (T.w >= 10 ? 0.08 : 0) : 0.03;
+      const pp = (c.r >= 76 ? (c.r - 74) / 45 + (T.w >= 10 ? 0.08 : 0) : 0.03) + 0.1 + (T.w <= 4 ? 0.1 : 0);
       if (R() < pp) { const job = pickOne(Object.keys(S.teams).filter((t) => t !== S.team)); out.push(`${PGRP[c.grp]} coach ${c.n} left to become the ${['QB', 'RB', 'WR', 'TE', 'OL'].includes(c.grp) ? 'offensive' : 'defensive'} coordinator at ${job}.`); treeAdd(c.n, '', job, c.r, c.grp); S.prog.pos = S.prog.pos.filter((x) => x !== c); }
     }
     const pr = prestige(), market = [], key = { OC: 'OC', DC: 'DC', RC: 'RC', SC: 'SC' };
@@ -5188,7 +5225,7 @@ const SimReplay = (() => {
   const PGRP = { QB: 'Quarterbacks', RB: 'Running backs', WR: 'Wide receivers', TE: 'Tight ends', OL: 'Offensive line', DL: 'Defensive line', LB: 'Linebackers', DB: 'Defensive backs' };
   const PWANT = { QB: 1, RB: 1, WR: 1, TE: 1, OL: 1, DL: 2, LB: 1, DB: 2 };
   const grpOf = (pos) => ({ OT: 'OL', IOL: 'OL', EDGE: 'DL', DT: 'DL', CB: 'DB', S: 'DB' })[pos] || pos;
-  const hcOf = (t) => (RS[t] && RS[t].hc) || '';
+  const hcOf = (t) => (S && S.hcx && S.hcx[t] && S.hcx[t].n) || (RS[t] && RS[t].hc) || '';
   const cid = () => (S.cid = (S.cid || 0) + 1);
   const staffLvl = (t) => 62 + (prestigeOf(t) - 50) * 0.35;
 
@@ -5874,7 +5911,8 @@ const SimReplay = (() => {
       pick('off', OFF_S, S.tac.off, S.tac.fo) + pick('def', DEF_S, S.tac.def, S.tac.fd) + `<div class="h3">📋 Depth chart</div>` + depthUI();
   }
   function recTab() { const CR = classRanks(); return `<div class="hint" style="margin-bottom:6px"><b>📈 Class rank: No. ${CR.mine}</b> (${CR.pts} pts) · <b>${recCommits().length}/${S.rec.spots} commits</b> · ${hours() - S.rec.used}h left this week · 🔍 your scouting director rates ${sr('SD')}</div>` + recUI() + classUI(CR); }
-  function leagueTab() {
+  function leagueTab() { return carouselUI() + leagueTab0(); }
+  function leagueTab0() {
     return (boxV && S.boxes && S.boxes[boxV] ? `<div class="gm" id="dynBox"><div style="display:flex;justify-content:space-between;align-items:center"><b>▦ Box score</b><button class="btn" data-boxclose="1" style="padding:4px 10px">✕</button></div><div style="overflow-x:auto">${S.boxes[boxV]}</div></div>` : '') + `<details class="sec" open><summary>📅 Schedule & results</summary>${schedTable()}</details>` + (S.post && S.post.field && S.post.field.length ? `<details class="sec" open><summary>🎟️ Playoff bracket</summary>${bracket()}</details>` : '') +
       `<details class="sec"><summary>🗳️ AP-style poll</summary>${top25()}</details>${cmteOut() ? `<details class="sec"><summary>📋 Committee top 25</summary>${cmteUI()}</details>` : ''}<details class="sec"><summary>📊 ${esc(confOf(S.team))} standings</summary>${confTable(confOf(S.team))}</details><details class="sec"><summary>📰 All program news</summary><ul class="news">${S.news.slice(0, 40).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
   }
@@ -6084,7 +6122,7 @@ const SimReplay = (() => {
     } else {
       if (rv.sec >= 80 && !rv.offers) { rv.offers = jobOffers(true); save(); }
       if (S.lure && S.lure.later) h += `<div class="gm"><b>📞 ${esc(S.lure.team)} is waiting for your answer</b><p class="hint">${money(S.lure.sal)} a year, and they pay your buyout.</p><button class="btn primary" data-job="${esc(S.lure.team)}" style="width:100%">✍️ Take the ${esc(S.lure.team)} job</button></div>`;
-      if (rv.offers && rv.offers.length) h += `<details class="sec"><summary>📞 Other schools are calling</summary>${rv.offers.map((t) => `<button class="btn" data-job="${esc(t)}" style="width:100%;margin:4px 0">✍️ Leave for ${esc(t)} (${esc(confOf(t))})</button>`).join('')}<p class="hint">Leaving means a new roster and a fresh start with that program.</p></details>`;
+      h += carouselUI(); if (rv.offers && rv.offers.length) h += `<details class="sec"><summary>📞 Other schools are calling</summary>${rv.offers.map((t) => `<button class="btn" data-job="${esc(t)}" style="width:100%;margin:4px 0">✍️ Leave for ${esc(t)} (${esc(confOf(t))})</button>`).join('')}<p class="hint">Leaving means a new roster and a fresh start with that program.</p></details>`;
       h += reviewExtras();
       h += `<button class="btn primary" id="dynOff" style="width:100%;margin-top:8px">➡️ Start the offseason</button>`;
     }
