@@ -333,6 +333,13 @@ body { background:
 a { color:#7fdcff; }
 @media (prefers-reduced-motion: reduce) { .pr-card, .pr-play::after { animation:none !important; } }
 
+/* phones: the Game column wraps inside the screen; the other pick columns scroll sideways (Dec 8) */
+@media (max-width: 700px) {
+  #ats-table td.pr-l:first-child { white-space: normal; width: min(300px, calc(100vw - 96px)); min-width: min(300px, calc(100vw - 96px)); max-width: min(300px, calc(100vw - 96px)); overflow-wrap: anywhere; line-height: 1.35; }
+  #ats-table th:first-child { min-width: min(300px, calc(100vw - 96px)); }
+  #ats-table td.pr-l:first-child .pr-tl { white-space: nowrap; }
+}
+
 /*/THEME*/</style>
 
 <div class="pr">
