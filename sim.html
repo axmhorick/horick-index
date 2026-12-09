@@ -4578,7 +4578,9 @@ const SimReplay = (() => {
     let recruits;
     const R0 = S.rec;
     if (R0) { // late signing period: whoever on your board is still uncommitted, plus a few new names
-      recruits = R0.board.filter((p) => p.st === 'open'); for (const x of makeBoard(pr, 45 - recruits.length, true)) recruits.push(x);
+      const KEEP = { 5: 0.08, 4: 0.25, 3: 0.65, 2: 1 }; // the good ones mostly signed elsewhere already
+      recruits = R0.board.filter((p) => p.st === 'open').filter((p) => { if (p.off && p.mi >= p.ci - 5) return true; if (R() < (KEEP[p.stars] ?? 1)) return true; p.st = 'other'; return false; });
+      for (const x of makeBoard(clamp(pr - 35, 5, 100), 45 - recruits.length, true)) recruits.push(x); // late additions: a tier lower
     } else recruits = makeBoard(pr, 45);
     S.offseason = { step: 'departures', draft: picks, match: [], gone: gone.map(({ p, why }) => ({ n: p.n, pos: p.pos, ovr: p.ovr, cls: clsText(p), why })), portal, recruits, pickedPortal: [], pickedRec: [], signed: [], portalSigned: [], prestige: Math.round(pr), pool: +(budget() - payroll()).toFixed(1), classes: null, don, staff: staffMove, rsd, raises: [], trips: Math.max(1, 3 + Math.round((sr('SD') - 60) / 10)), commits: R0 ? R0.board.filter((p) => p.st === 'me') : [], elsewhere: R0 ? R0.board.filter((p) => p.st === 'other').map((p) => [p.n, p.ct]) : [] };
     S.phase = 'offseason'; S.nextId = nextId; if (isCareer()) careerPlace(); save();
@@ -4710,7 +4712,7 @@ const SimReplay = (() => {
   function chanceRecruit(p) { const need = { 5: 90, 4: 72, 3: 45, 2: 18 }[p.stars]; const groupNeed = NEED[p.pos] - S.roster.filter((x) => x.pos === p.pos).length; return clamp(0.45 + (S.offseason.prestige - need) / 45 + (groupNeed > 0 ? 0.08 : -0.06) + (p.hs ? PROX_CH[proximity(S.team, p.hs)] : 0), 0.03, 0.92); }
   function chancePortal(p) { const d = depth(); const slots = SLOTS.filter((s) => GROUP[s] === p.pos); const worst = Math.min(...slots.map((s) => (d[s].st ? d[s].st.ovr : 0))); return clamp(0.35 + (S.offseason.prestige - 60) / 90 + (p.ovr > worst ? 0.2 : -0.15) + (nilOf(S.team) - 20) / 120, 0.05, 0.92); }
   function poolLeft() { return budget() - payroll(); } // signings must fit under the budget
-  function resolvePortal() { const O = S.offseason; for (const id of O.pickedPortal) { const p = O.portal.find((x) => x.id === id); if (S.roster.length < ROSTER_MAX && portalCost(p) <= poolLeft() + 0.02 && R() < portalChance(p)) { p.pay = portalCost(p); setupPlayer(p); revealNote(p); S.roster.push(p); O.portalSigned.push(p.n + ` (${p.pos}, ${p.ovr})`); } } O.step = 'recruiting'; }
+  function resolvePortal() { const O = S.offseason; for (const id of O.pickedPortal) { const p = O.portal.find((x) => x.id === id); if (S.roster.length < ROSTER_MAX && portalCost(p) <= poolLeft() + 0.02 && R() < portalChance(p)) { p.pay = portalCost(p); setupPlayer(p); revealNote(p); p.trInfo = { y: S.year, from: p.from, pay: p.pay, bid: p.bid ? { t: p.bid.t, amt: p.bid.amt } : null, ovr: p.ovr, cls: p.cls, real: !!(p.from && RR[p.from] && RR[p.from].some((r) => r[0] === p.n)) }; S.roster.push(p); O.portalSigned.push(p.n + ` (${p.pos}, ${p.ovr})`); } } O.step = 'recruiting'; }
   function resolveRecruiting() {
     const O = S.offseason; let spots = openSpots();
     let room = CLASS_HI;
@@ -4773,7 +4775,7 @@ const SimReplay = (() => {
   function followInvite(i) {
     const F = S.follow, x = F && F.list[i]; if (!x || x.st) return; const cap = followCap();
     if (F.used >= cap.inv) return; if (S.roster.length >= ROSTER_MAX) { x.st = 'no room'; return; }
-    F.used++; if (R() < x.ch) { const q = x.p; q.id = nextId++; q.tr = true; q.follow = F.from; q.m = clamp((q.m ?? 70) + 8, 0, 100); try { setupPlayer(q); } catch (e) {} S.roster.push(q); x.st = 'joined';
+    F.used++; if (R() < x.ch) { const q = x.p; q.id = nextId++; q.tr = true; q.follow = F.from; q.trInfo = { y: S.year, from: F.from, follow: 1, ovr: q.ovr, cls: q.cls }; q.m = clamp((q.m ?? 70) + 8, 0, 100); try { setupPlayer(q); } catch (e) {} S.roster.push(q); x.st = 'joined';
       S.news.unshift(`🚚 ${q.pos} ${q.n} follows ${S.coach} from ${F.from} to ${S.team.replace(/\.$/, '')}.`); try { autoDepth(); } catch (e) {} }
     else { x.st = 'staying'; S.news.unshift(`🏠 ${x.p.pos} ${x.p.n} is staying at ${F.from.replace(/\.$/, '')}.`); }
   }
@@ -6301,7 +6303,13 @@ const SimReplay = (() => {
   function recProfileRows(p) { // your player's recruiting profile, kept after he signs
     const r = (k, v) => `<div class="arow"><span>${k}</span><span style="text-align:right">${v}</span></div>`; let h = '';
     if (p.wo) h += r('How he got here', 'Preferred walk-on');
-    else if (p.tr && p.from) h += r('How he got here', `Transfer from ${esc(p.from)}${p.follow ? ' (followed you)' : ''}`);
+    else if (p.tr) { const T = p.trInfo || {}, from = T.from || p.from || p.follow || 'another program';
+      h += r('How he got here', `Transfer from ${from === 'another program' ? from : esc(from)}${T.y ? ` (${T.y + 1} portal)` : ''}`);
+      const why = T.follow || p.follow ? `Followed you from ${esc(p.follow || from)}` : T.real ? `A backup at ${esc(from)} looking for a starting job` : ['More playing time', 'Closer to home', 'A coaching change at his old school', 'A bigger NIL deal', 'A better fit for his game'][(p.n.length + (p.id || 0)) % 5];
+      h += r('Why he transferred', why);
+      if (T.ovr != null && T.ovr !== p.ovr) h += r('Rating when he arrived', `${T.ovr} (now ${p.ovr})`);
+      if (T.pay || p.pay) h += r('NIL deal to sign', money(T.pay || p.pay));
+      const B = T.bid || p.bid; if (B && B.t) h += r('Turned down', `${esc(B.t)}'s collective (${money(B.amt)})`); }
     else if (p.stars || p.real || (p.top && p.top.length)) h += r('How he got here', 'High school signee');
     if (p.stars) h += r('Recruit rating', `${'★'.repeat(p.stars)}${'☆'.repeat(Math.max(0, 5 - p.stars))}${p.rank ? ` · No. ${p.rank} nationally` : ''}`);
     const others = (p.top || []).filter((t) => t !== S.team);
