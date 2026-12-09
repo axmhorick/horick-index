@@ -9,6 +9,13 @@ function pgNick(t) { const A = window.PROGRAM_ART; const n = A && A.names && A.n
 function pgLum(h) { h = String(h || '#777').replace('#', ''); if (h.length !== 6) return 0.2; const f = (i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(0) + 0.7152 * f(2) + 0.0722 * f(4); }
 function pgMix(h, t, w) { h = h.replace('#', ''); t = t.replace('#', ''); let o = '#'; for (let i = 0; i < 6; i += 2) o += Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - w) + parseInt(t.slice(i, i + 2), 16) * w).toString(16).padStart(2, '0'); return o; }
 function pgDark(c) { c = /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#555555'; let n = 0; while (pgLum(c) > 0.12 && n++ < 12) c = pgMix(c, '#000000', 0.15); return c; }
+const PG_TEXT2 = { 'N. Carolina': '#13294B', 'Iowa': '#111111', 'Missouri': '#111111', 'Army': '#111111', 'Purdue': '#111111', 'Vanderbilt': '#111111', 'Colorado': '#111111', 'UCF': '#111111', 'App. St.': '#111111', 'Kennesaw': '#111111', 'So. Miss': '#111111', 'Notre Dame': '#0C2340', 'Ga. Tech': '#003057', 'Wyoming': '#492F24', 'California': '#003262', 'Pittsburgh': '#003594', 'W. Virginia': '#002855', 'Michigan': '#00274C', 'Toledo': '#15397F', 'Kent St.': '#002664', 'Navy': '#00205B', 'Oregon': '#154733', 'San Jose St.': '#0055A2', 'Marshall': '#00B140', 'Tulane': '#006747' };
+function pgText(t, c) { // team color for text on cream: keep the hue, darken only as far as big type needs
+  c = /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#555555';
+  if (PG_TEXT2[t] && pgLum(c) > 0.3) return PG_TEXT2[t];
+  if (pgLum(c) > 0.45) return PG_TEXT2[t] || '#1B1B1B';
+  let n = 0; while (pgLum(c) > 0.2 && n++ < 12) c = pgMix(c, '#000000', 0.08); return c;
+}
 function pgOn(c) { return pgLum(c) > 0.35 ? '#141414' : '#F4EEE2'; }
 function pgOrd(n) { n = Math.round(+n); if (!n) return '—'; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 let pgArtLoad = null;
@@ -103,7 +110,9 @@ function pgBuild(r) {
   const SA = S.find((x) => x.team === r.away) || {}, SH = S.find((x) => x.team === r.home) || {};
   const th = pgTheme(r); pgFonts(th.font);
   const [paper, panel, ink, acc] = th.pal;
-  const [ca0, ch0] = igPair(r.away, r.home), ca = pgDark(ca0), ch = pgDark(ch0);
+  const fx = (t) => { const c = igColor(t); return /^#[0-9a-f]{6}$/i.test(c) ? c : '#777777'; };
+  let caF = fx(r.away), chF = fx(r.home); { const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const a1 = rgb(caF), b1 = rgb(chF); if (Math.hypot(a1[0] - b1[0], a1[1] - b1[1], a1[2] - b1[2]) < 70) chF = pgMix(chF, '#ffffff', 0.45); }
+  const ca = pgText(r.away, caF), ch = pgText(r.home, chF);
   const accT = pgLum(acc) < 0.3 ? acc : ink, hdr = pgLum(panel) < 0.2 ? panel : ink;
   const final = !!(r.result && r.away_pts !== '');
   const bw = bowlFor(r), tp = trophyFor(r);
@@ -151,7 +160,7 @@ function pgBuild(r) {
     ${final ? `<div class="pg-cap">The Index projected ${e(r.model_away_pts)}–${e(r.model_home_pts)}.</div>` : ''}
     <div class="pg-sub">Win probability</div>
     <div class="pg-wpl"><span style="color:${ca}">${e(pgName(r.away))} <b>${Math.round(pA * 100)}%</b></span><span style="color:${ch}"><b>${Math.round(pH * 100)}%</b> ${e(pgName(r.home))}</span></div>
-    <div class="pg-wp"><div style="width:${(pA * 100).toFixed(1)}%;background:${ca}"></div><div style="width:${(pH * 100).toFixed(1)}%;background:${Math.abs(pgLum(ca) - pgLum(ch)) < 0.04 ? pgMix(ch, '#ffffff', 0.45) : ch}"></div></div>
+    <div class="pg-wp"><div style="width:${(pA * 100).toFixed(1)}%;background:${caF}"></div><div style="width:${(pH * 100).toFixed(1)}%;background:${chF}"></div></div>
     <div class="pg-two"><div><div class="pg-sub">The line</div><table class="pg-kv">${rows2.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></div>
     <div><div class="pg-sub">Game day</div><table class="pg-kv">${gd.map(([k, v]) => `<tr><td>${e(k)}</td><td>${e(v)}</td></tr>`).join('')}</table></div></div>
     <div class="pg-cap">Win probability assumes a 14-point standard deviation around the Index line.</div></section>`;
@@ -236,7 +245,7 @@ function pgBuild(r) {
       h += '</table>'; }
     return h + '</div>'; };
   const upd = DEP.find((x) => x.team === r.home || x.team === r.away);
-  const lu = `<section class="pg-page"><div class="pg-ph"><h3 style="color:${hdr}">Starting Lineups</h3><span>Page 5</span></div><div class="pg-two">${lineCol(r.away, ca)}${lineCol(r.home, ch)}</div>
+  const lu = `<section class="pg-page"><div class="pg-ph"><h3 style="color:${hdr}">Starting Lineups</h3><span>Page 5</span></div><div class="pg-two">${lineCol(r.away, caF)}${lineCol(r.home, chF)}</div>
     <div class="pg-cap">(Q) questionable · (D) doubtful · from the latest team depth charts${upd && upd.updated ? ' (updated ' + e(upd.updated) + ')' : ''}${PFF.size ? ' · PFF season grades in the boxes' : ''}. Subject to change.</div>
     <div class="pg-src">Ratings, projections and picks: The No Name Index. Team stats: cfbstats.com. Forecast: National Weather Service. TV: Awful Announcing / 506 Sports. Depth charts: Ourlads.</div></section>`;
 
