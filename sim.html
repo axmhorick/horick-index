@@ -4146,7 +4146,8 @@ const SimReplay = (() => {
     S.pwoClass = []; S.pwoPool = null;
   }
   // ---- 📜 your coaching résumé ----
-  function ensureRes() { if (!S.res) S.res = { nfl: [], hon: [], notes: [], done: {} }; if (!S.res.sg) S.res.sg = {}; if (!S.res.finds) S.res.finds = []; return S.res; }
+  function ensureRes() { if (!S.res) S.res = { nfl: [], hon: [], notes: [], done: {} };
+    if (!S.res.nflFix && S.hist) { S.res.nflFix = 1; const ok = new Set(S.hist.map((h) => h.year + '|' + h.team)); const n0 = S.res.nfl.length; S.res.nfl = S.res.nfl.filter((x) => !x.team || ok.has(x.yr + '|' + x.team) || (x.yr === S.year && x.team === S.team && S.phase !== 'offseason')); if (S.res.nfl.length < n0) S.news && S.news.unshift(`📄 Résumé fix: ${n0 - S.res.nfl.length} NFL draft pick${n0 - S.res.nfl.length > 1 ? 's' : ''} from a school you hadn't coached yet ${n0 - S.res.nfl.length > 1 ? 'were' : 'was'} removed. Draft credit now goes only to players you coached.`); } if (!S.res.sg) S.res.sg = {}; if (!S.res.finds) S.res.finds = []; return S.res; }
   // ---- 💎 recruiting finds: signees who outplay their stars or their NIL deal ----
   const findMine = (pos, y) => { if (!isCareer() || S.car.role === 'HC') return true; return careerOwns(pos); };
   function findSign(p, y) { const R2 = ensureRes(); if (R2.sg[p.id] || p.tr) return; R2.sg[p.id] = { n: p.n, pos: p.pos, st: p.stars || 0, pay: +(p.pay || 0), y: y || S.year + 1, team: S.team, wo: p.wo ? 1 : 0, mine: findMine(p.pos) ? 1 : 0, m: {} }; }
@@ -4172,9 +4173,14 @@ const SimReplay = (() => {
     if (tot && !quiet) S.news.unshift(`💎 Recruiting finds: ${msgs.slice(0, 3).join('; ')}${msgs.length > 3 ? ` and ${msgs.length - 3} more` : ''}. Coaching circles noticed: reputation +${tot}.`);
     return tot;
   }
+  function draftOfPend(PD) { // your old players who went in this spring's draft: their real round when the national list has them
+    const nat = (S.nfl || []).filter((y) => (y.y || S.year) === S.year + 1 || (y.y || S.year) === S.year);
+    return (PD.list || []).map((x) => { const r = nat.find((y) => y.n === x.n); return r ? Object.assign({}, x, { rd: r.rd }) : x; }).filter((x) => x.rd);
+  }
   function findsDraft() { // spring: low-cost signees who got drafted
     const O = S.offseason, R2 = ensureRes(); if (!O || O.findNfl) return; O.findNfl = 1; let tot = 0;
-    for (const x of O.draft || []) { const g = Object.values(R2.sg).find((v) => v.n === x.n && v.team === S.team); if (!g || !g.mine || !findLow(g)) continue;
+    const PD = S.resPend && S.resPend.yr === S.year && S.resPend.team !== S.team ? S.resPend : null, FT = PD ? PD.team : S.team;
+    for (const x of PD ? draftOfPend(PD) : (O.draft || [])) { const g = Object.values(R2.sg).find((v) => v.n === x.n && v.team === FT); if (!g || !g.mine || !findLow(g)) continue;
       tot += findCredit(g, 'nfl', S.year, `drafted in the ${rdTxt(x.rd)}`, x.rd === 1 ? 6 : 4); }
     if (tot) S.news.unshift(`💎 Draft day: low-cost signees you found went pro. Reputation +${tot}.`);
   }
@@ -4197,9 +4203,10 @@ const SimReplay = (() => {
   const standLine = (x) => `${x.yr} · ${x.pos} ${x.n}${x.cls ? ' (' + x.cls + ')' : ''}: ${x.line ? x.line + ' in ' + x.g + ' games · ' : ''}grade ${x.ovr}${x.gain > 0 ? ` (+${x.gain} under you)` : ''}${x.hon && x.hon.length ? ' · ' + x.hon.join(', ') : ''}${x.team !== S.team ? ` (${x.team})` : ''}`;
   function resumeDraft() { // the draft each spring: your program's picks as head coach (assistants: careerDraftCredit)
     const O = S.offseason, R2 = ensureRes(); if (!O || O.resNfl || isCareer()) return; O.resNfl = 1;
-    for (const x of O.draft || []) R2.nfl.push({ n: x.n, pos: x.pos, rd: x.rd, yr: S.year, team: S.team });
-    const pp = pipeline(), n = (O.draft || []).length, r1 = (O.draft || []).filter((x) => x.rd === 1).length;
-    if (n) S.news.unshift(`🏈 ${n} of your players ${n === 1 ? 'was' : 'were'} drafted${r1 ? `, ${r1} in the first round` : ''}. ${pp >= 12 ? 'You are known as an NFL factory: bigger programs are taking notice.' : pp >= 6 ? 'Your NFL pipeline is getting noticed around the sport.' : 'Every pick helps your reputation in coaching circles.'}`);
+    const PD = S.resPend && S.resPend.yr === S.year && S.resPend.team !== S.team ? S.resPend : null, L = PD ? draftOfPend(PD) : (O.draft || []), tm = PD ? PD.team : S.team;
+    for (const x of L) if (!R2.nfl.some((y) => y.n === x.n && y.yr === S.year)) R2.nfl.push({ n: x.n, pos: x.pos, rd: x.rd, yr: S.year, team: tm });
+    const pp = pipeline(), n = L.length, r1 = L.filter((x) => x.rd === 1).length;
+    if (n) S.news.unshift(`🏈 ${n} of your ${PD ? 'former ' + PD.team + ' ' : ''}players ${n === 1 ? 'was' : 'were'} drafted${r1 ? `, ${r1} in the first round` : ''}. ${pp >= 12 ? 'You are known as an NFL factory: bigger programs are taking notice.' : pp >= 6 ? 'Your NFL pipeline is getting noticed around the sport.' : 'Every pick helps your reputation in coaching circles.'}`);
   }
   function resumeUI() {
     const R2 = ensureRes(), C = S.car || {}, H = (S.hist || []).slice().reverse();
@@ -4745,6 +4752,9 @@ const SimReplay = (() => {
   }
   function takeJob(team) {
     try { followCapture(team); } catch (e) { console.error(e); }
+    try { if (S.team !== team && S.phase !== 'offseason') { const asst = S.car && S.car.role && S.car.role !== 'HC'; // draft credit stays with the players you coached
+      const L = asst ? (S.car.coachedTeam === S.team ? (S.car.pendNfl || []) : []) : S.roster.filter((q) => q.cls >= 3 && !q.rsYr && projRound(q)).map((q) => ({ n: q.n, pos: q.pos, rd: projRound(q), cls: q.cls }));
+      S.resPend = { yr: S.year, team: S.team, list: L.filter((x) => (x.cls || 4) >= 4 || x.rd === 1), asst: !!asst }; } } catch (e) { console.error(e); }
     const keepAd = S.ad.sec; S.team = team; S.roster = RR[team] ? realRoster(team, rating(team)) : fakeRoster(rating(team)); if (S.aw && S.aw.stars) delete S.aw.stars[team]; nextId = Math.max(nextId, S.nextId || 0); initTac(); autoDepth(); S.base = rosterAvgs(); const keepFund = S.prog ? S.prog.fund : 0; initProg(); S.prog.fund = Math.max(S.prog.fund, keepFund * 0.3);
     { const lu = S.lure && S.lure.team === team ? S.lure : null; if (S.contract) S.news.unshift(S.review && S.review.fired ? `💼 You collect a ${money(buyout())} buyout from your old school.` : `💼 ${team} pays your ${money(buyout())} buyout.`); initContract(lu ? lu.sal : 0); S.lure = null; }
     S.ad.sec = Math.max(55, Math.min(70, keepAd)); S.boss = null; ensureBoss(); if (S.fans) S.fans.mood = 64; if (S.pipe) for (const x of Object.values(S.pipe)) x.lv = Math.round(x.lv / 2); ensurePipes(); S.news.unshift(`✍️ ${S.coach} is the new head coach at ${team}${hcOf(team) ? `, replacing ${hcOf(team)}` : ''}.`);
