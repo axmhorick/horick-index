@@ -733,6 +733,7 @@ const SimEngine = (() => {
     let pRun = runLean;
     if (g.togo >= 8 && g.down >= 2) pRun -= O.style === 'option' ? 0.1 : 0.25; // option teams run on 2nd & long too
     if (g.togo <= 3) pRun += 0.15;
+    if (P && P.early === 'pass' && g.down <= 2 && g.togo >= 7 && !(lead > 7 && g.qtr >= 4)) pRun -= 0.08; // analytics: throw on early downs
     const ST = STYLES[O.style || 'balanced'];
     if (r() < pRun) return r() < ST.run.inside ? 'inside_run' : 'outside_run';
     // pass mix by distance, shaded by the offense's identity
@@ -740,6 +741,7 @@ const SimEngine = (() => {
       : g.togo >= 7 ? { screen: 0.15, short: 0.25, medium: 0.37, deep: 0.15, pa: g.down <= 2 ? 0.12 : 0.03 }
       : { screen: 0.14, short: 0.45, medium: 0.22, deep: 0.08, pa: g.down <= 2 ? 0.14 : 0.04 };
     const w = {}; for (const k in base) w[k] = base[k] * ST.pass[k];
+    if (P) { if (P.shots) { w.deep *= P.shots; w.pa *= Math.sqrt(P.shots); } if (P.pa) w.pa *= P.pa; if (P.quick) { w.screen *= P.quick; w.short *= P.quick; } } // coaching philosophy
     const k = pickW(r, w);
     return k === 'pa' ? 'play_action' : k === 'screen' ? 'screen' : k + '_pass';
   }
@@ -766,7 +768,7 @@ const SimEngine = (() => {
       w.base = (w.base || 0.1) * (1 + 1.5 * Math.max(0, quick - 0.45)); // get off the blitz, rally to the ball
     }
     if (P) {
-      const bm = { low: 0.4, high: 1.9 }[P.blitz] || 1; if (w.blitz) w.blitz *= bm;
+      const bm = { low: 0.4, high: 1.9 }[P.blitz] || 1; if (w.blitz) w.blitz *= bm; if (P.shell) w.cover2 = (w.cover2 || 0.1) * P.shell;
       if (P.focus === 'run') { if (w.run_stop) w.run_stop *= 1.7; else w.run_stop = 0.15; if (w.cover2) w.cover2 *= 0.6; }
       if (P.focus === 'pass') { if (w.cover2) w.cover2 *= 1.7; else w.cover2 = 0.15; if (w.run_stop) w.run_stop *= 0.5; }
     }
@@ -2070,7 +2072,7 @@ const SimReplay = (() => {
     coach = $('coachMode').checked; $('pbCard').classList.toggle('hidden', !coach); $('film').innerHTML = ''; $('report').classList.add('hidden');
     $('setup').classList.add('hidden'); $('game').classList.remove('hidden');
     $('planCard').classList.toggle('hidden', !(PLAN && PLAN.me.name === g[PLAN.side].name && (me === 'watch' || PLAN.side === me)));
-    if (PLAN && PLAN.me.name === g[PLAN.side].name && PLAN.them.name === g[PLAN.side === 'home' ? 'away' : 'home'].name && (me === 'watch' || PLAN.side === me)) g[PLAN.side].plan = PLAN.ch; // your plan drives the AI's calls for your team
+    if (PLAN && PLAN.me.name === g[PLAN.side].name && PLAN.them.name === g[PLAN.side === 'home' ? 'away' : 'home'].name && (me === 'watch' || PLAN.side === me)) g[PLAN.side].plan = Object.assign({}, g[PLAN.side].plan || {}, PLAN.ch); // your plan drives the AI's calls for your team
     for (const s of ['away', 'home']) { $(s + 'Name').textContent = lab(g[s].name); $(s + 'Chip').style.background = g[s].color; $(s + 'Sub').textContent = g[s].record + (me === s ? ' · you' : ''); }
     $('ezL').style.background = g.home.color; $('ezR').style.background = g.away.color;
     render(); window.scrollTo(0, 0);
@@ -3430,7 +3432,7 @@ const SimReplay = (() => {
       const d = depth(), ro = {};
       const pl = (p) => p ? { n: p.n, num: p.num, c: clsText(p), bb: p.bb || (p.ovr >= 92 ? 40 : p.ovr >= 88 ? 150 : 0), note: '' } : null;
       for (const s of SLOTS) { const x = pl(d[s].st); if (!x) continue; const b = pl(d[s].bk); if (b && b.n !== x.n) x.b = b; const c = pl(d[s].th); if (c && x.b && c.n !== x.n && c.n !== x.b.n) x.t3 = c; ro[s] = x; } // third string rotates in too
-      obj.roster = ro; engStyle(obj); stApply(obj);
+      obj.roster = ro; engStyle(obj); stApply(obj); { const pp = philPlan(); if (pp) { obj.plan = pp; if (pp.lean) obj.run_share = clamp((obj.run_share || 0.52) + (pp.lean === 'run' ? 0.06 : -0.06), 0.3, 0.85); } }
     }
     return obj;
   }
@@ -4203,13 +4205,13 @@ const SimReplay = (() => {
     const hc = H.filter((h) => roleOf(h) === 'head coach'), w = hc.reduce((t, h) => t + h.w, 0), l = hc.reduce((t, h) => t + h.l, 0);
     const nfl = [...(C.nfl || []).map((x) => Object.assign({ team: '' }, x)), ...R2.nfl], hon = R2.hon;
     const allAm = hon.filter((x) => /All-American/i.test(x.h)), allConf = hon.filter((x) => /^All-(?!American)/i.test(x.h) || /all-conf|all conference/i.test(x.h)), other = hon.filter((x) => !allAm.includes(x) && !allConf.includes(x));
-    const titles = H.filter((h) => /champion/i.test(h.result || '')), cfp = H.filter((h) => /playoff|CFP|semifinal|quarterfinal|first round|national championship/i.test(h.result || ''));
-    const line = [`${H.length} season${H.length === 1 ? '' : 's'}`, hc.length ? `${w}-${l} as a head coach` : '', nfl.length ? `${nfl.length} NFL draft pick${nfl.length > 1 ? 's' : ''} coached${nfl.filter((x) => x.rd === 1).length ? ` (${nfl.filter((x) => x.rd === 1).length} first-rounder${nfl.filter((x) => x.rd === 1).length > 1 ? 's' : ''})` : ''}` : '', allAm.length ? `${allAm.length} All-American${allAm.length > 1 ? 's' : ''}` : '', allConf.length ? `${allConf.length} all-conference pick${allConf.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    const titles = H.filter((h) => /champion/i.test(h.result || '')), cfp = H.filter((h) => isPlayoffYr(h) && !/champion/i.test(h.result)), confT = H.filter((h) => h.conf), bowls = H.filter(isBowlYr), bw = bowls.filter((h) => /won/i.test(h.result)).length;
+    const line = [`${H.length} season${H.length === 1 ? '' : 's'}`, hc.length ? `${w}-${l} as a head coach` : '', titles.length ? `${titles.length} national title${titles.length > 1 ? 's' : ''}` : '', confT.length ? `${confT.length} conference title${confT.length > 1 ? 's' : ''}` : '', cfp.length ? `${cfp.length} playoff trip${cfp.length > 1 ? 's' : ''}` : '', bowls.length ? `${bowls.length} bowl game${bowls.length > 1 ? 's' : ''} (${bw}-${bowls.length - bw})` : '', nfl.length ? `${nfl.length} NFL draft pick${nfl.length > 1 ? 's' : ''} coached${nfl.filter((x) => x.rd === 1).length ? ` (${nfl.filter((x) => x.rd === 1).length} first-rounder${nfl.filter((x) => x.rd === 1).length > 1 ? 's' : ''})` : ''}` : '', allAm.length ? `${allAm.length} All-American${allAm.length > 1 ? 's' : ''}` : '', allConf.length ? `${allConf.length} all-conference pick${allConf.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
     const li = (L) => L.map((x) => `<li>${x}</li>`).join('');
     return `<details class="sec" style="margin-bottom:8px"><summary>📜 ${esc(S.coach)}'s résumé</summary>
       ${S.prof ? `<p style="margin:4px 0">${esc(profBio())}</p>` : ''}<p class="hint">${esc(line || 'Your first season is under way.')}</p>
-      ${H.length ? `<div class="hint" style="margin-top:6px">Coaching history</div>${H.slice().reverse().map((h) => `<div class="pl"><span>${h.year} · ${esc(h.team)} · ${esc(roleOf(h))}</span><span class="o">${h.w}-${h.l}${h.result ? ' · ' + esc(h.result) : ''}</span></div>`).join('')}` : ''}
-      ${titles.length || cfp.length || R2.notes.length ? `<div class="hint" style="margin-top:6px">Highlights</div><ul class="news">${li([...titles.map((h) => `🏆 ${h.year} ${esc(h.team)}: ${esc(h.result)}`), ...R2.notes.map((x) => `${esc(x.t)} (${x.yr}, ${esc(x.team)})`)])}</ul>` : ''}
+      ${H.length ? `<div class="hint" style="margin-top:6px">Coaching history</div>${H.slice().reverse().map((h) => `<div class="pl"><span>${h.year} · ${esc(h.team)} · ${esc(roleOf(h))}</span><span class="o">${h.w}-${h.l}${resTxt(h) ? ' · ' + esc(resTxt(h)) : ''}</span></div>`).join('')}` : ''}
+      ${titles.length || cfp.length || confT.length || R2.notes.length ? `<div class="hint" style="margin-top:6px">Highlights</div><ul class="news">${li([...titles.map((h) => `🏆 ${h.year} ${esc(h.team)}: ${esc(h.result.replace(/^🏆\s*/, ''))}`), ...confT.map((h) => `🥇 ${h.year} ${esc(h.team)}: ${esc(confOf(h.team))} champions`), ...cfp.map((h) => `🎟️ ${h.year} ${esc(h.team)}: ${esc(h.result)}`), ...R2.notes.map((x) => `${esc(x.t)} (${x.yr}, ${esc(x.team)})`)])}</ul>` : ''}
       ${nfl.length ? `<div class="hint" style="margin-top:6px">🏈 NFL draft picks you coached (${nfl.length})</div><ul class="news">${li(nfl.slice().reverse().slice(0, 25).map((x) => `${x.yr + 1} draft · ${esc(x.pos)} ${esc(x.n)}${x.rd ? ', ' + (typeof rdTxt === 'function' ? esc(rdTxt(x.rd)) : 'round ' + x.rd) : ''}${x.team ? ' (' + esc(x.team) + ')' : ''}`))}</ul>` : ''}
       ${R2.stand && R2.stand.length ? `<div class="hint" style="margin-top:6px">⭐ Standout players you coached</div><ul class="news">${li(R2.stand.slice().reverse().slice(0, 18).map((x) => esc(standLine(x))))}</ul>` : ''}
       ${R2.finds && R2.finds.length ? `<div class="hint" style="margin-top:6px">💎 Recruiting finds (${R2.finds.length}, reputation +${R2.finds.reduce((t, x) => t + x.pts, 0)})</div><ul class="news">${li(R2.finds.slice().reverse().slice(0, 25).map((x) => `${x.yr} · ${esc(x.pos)} ${esc(x.n)} (${esc(x.tag)}): ${esc(x.what)}`))}</ul>` : ''}
@@ -4217,6 +4219,13 @@ const SimReplay = (() => {
     </details><button class="btn" data-cvgen="1" style="width:100%;margin:0 0 8px">📄 Generate my résumé</button>`;
   }
 
+  const isBowlYr = (h) => !!h.result && !/^no bowl/i.test(h.result) && !/playoff|CFP|national champ/i.test(h.result) && /bowl|classic/i.test(h.result);
+  const isPlayoffYr = (h) => !!h.result && /playoff|CFP|national champ/i.test(h.result);
+  function resTxt(h) { // what's worth listing about a season (nothing for a no-bowl year)
+    const L = []; if (h.conf) L.push(`${confOf(h.team)} champions`);
+    if (h.result && !/^no bowl/i.test(h.result)) L.push(h.result.replace(/^🏆\s*/, '🏆 '));
+    return L.join(' · ');
+  }
   function resumeData() {
     const R2 = ensureRes(), C = S.car || {}, H = (S.hist || []).slice().reverse();
     const roleOf = (h) => { const x = (C.hist || []).find((c) => c.year === h.year && c.team === h.team); return x ? x.role : 'head coach'; };
@@ -4225,18 +4234,18 @@ const SimReplay = (() => {
     const hc = jobs.filter((j) => j.role === 'head coach'), w = hc.reduce((t, j) => t + j.w, 0), l = hc.reduce((t, j) => t + j.l, 0);
     const nfl = [...(C.nfl || []).map((x) => Object.assign({ team: '' }, x)), ...R2.nfl];
     const hon = R2.hon, allAm = hon.filter((x) => /All-American/i.test(x.h)), allConf = hon.filter((x) => /^All-(?!American)/i.test(x.h) || /all-conf|all conference/i.test(x.h)), awards = hon.filter((x) => !allAm.includes(x) && !allConf.includes(x));
-    const titles = H.filter((h) => /champion/i.test(h.result || '')), post = H.filter((h) => /bowl|playoff|CFP|semifinal|quarterfinal|first round|classic/i.test(h.result || ''));
-    return { C, H, jobs, w, l, hcN: hc.length, nfl, allAm, allConf, awards, titles, post, notes: R2.notes, finds: R2.finds || [], stand: R2.stand || [] };
+    const titles = H.filter((h) => /champion/i.test(h.result || '')), post = H.filter((h) => isBowlYr(h) || isPlayoffYr(h)), bowls = H.filter(isBowlYr), bw = bowls.filter((h) => /won/i.test(h.result)).length, po = H.filter(isPlayoffYr), confT = H.filter((h) => h.conf);
+    return { C, H, jobs, w, l, hcN: hc.length, nfl, allAm, allConf, awards, titles, post, bowls, bw, bl: bowls.length - bw, po, confT, notes: R2.notes, finds: R2.finds || [], stand: R2.stand || [] };
   }
   function resumeOpen() {
     const D = resumeData(), P = S.prof, e = esc, yr = (j) => j.y0 === j.y1 ? (j.cur ? `${j.y0}–present` : `${j.y0}`) : `${j.y0}–${j.cur ? 'present' : j.y1}`;
     const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
     const cur = D.jobs[D.jobs.length - 1], r1 = D.nfl.filter((x) => x.rd === 1).length;
-    const sum = [D.H.length ? `${D.H.length} season${D.H.length > 1 ? 's' : ''} on FBS staffs` : 'First season on an FBS staff', D.hcN ? `${D.w}-${D.l} as a head coach` : '', D.titles.length ? `${D.titles.length} championship${D.titles.length > 1 ? 's' : ''}` : '', D.post.length ? `${D.post.length} postseason trip${D.post.length > 1 ? 's' : ''}` : '', D.nfl.length ? `${D.nfl.length} NFL draft pick${D.nfl.length > 1 ? 's' : ''} developed${r1 ? ` (${r1} first-rounder${r1 > 1 ? 's' : ''})` : ''}` : '', D.allAm.length ? `${D.allAm.length} All-American${D.allAm.length > 1 ? 's' : ''}` : '', D.allConf.length ? `${D.allConf.length} all-conference pick${D.allConf.length > 1 ? 's' : ''}` : '', D.finds.length ? `${new Set(D.finds.map((x) => x.n)).size} under-recruited player${new Set(D.finds.map((x) => x.n)).size > 1 ? 's' : ''} developed into contributors` : ''].filter(Boolean);
+    const sum = [D.H.length ? `${D.H.length} season${D.H.length > 1 ? 's' : ''} on FBS staffs` : 'First season on an FBS staff', D.hcN ? `${D.w}-${D.l} as a head coach` : '', D.titles.length ? `${D.titles.length} championship${D.titles.length > 1 ? 's' : ''}` : '', D.confT.length ? `${D.confT.length} conference title${D.confT.length > 1 ? 's' : ''}` : '', D.po.length ? `${D.po.length} playoff trip${D.po.length > 1 ? 's' : ''}` : '', D.bowls.length ? `${D.bowls.length} bowl game${D.bowls.length > 1 ? 's' : ''} (${D.bw}-${D.bl})` : '', D.nfl.length ? `${D.nfl.length} NFL draft pick${D.nfl.length > 1 ? 's' : ''} developed${r1 ? ` (${r1} first-rounder${r1 > 1 ? 's' : ''})` : ''}` : '', D.allAm.length ? `${D.allAm.length} All-American${D.allAm.length > 1 ? 's' : ''}` : '', D.allConf.length ? `${D.allConf.length} all-conference pick${D.allConf.length > 1 ? 's' : ''}` : '', D.finds.length ? `${new Set(D.finds.map((x) => x.n)).size} under-recruited player${new Set(D.finds.map((x) => x.n)).size > 1 ? 's' : ''} developed into contributors` : ''].filter(Boolean);
     const sec = (t, body) => body ? `<h3>${t}</h3>${body}` : '';
     const ul = (L) => L.length ? `<ul>${L.map((x) => `<li>${x}</li>`).join('')}</ul>` : '';
-    const exp = D.jobs.slice().reverse().map((j) => `<div class="cv-job"><div><span><b>${e(cap(j.role))}</b>, ${e(j.team)}</span><span class="cv-yr">${yr(j)}</span></div><div class="cv-sub">${j.now ? e(j.now) : `${j.w}-${j.l}`}${j.res.filter((h) => h.result).map((h) => ` · ${h.year}: ${e(h.result)}`).join('')}</div></div>`).join('');
-    const hl = [...D.titles.map((h) => `${/^\p{Extended_Pictographic}/u.test(h.result) ? '' : '🏆 '}${e(h.result)} (${h.year}, ${e(h.team)})`), ...D.notes.map((x) => `${e(x.t)} (${x.yr}, ${e(x.team)})`)];
+    const exp = D.jobs.slice().reverse().map((j) => `<div class="cv-job"><div><span><b>${e(cap(j.role))}</b>, ${e(j.team)}</span><span class="cv-yr">${yr(j)}</span></div><div class="cv-sub">${j.now ? e(j.now) : `${j.w}-${j.l} overall`}</div>${j.res.length > 1 || (j.res[0] && resTxt(j.res[0])) ? `<div class="cv-seasons">${j.res.slice().sort((a, b) => a.year - b.year).map((h) => `<div><span class="cv-y">${h.year}</span><span class="cv-r">${h.w}-${h.l}</span><span>${e(resTxt(h))}</span></div>`).join('')}</div>` : ''}</div>`).join('');
+    const hl = [...D.titles.map((h) => `${/^\p{Extended_Pictographic}/u.test(h.result) ? '' : '🏆 '}${e(h.result)} (${h.year}, ${e(h.team)})`), ...D.confT.filter((h) => !D.titles.includes(h)).map((h) => `${e(confOf(h.team))} champions (${h.year}, ${e(h.team)})`), ...D.po.filter((h) => !D.titles.includes(h)).map((h) => `${e(h.result)} (${h.year}, ${e(h.team)})`), ...D.notes.map((x) => `${e(x.t)} (${x.yr}, ${e(x.team)})`)];
     const byRd = {}; for (const x of D.nfl) byRd[x.rd || 8] = (byRd[x.rd || 8] || 0) + 1;
     const nflL = D.nfl.slice().reverse().slice(0, 40).map((x) => `${x.yr + 1} · ${e(x.pos)} ${e(x.n)}, ${x.rd ? e(rdTxt(x.rd)) : 'drafted'}${x.team ? ` (${e(x.team)})` : ''}`);
     const honL = [...D.allAm, ...D.awards, ...D.allConf].slice().reverse().slice(0, 40).map((x) => `${x.yr} · ${e(x.pos)} ${e(x.n)}: ${e(x.h)} (${e(x.team)})`);
@@ -4255,7 +4264,7 @@ const SimReplay = (() => {
       .cv{max-width:720px;margin:0 auto;background:#fbf9f3;color:#1a1a1a;padding:28px clamp(16px,5vw,44px);font:15px/1.5 Georgia,'Times New Roman',serif;box-shadow:0 8px 30px rgba(0,0,0,.5)}
       .cv-name{font-size:30px;font-weight:700;letter-spacing:.02em}.cv-title{font-size:16px;font-style:italic;margin-top:2px}.cv-pers{margin-top:6px;font:13px/1.5 Arial,sans-serif;color:#444}
       .cv h3{margin:18px 0 6px;padding-bottom:3px;border-bottom:2px solid #1a1a1a;font:700 12px/1.2 Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase}.cv p{margin:4px 0}.cv ul{margin:4px 0;padding-left:20px}.cv li{margin:2px 0;font-size:14px}
-      .cv-job{padding:5px 0;border-bottom:1px dotted #bbb}.cv-job>div:first-child{display:flex;justify-content:space-between;gap:10px}.cv-job .cv-yr{white-space:nowrap;font:13px Arial,sans-serif;color:#444}.cv-sub{font:13px/1.45 Arial,sans-serif;color:#444}
+      .cv-job{padding:7px 0;border-bottom:1px dotted #bbb}.cv-seasons{margin-top:3px;font:13px/1.5 Arial,sans-serif;color:#333}.cv-seasons>div{display:grid;grid-template-columns:44px 52px 1fr;gap:6px}.cv-y{color:#666}.cv-r{font-variant-numeric:tabular-nums}.cv-job>div:first-child{display:flex;justify-content:space-between;gap:10px}.cv-job .cv-yr{white-space:nowrap;font:13px Arial,sans-serif;color:#444}.cv-sub{font:13px/1.45 Arial,sans-serif;color:#444}
       .cv-foot{margin-top:18px;font:italic 12px Georgia,serif;color:#666}
       @media print{body>*:not(.cv-back){display:none!important}.cv-back{position:static;background:none;padding:0}.cv-bar{display:none}.cv{box-shadow:none;max-width:none}}</style>
       <div class="cv-bar"><button class="btn" data-cvx="copy">📋 Copy text</button><button class="btn" data-cvx="dl">⤓ Download</button><button class="btn" data-cvx="print">🖨️ Print / PDF</button><button class="btn" data-cvx="close">Close ✕</button></div><div class="cv">${html}</div>`;
@@ -4443,7 +4452,7 @@ const SimReplay = (() => {
       for (const [rk, nm, ps] of pick) { const rp = mkPlayer(nm, realPos(ps), 1, 64 + (realRating(rk) - 89) * 1.2 + gauss() * 1.5, { stars: rk <= 32 ? 5 : 4, rank: rk, real: 1 }); homeTown(rp); recruits.push(rp); }
     }
     while (recruits.length < n) { const i = recruits.length; const x = R() * 0.5 + pr / 200; const stars = x > 0.93 ? 5 : x > 0.72 ? 4 : x > 0.32 ? 3 : 2; const g = i === 0 && !real.length && !fakeOnly ? 'K' : needPos(); const ovr = { 5: 72, 4: 67, 3: 61, 2: 55 }[stars] + 0.2 * (teamBaseOvr(TM(S.team).base) - 74) + gauss() * 3; { const rp = mkPlayer(fakeName(), g, 1, ovr, { stars: real.length ? Math.min(stars, 3) : stars, hs: pickState(stOf(S.team)) }); homeTown(rp); recruits.push(rp); } }
-    pipeBoard(recruits); spreadHS(recruits);
+    philTilt(recruits); pipeBoard(recruits); spreadHS(recruits);
     recruits.sort((a, b) => (a.rank || 999) - (b.rank || 999) || b.stars - a.stars || b.ovr - a.ovr);
     return recruits;
   }
@@ -4466,7 +4475,7 @@ const SimReplay = (() => {
       p.st = 'open'; p.off = false; p.vis = 0; p.wk = {}; p.pref = pickOne(['Playing time', 'NIL money', 'Winning', 'Big stage', 'Scheme fit']);
       { const k = p.pref === 'Scheme fit' ? 2 : 1; p.mi = Math.round(clamp(p.mi + 3 * k * recFit(p), 0, 75)); p.ci = Math.round(clamp(p.ci + 3 * k * recFit(p, p.ct), 5, 65)); }
     }
-    pipeInterest(board); profInterest(board); pwoInit(); const camp = S.prog && S.prog.camp; if (camp) { // summer camps pay off on the new board
+    pipeInterest(board); profInterest(board); philInterest(board); pwoInit(); const camp = S.prog && S.prog.camp; if (camp) { // summer camps pay off on the new board
       for (const p of board) { if (camp === 'elite' && (p.stars === 3 || p.stars === 4)) p.mi += 8; if (camp === 'satellite') p.mi += 4; }
       if (camp === 'ov') board.slice().sort((a, b) => b.stars - a.stars).slice(0, 6).forEach((p) => { p.mi += 12; });
       if (camp === 'satellite') board.slice(-3).forEach((p) => { p.ovr += 5; p.gem = 1; });
@@ -4576,7 +4585,8 @@ const SimReplay = (() => {
   }
   function newSeason() {
     // player development
-    for (const p of S.roster) { setupPlayer(p); const gain = (p.fresh ? 3 : { 1: 6, 2: 5, 3: 3, 4: 1 }[p.cls]) + (p.stars >= 4 ? 1 : 0) + (sr('PD') - 70) / 15 + profDev() + (S.prog ? (S.prog.fac.weight - 3) * 0.25 : 0) + Math.round(gauss() * 2); p.ovr = devOvr(p, gain); if (p.rsYr && p.cls > 1 && p.injYr !== S.year) { p.rsYr = 0; p.rs = false; } /* undo old upperclass auto-redshirts */ if (p.rsYr) p.rsYr = 0; else if (p.fresh) p.fresh = 0; else if (p.cls < 4) p.cls++; p.gp = 0; p.susp = 0; p.tamper = 0; p.m = clamp(Math.round((p.m ?? 70) * 0.6 + 70 * 0.4), 5, 100); p.inj = 0; p.injNote = ''; p.tr = false; }
+    for (const p of S.roster) { setupPlayer(p); const gain = (p.fresh ? 3 : { 1: 6, 2: 5, 3: 3, 4: 1 }[p.cls]) + (p.stars >= 4 ? 1 : 0) + (sr('PD') - 70) / 15 + profDev() + philDev(p) + (S.prog ? (S.prog.fac.weight - 3) * 0.25 : 0) + Math.round(gauss() * 2); p.ovr = devOvr(p, gain); if (p.rsYr && p.cls > 1 && p.injYr !== S.year) { p.rsYr = 0; p.rs = false; } /* undo old upperclass auto-redshirts */ if (p.rsYr) p.rsYr = 0; else if (p.fresh) p.fresh = 0; else if (p.cls < 4) p.cls++; p.gp = 0; p.susp = 0; p.tamper = 0; p.m = clamp(Math.round((p.m ?? 70) * 0.6 + 70 * 0.4), 5, 100); p.inj = 0; p.injNote = ''; p.tr = false; }
+    philTrain();
     // the rest of the country: regress toward each program's level, plus noise
     for (const [n, T] of Object.entries(S.teams)) { if (n === S.team) continue; const r = T.off - T.def, tgt = T.base + clamp((T.w - 6) * 0.25, -1.5, 1.5) + clamp((nilOf(n) - 25) * 0.06, -1.2, 1.6) + ((S.classPts && S.classPts[n]) || 0) / 2500; const nr = r + 0.4 * (tgt - r) + gauss() * 2.6; const dd = (nr - r) / 2; T.off += dd; T.def -= dd; }
     // your program: the coaching staff level moves with the roster; ratings come from the depth chart
@@ -4776,7 +4786,7 @@ const SimReplay = (() => {
     // boosters
     if (mg && res) { const tro = typeof trophyFor === 'function' ? trophyFor({ away: mg.a, home: mg.h, week: 1 }) : null; P.boost = clamp(P.boost + (res === 'W' ? 2 : -3) + (tro ? (res === 'W' ? 4 : -4) : 0), 0, 100); }
     if (mg && res && !isCareer()) makePress(res);
-    bossWeek(mg, res); careerWeek(mg, res); profWeek(mg, res); if (!isCareer()) makeEvent(); syncAll(); inboxWeek(mg); poyMail(); lureCheck();
+    bossWeek(mg, res); careerWeek(mg, res); profWeek(mg, res); philWeek(mg, res); if (!isCareer()) makeEvent(); syncAll(); inboxWeek(mg); poyMail(); lureCheck();
   }
   // ---- offseason pieces ----
   function leagueCarousel() { // every other program's head coach: fired, retired or hired away
@@ -5029,6 +5039,121 @@ const SimReplay = (() => {
     else if (k === 'airraid') { obj.run_share = 0.42; obj.comp_pct = Math.max(obj.comp_pct || N.comp, N.comp + 1.2); obj.pass_ypa = Math.min(obj.pass_ypa || N.ypa, N.ypa + 0.5); }
     else { obj.run_share = 0.47; obj.comp_pct = Math.min(obj.comp_pct || N.comp, N.comp + 0.8); obj.pass_ypa = Math.min(obj.pass_ypa || N.ypa, N.ypa + 0.5); }
     return obj;
+  }
+  // ---- 🧠 coaching philosophy: personality and philosophy shape the players you get, the plays you call and your tendencies ----
+  const PHIL = {
+    mind: ['🎲 Game-day personality', 'How you manage a game: fourth downs, two-point tries, shots and pressure.', {
+      gambler: ['🎲 Riverboat gambler', 'Goes for it on fourth down all over the field, goes for two, takes deep shots and sends pressure. Bigger swings both ways.', { fourth: 'aggr', two: 'aggr', shots: 1.3, blitz: 'high' }],
+      analytics: ['🧮 Analytics', 'Plays the percentages: goes for it when the math says to, throws more on early downs and goes for two by the chart.', { fourth: 'aggr', two: 'chart', shots: 1.1, early: 'pass' }],
+      steady: ['⚖️ Steady', 'Textbook calls by the situation. No surprises.', {}],
+      old: ['🧱 Old school', 'Punts and kicks, protects the ball, shortens the game and trusts the defense.', { fourth: 'safe', two: 'kick', shots: 0.75, tempo: 'slow' }] }],
+    off: ['🏈 Offensive philosophy', 'What your offense calls inside its scheme.', {
+      ground: ['🚜 Ground and pound', 'Run it, run it again, wear them down, then hit them with play action.', { lean: 'run', tempo: 'slow', pa: 1.5, shots: 0.9 }],
+      take: ['🎯 Take what they give', 'Balanced calls that follow the scheme and the down and distance.', {}],
+      tempo: ['⚡ Tempo', 'Hurry-up pace, quick throws and screens to get playmakers in space.', { tempo: 'fast', quick: 1.35, shots: 0.9 }],
+      air: ['🚀 Air it out', 'Throw first and throw deep. More big plays, more incompletions.', { lean: 'pass', shots: 1.45 }] }],
+    def: ['🛡️ Defensive philosophy', 'How your defense plays inside its scheme.', {
+      attack: ['🔥 Attack', 'Pressure on every down: more sacks and turnovers, and some big plays allowed.', { blitz: 'high' }],
+      bend: ["🧊 Bend, don't break", 'Two-deep shells, keep everything in front, tackle and win in the red zone.', { blitz: 'low', shell: 1.4 }],
+      run: ['🪨 Stop the run first', 'Load the box and make them beat you through the air.', { focus: 'run' }],
+      mix: ['⚖️ Balanced', 'Mix it up by down and distance.', {}] }],
+    roster: ['🧬 Recruiting identity', 'The kind of player you go after. Recruits who fit it are drawn to you, your board leans toward them, and every offseason your strength staff trains it.', {
+      none: ['🎲 Best available', 'No type: take the best player on the board.', {}],
+      speed: ['💨 Speed kills', 'Fast, twitchy athletes at every position.', { at: { SPD: 1, AGI: 0.7, ELU: 0.4, PUR: 0.4, REL: 0.3 } }],
+      size: ['🦍 Big and physical', 'Size and strength in the trenches and everywhere else.', { at: { STR: 1, BSH: 0.6, RBK: 0.6, BTK: 0.6, BLK: 0.5, TKL: 0.4 } }],
+      smart: ['🧠 Smart and tough', 'High football IQ, sound technique and good decisions.', { at: { IQ: 1, DEC: 0.8, TEC: 0.7, POC: 0.5, VIS: 0.4 } }],
+      upside: ['📈 Upside', 'Raw players with high ceilings: lower floors now, more growth later.', { upside: 1 }],
+      char: ['🤝 Character first', 'Professional, even-tempered kids who stay and buy in.', { char: 1 }] }],
+    lead: ['🗣️ Leadership style', 'How you handle your players.', {
+      none: ['➖ No particular style', 'No effect.', {}],
+      disc: ['🎖️ Disciplinarian', 'Players grow more professional every offseason (so they develop faster). Hotheads chafe and are less interested.', {}],
+      pc: ["🤝 Players' coach", 'Morale stays high and every recruit is a little warmer. Less edge in development.', {}],
+      fiery: ['🔥 Fiery', 'Morale bounces back after losses and ambitious recruits love the edge. Volatile players get fired up too.', {}],
+      teach: ['🧑‍🏫 Teacher', 'Young players develop faster every offseason.', {}] }],
+  };
+  const PHIL_DEF = { mind: 'steady', off: 'take', def: 'mix', roster: 'none', lead: 'none' };
+  function phil() { S.phil = Object.assign({}, PHIL_DEF, S.phil || {}); return S.phil; }
+  const philHC = () => !isCareer(); // the head coach owns the personality, recruiting identity and leadership style
+  const philOn = (ax) => ax === 'off' ? careerSchemeOk('off') : ax === 'def' ? careerSchemeOk('def') : philHC();
+  const philOpt = (ax) => { const k = phil()[ax], L = PHIL[ax][2]; return L[k] || L[PHIL_DEF[ax]]; };
+  function philPlan() { // the game plan your philosophy produces (the engine reads it for your team in every game)
+    if (!S) return null; const F = phil(), P = {};
+    if (philOn('mind')) Object.assign(P, PHIL.mind[2][F.mind] ? PHIL.mind[2][F.mind][2] : {});
+    if (!philOn('off')) { delete P.shots; delete P.early; delete P.tempo; } // an OC calls his own plays; a DC can't change them
+    if (!philOn('def')) delete P.blitz;
+    if (philOn('off')) { const o = (PHIL.off[2][F.off] || [, , {}])[2]; for (const [k, v] of Object.entries(o)) P[k] = (k === 'shots' && P.shots) ? +(P.shots * v).toFixed(2) : v; }
+    if (philOn('def')) { const d = (PHIL.def[2][F.def] || [, , {}])[2]; Object.assign(P, d); }
+    return Object.keys(P).length ? P : null;
+  }
+  function philScore(p) { // how well a player matches your recruiting identity, about -1.5 (opposite) to +2 (exactly it)
+    if (!philHC()) return 0; const o = philOpt('roster')[2]; genExtra(p);
+    if (o.at) { const W = POS_ATTR[p.pos]; if (!W || !p.at) return 0; const ks = Object.keys(W).filter((k) => o.at[k]); if (!ks.length) return 0;
+      const avg = Object.keys(W).reduce((t, k) => t + p.at[k], 0) / Object.keys(W).length, wt = ks.reduce((t, k) => t + o.at[k], 0);
+      return clamp(ks.reduce((t, k) => t + o.at[k] * (p.at[k] - avg), 0) / wt / 2, -1.5, 2); }
+    if (o.upside) return clamp(((p.pa ?? p.ovr) - p.ovr - ({ 1: 14, 2: 10, 3: 6, 4: 2 })[p.cls || 1]) / 5, -1.5, 2);
+    if (o.char && p.per) return clamp((p.per.pro + p.per.tmp - 22) / 6, -1.5, 2);
+    return 0;
+  }
+  function philLeadInt(p) { // leadership style: who wants to play for you
+    const L = phil().lead, q = p.per || {}; if (!philHC()) return 0;
+    if (L === 'pc') return 3; if (L === 'disc') return (q.pro >= 14 ? 3 : 0) - (q.tmp <= 7 ? 4 : 0); if (L === 'fiery') return q.amb >= 14 ? 4 : q.tmp >= 16 ? -2 : 0; if (L === 'teach') return p.cls <= 1 && (p.pa ?? 0) - p.ovr >= 14 ? 2 : 0; return 0;
+  }
+  function philInterest(board) { // re-runnable: swaps the old identity bonus for the new one
+    for (const p of board || []) { if (p.st && p.st !== 'open') continue; const b = Math.round(clamp(3 * philScore(p), -4, 6) + philLeadInt(p)); p.mi = Math.round(clamp(p.mi - (p.phB || 0) + b, 0, 85)); p.phB = b; }
+  }
+  function philTilt(recs) { // your board leans toward your identity: about half the non-real recruits are your type
+    if (!philHC()) return; const o = philOpt('roster')[2]; if (!o.at && !o.upside && !o.char) return;
+    for (const p of recs) { if (p.real || R() > 0.5) continue; genExtra(p);
+      if (o.at) { const ks = Object.keys(POS_ATTR[p.pos] || {}).filter((k) => o.at[k]); if (!ks.length) continue; for (const k of ks) p.at[k] = clamp(p.at[k] + (o.at[k] >= 0.6 ? 2 : 1), 1, 20); const o0 = p.ovr; fitAttrs(p, o0); }
+      else if (o.upside) { p.pa = clamp(p.pa + 4, p.ovr, 99); p.ovr = clamp(p.ovr - 1, 40, 99); if (p.at) fitAttrs(p, p.ovr); }
+      else if (o.char && p.per) { p.per.pro = clamp(p.per.pro + 3, 1, 20); p.per.tmp = clamp(p.per.tmp + 2, 1, 20); }
+    }
+  }
+  const philDev = (p) => { if (!philHC()) return 0; const L = phil().lead; return L === 'teach' ? (p.cls <= 2 ? 0.8 : 0.3) : L === 'pc' ? -0.2 : 0; };
+  function philTrain() { // offseason: the strength staff trains your identity, and a disciplinarian builds pros
+    if (!philHC()) return; const o = philOpt('roster')[2], L = phil().lead; let n = 0;
+    for (const p of S.roster) { genExtra(p);
+      if (o.at && p.at && R() < 0.5) { const ks = Object.keys(POS_ATTR[p.pos] || {}).filter((k) => o.at[k] && p.at[k] < 20); if (ks.length) { const k = ks[Math.floor(R() * ks.length)]; p.at[k]++; const o0 = p.ovr; fitAttrs(p, o0); n++; } }
+      if (L === 'disc' && p.per && p.per.pro < 20 && R() < 0.6) p.per.pro++;
+    }
+    if (n) S.news.unshift(`🏋️ Offseason program: ${n} players trained toward your ${philOpt('roster')[0].replace(/^\S+ /, '').toLowerCase()} identity.`);
+  }
+  function philWeek(mg, res) { // leadership style, week to week
+    if (!philHC() || !S.roster) return; const L = phil().lead;
+    for (const q of S.roster) { const t = q.per ? q.per.tmp : 11;
+      if (L === 'pc') q.m = clamp((q.m ?? 70) + 1, 5, 100);
+      else if (L === 'disc' && t <= 7) q.m = clamp((q.m ?? 70) - 1, 5, 100);
+      else if (L === 'fiery' && res === 'L') q.m = clamp((q.m ?? 70) + (t <= 7 ? 3 : 2), 5, 100);
+    }
+  }
+  function philTag(p, short) { const f = philScore(p); if (!philHC() || phil().roster === 'none' || Math.abs(f) < 0.6) return '';
+    const w = f >= 1.2 ? '🧬 your type' : f >= 0.6 ? '🧬 fits your identity' : f <= -1 ? '🧬 not your type' : '🧬 off your type';
+    return short ? ' · ' + w : `Identity: ${w} (${philOpt('roster')[0].replace(/^\S+ /, '')}). `; }
+  function philSet(ax, k) {
+    if (!PHIL[ax] || !PHIL[ax][2][k] || !philOn(ax)) return; const F = phil(); if (F[ax] === k) return; F[ax] = k;
+    if (ax === 'roster' || ax === 'lead') { if (S.rec) philInterest(S.rec.board); }
+    if (ax === 'lead' && S.phase !== 'offseason') for (const q of S.roster) q.m = clamp((q.m ?? 70) - 2, 5, 100); // a new style takes getting used to
+    S.news.unshift(`🧠 ${PHIL[ax][0].replace(/^\S+ /, '')}: ${PHIL[ax][2][k][0]}.`); save();
+  }
+  function philSummary() { // the plain-English version of what your choices do on game day
+    const P = philPlan() || {}, L = [];
+    L.push(P.fourth === 'aggr' ? 'goes for it on 4th and short most of the field' : P.fourth === 'safe' ? 'punts or kicks unless it\'s 4th and inches or the game is on the line' : 'goes for it on 4th and 1–2 past midfield');
+    L.push(P.two === 'aggr' ? 'goes for two early and often' : P.two === 'kick' ? 'kicks the extra point' : 'goes for two by the chart late');
+    L.push(P.tempo === 'fast' ? 'hurry-up tempo' : P.tempo === 'slow' ? 'milks the clock' : 'normal tempo');
+    if (P.lean) L.push(P.lean === 'run' ? 'leans on the run' : 'leans on the pass');
+    if (P.shots && P.shots >= 1.2) L.push('takes more deep shots'); else if (P.shots && P.shots <= 0.8) L.push('rarely throws deep');
+    if (P.pa) L.push('lots of play action'); if (P.quick) L.push('quick game and screens');
+    L.push(P.blitz === 'high' ? 'blitzes a lot' : P.blitz === 'low' ? 'rarely blitzes' : 'blitzes by down and distance');
+    if (P.shell) L.push('plays two-deep'); if (P.focus === 'run') L.push('loads the box against the run');
+    return L.join(' · ');
+  }
+  function philCard() {
+    const F = phil(), row = (ax) => { const [t, d, L] = PHIL[ax], on = philOn(ax), cur = L[F[ax]] || L[PHIL_DEF[ax]];
+      return `<div style="margin:8px 0 4px"><b>${t}</b>${on ? '' : ' <span class="hint">(the head coach\'s call)</span>'}<div class="hint">${esc(d)}</div><div class="schemes" style="margin-top:4px">${Object.entries(L).map(([k, o]) => `<button data-phil="${ax}:${k}" class="${k === F[ax] ? 'on' : ''}" ${on ? '' : 'disabled'} title="${esc(o[1])}">${esc(o[0])}</button>`).join('')}</div><div class="hint" style="margin-top:3px">${esc(cur[1])}</div></div>`; };
+    return `<details class="sec gm" style="margin-bottom:8px" ${S.philOpen ? 'open' : ''} data-philsec="1"><summary>🧠 Coaching philosophy · ${esc([philOpt('mind'), philOpt('off'), philOpt('def')].map((o) => o[0].replace(/^\S+ /, '')).join(' · '))}</summary>
+      <p class="hint">Your personality and philosophy decide the plays your team calls in every game you sim or play (when you call the plays yourself, the 🤖 and ⏩ buttons and your game plan use it too), who wants to play for you and what your players become.</p>
+      ${['mind', 'off', 'def', 'roster', 'lead'].map(row).join('')}
+      <p class="hint" style="margin-top:6px"><b>On game day your team:</b> ${esc(philSummary())}.</p></details>`;
   }
   // ---- inbox ----
   function mail(o) { if (careerDropMail(o)) return; S.inbox = S.inbox || []; S.mailN = (S.mailN || 0) + 1; S.inbox.unshift(Object.assign({ id: S.mailN, when: whenTxt(), read: false }, o)); if (S.inbox.length > 80) S.inbox.length = 80; }
@@ -5945,7 +6070,7 @@ const SimReplay = (() => {
         <div class="h3">💬 Talk to him</div>${talkMsg ? `<p><b>${esc(talkMsg)}</b></p>` : ''}<div style="display:flex;flex-wrap:wrap;gap:4px">${Object.entries(TALKS).map(([q, t]) => `<button class="btn" data-talk="${q}" style="padding:5px 9px">${t}</button>`).join('')}</div>
         <p class="hint">How he takes it depends on his personality, his role and his mood. One conversation per player per week.</p>`;
     } else if (S.rec && S.rec.board.includes(p) && p.st === 'open') {
-      h += `<p class="hint">${p.town ? esc(fromTxt(p)) + '. ' : ''}${p.hs ? esc(proxTag(p)) + '. ' : ''}${p.top ? 'Top schools: ' + esc(p.top.join(', ')) + ' (and you). ' : ''}Interest: you ${p.mi} · ${esc(p.ct)} ${p.ci}. Wants: ${esc(p.pref)}. Scheme fit: ${fitWord(recFit(p))} in your ${esc(schemeName(p))}; ${fitWord(recFit(p, p.ct)).replace(/^\S+ /, '')} in ${esc(nm(p.ct))}'s ${esc(schemeName(p, p.ct))}${p.pref === 'Scheme fit' ? ' (this matters most to him)' : ''}.</p><button class="btn" data-ra="scout:${p.id}" ${p.wk.scout || k >= 100 ? 'disabled' : ''}>🔍 Send a scout (5h)</button>`;
+      h += `<p class="hint">${p.town ? esc(fromTxt(p)) + '. ' : ''}${p.hs ? esc(proxTag(p)) + '. ' : ''}${p.top ? 'Top schools: ' + esc(p.top.join(', ')) + ' (and you). ' : ''}Interest: you ${p.mi} · ${esc(p.ct)} ${p.ci}. Wants: ${esc(p.pref)}. ${esc(philTag(p))}Scheme fit: ${fitWord(recFit(p))} in your ${esc(schemeName(p))}; ${fitWord(recFit(p, p.ct)).replace(/^\S+ /, '')} in ${esc(nm(p.ct))}'s ${esc(schemeName(p, p.ct))}${p.pref === 'Scheme fit' ? ' (this matters most to him)' : ''}.</p><button class="btn" data-ra="scout:${p.id}" ${p.wk.scout || k >= 100 ? 'disabled' : ''}>🔍 Send a scout (5h)</button>`;
     }
     return h + '</div>';
   }
@@ -5956,7 +6081,7 @@ const SimReplay = (() => {
     const pick = (side, list, cur, fam) => `<div class="gm"><b>${side === 'off' ? '🏈 Offense' : '🛡️ Defense'}: ${esc(list[cur].n)}</b><div class="hint" style="margin-top:4px">Familiarity ${Math.round(fam)}%</div>${meter2(fam)}<p class="hint">${esc(list[cur].d)} Right now: ${fitCount(side === 'off')}.</p>
       <div class="schemes">${Object.entries(list).map(([k, s]) => `<button data-sch="${side}:${k}" class="${k === cur ? 'on' : ''}">${esc(s.n)}</button>`).join('')}</div></div>`;
     const a = myStrength();
-    return `<p class="hint">Pick systems that suit your players. A switch costs familiarity (down to 35% in season, 70% in the offseason), which costs points until the team learns it; practice on basics speeds that up. Your offense rates ${a.off.toFixed(1)} and defense ${a.def.toFixed(1)} this week.</p>` +
+    return philCard() + `<p class="hint">Pick systems that suit your players. A switch costs familiarity (down to 35% in season, 70% in the offseason), which costs points until the team learns it; practice on basics speeds that up. Your offense rates ${a.off.toFixed(1)} and defense ${a.def.toFixed(1)} this week.</p>` +
       pick('off', OFF_S, S.tac.off, S.tac.fo) + pick('def', DEF_S, S.tac.def, S.tac.fd) + `<div class="h3">📋 Depth chart</div>` + depthUI();
   }
   function recTab() { const CR = classRanks(); return `<div class="hint" style="margin-bottom:6px"><b>📈 Class rank: No. ${CR.mine}</b> (${CR.pts} pts) · <b>${recCommits().length}/${S.rec.spots} commits</b> · ${hours() - S.rec.used}h left this week · 🔍 your scouting director rates ${sr('SD')}</div>` + recUI() + classUI(CR); }
@@ -5988,6 +6113,8 @@ const SimReplay = (() => {
     box.querySelectorAll('[data-cvgen]').forEach((b) => b.onclick = () => resumeOpen());
     box.querySelectorAll('[data-cfocus]').forEach((b) => b.onclick = () => { S.car.focus = b.dataset.cfocus; save(); render(); });
     box.querySelectorAll('[data-pipe]').forEach((b) => b.onclick = () => { recMsg = pipeVisit(b.dataset.pipe); render(); });
+    box.querySelectorAll('[data-phil]').forEach((b) => b.onclick = () => { const [ax, k] = b.dataset.phil.split(':'); S.philOpen = 1; philSet(ax, k); render(); });
+    box.querySelectorAll('[data-philsec]').forEach((d) => d.ontoggle = () => { S.philOpen = d.open ? 1 : 0; });
     box.querySelectorAll('[data-sch]').forEach((b) => b.onclick = () => { const [sd, k] = b.dataset.sch.split(':'); setScheme(sd, k); render(); });
     box.querySelectorAll('[data-sort]').forEach((b) => b.onclick = () => { sq.sort = b.dataset.sort; render(); });
     { const g = $('sqGrp'); if (g) g.onchange = () => { sq.grp = g.value; render(); }; }
@@ -6005,7 +6132,7 @@ const SimReplay = (() => {
       const lead = p.mi >= p.ci ? 'you' : p.ct, pct = (v) => Math.max(0, Math.min(100, v));
       const btns = p.st === 'me' && !p.signed ? commitBtns(p, homeNext) : p.st !== 'open' ? '' : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${p.off ? '' : `<button data-ra="offer:${p.id}">📩 Offer</button>`}<button data-ra="scout:${p.id}" ${p.wk.scout || know(p) >= 100 ? 'disabled' : ''}>🔍 Scout 5h</button><button data-ra="call:${p.id}" ${p.wk.call ? 'disabled' : ''}>📞 Call 5h</button><button data-ra="nil:${p.id}" ${p.wk.nil ? 'disabled' : ''}>${isAcad(S.team) ? '🎖️ Service pitch' : '💰 NIL pitch'} 10h</button>${homeNext && !p.vis ? `<button data-ra="visit:${p.id}">🏟️ Official visit 15h</button>` : ''}${homeNext && !p.uv ? `<button data-ra="unof:${p.id}">🎟️ Game-day visit 8h</button>` : ''}${contactPeriod() && !p.ih ? `<button data-ra="home:${p.id}">🏠 In-home visit 12h</button>` : ''}${p.off && !p.promise ? `<button data-ra="promise:${p.id}" title="Promise he'll start. Big boost, but if he isn't starting by midseason he'll be unhappy">🤝 Promise PT</button>` : ''}</div>`;
       return `<div class="pl${p.off && p.st === 'open' ? ' offd' : ''}" style="display:block;padding:6px 0"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="stars">${'★'.repeat(p.stars)}</span> <b>${esc(p.pos)}</b> <a class="pf" data-pf="${p.id}">${esc(p.n)}</a>${archTag(p)}${p.off && p.st === 'open' ? ' <span class="offtag">📩 OFFERED</span>' : ''}${p.rank ? ` <span class="hint">No. ${p.rank}</span>` : ''}<span class="o">${p.st === 'me' ? '✅ ' : ''}${ovrTxt(p)} ${potTxt(p)}</span></div>
-        ${p.st === 'open' ? `<div class="hint">${p.town ? esc(fromTxt(p)) + ' · ' : ''}${p.top && p.top.length ? 'considering ' + esc([S.team, ...p.top.filter((t) => t !== S.team)].slice(0, 4).join(', ')) + ' · ' : ''}${p.hs ? esc(proxTag(p).replace(/^📍 \w+ · /, '📍 ')) + ' · ' : ''}🔍 ${know(p)}% scouted · wants: ${esc(p.pref)} · ${fitWord(recFit(p))} for you ${p.off ? '' : ' · no offer yet'}${p.vis ? ' · visited' : ''}${p.promise ? ' · 🤝 promised PT' : ''}${p.gem ? ' · 💎 camp find' : ''}${pipeOf(p) ? ' · 🏫 pipeline school' : ''}${p.juco ? ' · 🚌 junior college transfer' : ''} · leader: ${esc(lead)}${predictions(p) ? ' · ' + predictions(p) : ''} · ask ${money(askRecruit(p))}${p.full ? ' · <b>your class is full at ' + esc(p.pos) + '</b>' : ''}</div>
+        ${p.st === 'open' ? `<div class="hint">${p.town ? esc(fromTxt(p)) + ' · ' : ''}${p.top && p.top.length ? 'considering ' + esc([S.team, ...p.top.filter((t) => t !== S.team)].slice(0, 4).join(', ')) + ' · ' : ''}${p.hs ? esc(proxTag(p).replace(/^📍 \w+ · /, '📍 ')) + ' · ' : ''}🔍 ${know(p)}% scouted · wants: ${esc(p.pref)} · ${fitWord(recFit(p))} for you${esc(philTag(p, 1))} ${p.off ? '' : ' · no offer yet'}${p.vis ? ' · visited' : ''}${p.promise ? ' · 🤝 promised PT' : ''}${p.gem ? ' · 💎 camp find' : ''}${pipeOf(p) ? ' · 🏫 pipeline school' : ''}${p.juco ? ' · 🚌 junior college transfer' : ''} · leader: ${esc(lead)}${predictions(p) ? ' · ' + predictions(p) : ''} · ask ${money(askRecruit(p))}${p.full ? ' · <b>your class is full at ' + esc(p.pos) + '</b>' : ''}</div>
         <div style="display:grid;grid-template-columns:52px 1fr 34px;gap:4px;align-items:center;font-size:11px"><span>You</span><div class="meter"><div style="width:${pct(p.mi)}%;background:var(--accent)"></div></div><span>${p.mi}</span><span>${esc(p.ct.length > 8 ? p.ct.slice(0, 8) + '…' : p.ct)}</span><div class="meter"><div style="width:${pct(p.ci)}%;background:var(--muted)"></div></div><span>${p.ci}</span></div>` : ''}${btns}</div>`;
     };
     const pf = S.rec.pf || '', sb = S.rec.sb || 'best', NS = recNeeds(), gi = (g) => GROUPS.indexOf(g);
