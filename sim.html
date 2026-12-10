@@ -6406,6 +6406,20 @@ const SimReplay = (() => {
   function facesDecorate(root) { // a small face before every player link in the dynasty screens
     (root || box).querySelectorAll('a[data-pf]').forEach((a) => { if (a.previousElementSibling && a.previousElementSibling.classList && a.previousElementSibling.classList.contains('fcw')) return; const p = findAny(+a.dataset.pf); if (!p) return; a.insertAdjacentHTML('beforebegin', `<span class="fcw">${faceOf(p, 24)}</span>`); });
   }
+  function recStars(p) { // { s: stars, est: estimated? } for any player
+    if (p.stars) return { s: p.stars, est: 0 }; if (p.wo || p.pwo) return null;
+    if (p.rs0) return p.rs0;
+    const real = p.rl || (p.from && !p.town); let s0;
+    if (real) { const t = p.from || S.team, pr = TM(t) ? prestigeOf(t) : 50, r = seeded('stars:' + p.n + '|' + t);
+      const P = pr >= 88 ? [0.25, 0.56, 0.18] : pr >= 76 ? [0.1, 0.5, 0.37] : pr >= 64 ? [0.03, 0.3, 0.57] : pr >= 50 ? [0.01, 0.1, 0.62] : [0, 0.04, 0.52];
+      const x = r(); s0 = x < P[0] ? 5 : x < P[0] + P[1] ? 4 : x < P[0] + P[1] + P[2] ? 3 : 2;
+      const bb = p.bb || 0; if (bb && bb <= 50) s0 = Math.max(s0, r() < 0.5 ? 5 : 4); else if (bb && bb <= 150 && r() < 0.7) s0 = Math.max(s0, 4); else if (bb && s0 < 3) s0 = 3;
+      if (s0 < 5 && p.ovr >= 85 && r() < 0.25) s0++;
+      p.rs0 = { s: s0, est: 1 }; return p.rs0; }
+    if (p.pa != null) { s0 = p.pa >= 93 ? 4 : p.pa >= 84 ? 3 : 2; p.rs0 = { s: s0, est: 0 }; return p.rs0; }
+    return null;
+  }
+  const starRow = (p) => { const x = recStars(p); return x ? `<div class="arow"><span>Recruit rating${x.est ? ' (est.)' : ''}</span><span style="text-align:right"${x.est ? ' title="Estimated: the game has no recruiting history for this real player"' : ''}>${'★'.repeat(x.s)}${'☆'.repeat(Math.max(0, 5 - x.s))}${p.rank ? ` · No. ${p.rank} nationally` : ''}</span></div>` : ''; };
   function recProfileRows(p) { // your player's recruiting profile, kept after he signs
     const r = (k, v) => `<div class="arow"><span>${k}</span><span style="text-align:right">${v}</span></div>`; let h = '';
     if (p.wo) h += r('How he got here', 'Preferred walk-on');
@@ -6417,7 +6431,7 @@ const SimReplay = (() => {
       if (T.pay || p.pay) h += r('NIL deal to sign', money(T.pay || p.pay));
       const B = T.bid || p.bid; if (B && B.t) h += r('Turned down', `${esc(B.t)}'s collective (${money(B.amt)})`); }
     else if (p.stars || p.real || (p.top && p.top.length)) h += r('How he got here', 'High school signee');
-    if (p.stars) h += r('Recruit rating', `${'★'.repeat(p.stars)}${'☆'.repeat(Math.max(0, 5 - p.stars))}${p.rank ? ` · No. ${p.rank} nationally` : ''}`);
+    h += starRow(p); // every player: real stars, or an estimate for real players we have no history for
     const others = (p.top || []).filter((t) => t !== S.team);
     if (others.length) h += r(p.tr ? 'Other schools after him' : 'Also considered', esc(others.join(', ')));
     if (p.ct && p.ct !== S.team && !others.includes(p.ct)) h += r('Main rival for him', esc(p.ct));
@@ -6430,7 +6444,7 @@ const SimReplay = (() => {
     genExtra(p); const mine = isMine(p), k = know(p), fl = fitLab(p), keyA = new Set(((OFFP.has(p.pos) ? offS() : defS()).key[p.pos]) || []);
     let h = `<div class="gm"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="fcbig">${faceOf(p, 72)}</span><div><div class="big">${esc(p.n)}</div><div class="hint">${esc(p.pos)}${p.num ? ' · #' + esc(p.num) : ''}${p.h ? ` · ${Math.floor(p.h / 12)}'${p.h % 12}" ${p.w} lbs` : ''}${archTxt(p) ? ' · <b>' + esc(archTxt(p)) + '</b>' : ''}${p.from ? ' · from ' + esc(p.from) : ''}${isMine(p) && p.town ? ' · ' + esc(p.town) + ', ' + esc(p.hs) : ''} · ${mine ? esc(clsText(p)) : p.tr ? 'Transfer' : 'High school recruit'}${p.stars ? ' · ' + '★'.repeat(p.stars) + ' recruit' : ''}${p.rank ? ' · No. ' + p.rank + ' nationally' : ''}</div></div></div><button class="btn" data-close="1" style="padding:4px 10px">✕</button></div>
       <div class="pgrid"><div><div class="hint">Overall</div><b style="font-size:20px">${mine ? p.ovr : ovrTxt(p)}</b></div><div><div class="hint">Ability</div>${starTxt(caStars(p))}</div><div><div class="hint">Potential</div>${potTxt(p)}</div><div><div class="hint">Scheme fit</div>${fl[0]} ${fl[1]}</div></div>
-      ${p.town || (mine && recProfileRows(p)) ? `<div class="h3">🏠 Background</div><div class="attrs">${p.town ? `<div class="arow"><span>Hometown</span><span>${esc(p.town)}, ${esc(p.hs)}</span></div><div class="arow"><span>High school</span><span>${esc(p.hsch || '—')}</span></div>` : ''}${p.town && p.hs && S.team ? `<div class="arow"><span>From campus</span><span>${esc(proxTag(p).replace(/^📍 \w+ · /, ''))}${(() => { const d = stDist(stOf(S.team), p.hs); return d > 0 ? ` (~${Math.round(d / 50) * 50} mi)` : ''; })()}</span></div>` : ''}${!mine && p.top && p.top.length ? `<div class="arow"><span>Top schools</span><span style="text-align:right">${esc(p.top.join(', '))}</span></div>` : ''}${!mine && p.ct && S.rec && S.rec.board.includes(p) ? `<div class="arow"><span>Leader</span><span>${p.st === 'me' ? 'you (committed)' : p.st === 'other' ? esc(nm(p.ct)) + ' (committed)' : esc(p.mi >= p.ci ? 'you' : nm(p.ct))}</span></div>` : ''}${mine ? recProfileRows(p) : ''}</div>${p.made ? '<p class="hint">Hometown and high school are made up for the game (real recruits are listed by name, position and ranking only).</p>' : ''}` : ''}
+      ${p.town || (mine && recProfileRows(p)) || (!mine && p.tr && starRow(p)) ? `<div class="h3">🏠 Background</div><div class="attrs">${p.town ? `<div class="arow"><span>Hometown</span><span>${esc(p.town)}, ${esc(p.hs)}</span></div><div class="arow"><span>High school</span><span>${esc(p.hsch || '—')}</span></div>` : ''}${p.town && p.hs && S.team ? `<div class="arow"><span>From campus</span><span>${esc(proxTag(p).replace(/^📍 \w+ · /, ''))}${(() => { const d = stDist(stOf(S.team), p.hs); return d > 0 ? ` (~${Math.round(d / 50) * 50} mi)` : ''; })()}</span></div>` : ''}${!mine && p.top && p.top.length ? `<div class="arow"><span>Top schools</span><span style="text-align:right">${esc(p.top.join(', '))}</span></div>` : ''}${!mine && p.ct && S.rec && S.rec.board.includes(p) ? `<div class="arow"><span>Leader</span><span>${p.st === 'me' ? 'you (committed)' : p.st === 'other' ? esc(nm(p.ct)) + ' (committed)' : esc(p.mi >= p.ci ? 'you' : nm(p.ct))}</span></div>` : ''}${mine ? recProfileRows(p) : p.tr ? starRow(p) : ''}</div>${p.made ? '<p class="hint">Hometown and high school are made up for the game (real recruits are listed by name, position and ranking only).</p>' : ''}` : ''}
       ${archOf(p) ? `<p class="hint">🧬 <b>${esc(archOf(p).n)}</b>: ${esc(archOf(p).d)}</p>` : ''}${mine ? '' : `<p class="hint">🔍 Scouted ${k}%. ${k < 100 ? 'Ranges narrow as your scouts see more of him.' : ''}</p>`}
       <div class="h3">Attributes</div><div class="attrs">${Object.keys(POS_ATTR[p.pos]).sort((a, b) => POS_ATTR[p.pos][b] - POS_ATTR[p.pos][a]).map((a) => { const t = mine ? String(p.at[a]) : attrTxt(p, a), v = +t.split('-')[0]; return `<div class="arow"><span>${keyA.has(a) ? '🔑 ' : ''}${ATTR_LAB[a]}</span><span class="av ${mine || k >= 100 ? acol(p.at[a]) : acol(v)}">${t}</span></div>`; }).join('')}</div>
       <p class="hint">Attributes run 1-20. 🔑 marks what your ${OFFP.has(p.pos) ? esc(offS().n) : esc(defS().n)} asks of a ${esc(p.pos)}.</p>
