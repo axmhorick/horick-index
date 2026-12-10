@@ -3306,6 +3306,7 @@ const SimReplay = (() => {
       if (cache[year]) return cache[year].W.map((wk) => wk.map((g) => ({ a: g.a, h: g.h, n: !!g.n, res: null })));
       const y = year - Y.year, r = rng(hash('season' + year)), games = [], used = new Set();
       const push = (g, pref) => { used.add(key(g.a, g.h)); games.push(Object.assign(g, { pref })); };
+      used.add(key('Army', 'Navy')); // Army–Navy is its own week in December (armyNavySet), not a regular-season game
       for (const g of protGames) { const fl = y % 2 && !g.n; push({ a: fl ? g.h : g.a, h: fl ? g.a : g.h, n: g.n, pin: true, conf: isConf(g.a, g.h) }, [g.w]); }
       for (const c of Object.keys(confN)) for (const g0 of leagueGames(c, y)) { const g = Object.assign({}, g0); if (used.has(key(g.a, g.h))) continue; const ca = confWk[g.a] || new Set(), ch = confWk[g.h] || new Set(); push(g, [...ca].filter((w) => ch.has(w)).concat([...ca, ...ch])); }
       const pool = {}; for (const [t, L] of Object.entries(ncSlots)) for (const s of L) (pool[s.kind] = pool[s.kind] || []).push(Object.assign({ t }, s));
@@ -4476,7 +4477,21 @@ const SimReplay = (() => {
       S.post.bowl = { a: opp, h: S.team, n: true, res: null, label: '🏈 ' + pickOne(BOWLS) }; realBowl();
     }
     S.news.unshift(`🎟️ Playoff field set: ${field.map((t, i) => `(${i + 1}) ${t}`).join(', ')}.`);
-    if (S.inbox) selectionMail(); bowlSeason();
+    if (S.inbox) selectionMail(); bowlSeason(); try { armyNavySet(); } catch (e) { console.error(e); }
+  }
+  function armyNavySet() { // ⚔️ Army–Navy week, between championship week and the playoff
+    if (!S.teams.Army || !S.teams.Navy || !S.post || S.post.an) return;
+    const met = (S.sched || []).some((wk) => wk.some((g) => (g.a === 'Army' && g.h === 'Navy') || (g.a === 'Navy' && g.h === 'Army'))) || (S.post.ccg || []).some((g) => [g.a, g.h].includes('Army') && [g.a, g.h].includes('Navy'));
+    if (met) return;
+    const odd = S.year % 2 === 1; S.post.an = { a: odd ? 'Army' : 'Navy', h: odd ? 'Navy' : 'Army', n: true, conf: false, res: null, label: '⚔️ Army–Navy Game' };
+    S.news.unshift(`⚔️ Army–Navy week: ${S.post.an.a} vs. ${S.post.an.h} before the playoff begins.`);
+  }
+  function armyNavyAfter() { // the win can make Army or Navy bowl eligible
+    const P = S.post, T = TM(S.team); if (!P || P.bowl || !['Army', 'Navy'].includes(S.team) || P.field.includes(S.team) || T.w < 6) return;
+    const order = committee(), pool = order.filter((t) => !P.field.includes(t) && t !== S.team && TM(t) && TM(t).w >= 6);
+    const opp = pickOne(pool.slice(-25, -10).length ? pool.slice(-25, -10) : pool.slice(-10)) || pickOne(order.filter((t) => t !== S.team).slice(40, 60));
+    P.bowl = { a: opp, h: S.team, n: true, res: null, label: '🏈 ' + pickOne(['Armed Forces Bowl', 'Military Bowl', 'Liberty Bowl', 'Independence Bowl']) };
+    try { realBowl(); } catch (e) {} S.news.unshift(`🏈 Bowl eligible! ${S.team} accepts a bid to the ${P.bowl.label.replace('🏈 ', '')}.`);
   }
   function nextRound() {
     const rs = S.post.rounds, last = rs[rs.length - 1], win = (g) => (g.res[1] > g.res[0] ? g.h : g.a), f = S.post.field, sd = S.post.seed;
@@ -4490,12 +4505,14 @@ const SimReplay = (() => {
   function currentGames() { // the games of the current step
     if (S.phase === 'regular') return S.sched[S.wi];
     if (S.phase === 'ccg') return S.post.ccg;
+    if (S.phase === 'playoff' && S.post.an && !S.post.an.res) return [S.post.an]; // Army–Navy week comes first
     if (S.phase === 'playoff') { const r = S.post.rounds[S.post.rounds.length - 1]; const g = r.games.slice(); if (S.post.bowl && !S.post.bowl.res && S.post.rounds.length === 1) g.push(S.post.bowl); return g; }
     return [];
   }
   function stepLabel() {
     if (S.phase === 'regular') return `Week ${Y.labels[S.wi] ?? S.wi}`;
     if (S.phase === 'ccg') return 'Championship week';
+    if (S.phase === 'playoff' && S.post.an && !S.post.an.res) return 'Army–Navy week';
     if (S.phase === 'playoff') return S.post.rounds[S.post.rounds.length - 1].name + (S.post.bowl && S.post.rounds.length === 1 && !S.post.bowl.res ? ' · bowl season' : '');
     return '';
   }
@@ -4534,6 +4551,7 @@ const SimReplay = (() => {
     progWeek(mg, myRes);
     if (S.phase === 'regular') { S.wi++; if (S.wi >= S.sched.length) startCCG(); }
     else if (S.phase === 'ccg') { finishCCG(); finalizeAwards(); selectField(); }
+    else if (S.phase === 'playoff' && S.post.an && S.post.an.res && !S.post.anDone) { S.post.anDone = 1; armyNavyAfter(); } // Army–Navy week done: the playoff is next
     else if (S.phase === 'playoff') { if (!nextRound()) endSeason(); }
     save();
   }
@@ -6457,7 +6475,7 @@ const SimReplay = (() => {
   function schedTable() {
     let rows = '';
     S.sched.forEach((wk, i) => { const g = myGame(wk); if (!g) return; const L = gameLine(g); rows += `<tr class="${i === S.wi && S.phase === 'regular' ? 'me' : ''}"><td>${Y.labels[i] ?? i}</td><td>${esc((g.n ? 'vs ' : g.h === S.team ? 'vs ' : '@ ') + lab(L.opp))}${g.conf ? '' : ' <span class="hint">(non-conf)</span>'}</td><td>${g.res ? resText(g) + boxBtn(g) : '<span class="hint">' + esc(L.proj.split(' · ')[1]) + '</span>'}</td></tr>`; });
-    if (S.post) { for (const g of [...(S.post.ccg || []), ...((S.post.rounds || []).flatMap((r) => r.games)), ...(S.post.bowl ? [S.post.bowl] : [])]) if (g.a === S.team || g.h === S.team) rows += `<tr><td>Post</td><td>${esc(g.label)} vs ${esc(lab(g.h === S.team ? g.a : g.h))}</td><td>${g.res ? resText(g) + boxBtn(g) : 'upcoming'}</td></tr>`; }
+    if (S.post) { for (const g of [...(S.post.ccg || []), ...(S.post.an ? [S.post.an] : []), ...((S.post.rounds || []).flatMap((r) => r.games)), ...(S.post.bowl ? [S.post.bowl] : [])]) if (g.a === S.team || g.h === S.team) rows += `<tr><td>Post</td><td>${esc(g.label)} vs ${esc(lab(g.h === S.team ? g.a : g.h))}</td><td>${g.res ? resText(g) + boxBtn(g) : 'upcoming'}</td></tr>`; }
     return `<table><tr><th>Wk</th><th>Opponent</th><th>Result</th></tr>${rows}</table>`;
   }
   function top25() { return `<table><tr><th>#</th><th>Team</th><th>Rec</th><th class="n">Rating</th></tr>${top(25).map((t, i) => `<tr class="${t === S.team ? 'me' : ''}"><td>${i + 1}</td><td>${esc(t)}</td><td>${recStr(t)}</td><td class="n">${rating(t).toFixed(1)}</td></tr>`).join('')}</table><p class="hint">Ranked by rating plus wins and losses. Ratings move every week with how teams play against expectations.</p>`; }
@@ -6465,6 +6483,7 @@ const SimReplay = (() => {
   function bracket() {
     const P = S.post; let h = `<p class="hint">Seeds: ${P.field.map((t, i) => `(${i + 1}) ${esc(t)}`).join(' · ')}</p>`;
     for (const r of P.rounds) h += `<div class="grp"><b>${esc(r.name)}</b>${r.games.map((g) => `<div class="pl">${esc(g.a)} vs ${esc(g.h)}<span class="o">${g.res ? `${g.res[0]}-${g.res[1]}` : ''}</span></div>`).join('')}</div>`;
+    if (P.an) h += `<div class="grp"><b>${esc(P.an.label)}</b><div class="pl">${esc(P.an.a)} vs ${esc(P.an.h)}<span class="o">${P.an.res ? `${P.an.res[0]}-${P.an.res[1]}` : ''}</span></div></div>`;
     if (P.bowl) h += `<div class="grp"><b>${esc(P.bowl.label)}</b><div class="pl">${esc(P.bowl.a)} vs ${esc(P.bowl.h)}<span class="o">${P.bowl.res ? `${P.bowl.res[0]}-${P.bowl.res[1]}` : ''}</span></div></div>`;
     return h;
   }
