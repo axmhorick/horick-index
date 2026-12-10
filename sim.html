@@ -3763,7 +3763,7 @@ const SimReplay = (() => {
   }
   // ---- December: your review, the job market, the head coach's fate ----
   function careerReview() {
-    const rv = S.review; if (rv.car) return rv.car;
+    const rv = S.review; if (rv.car) { try { if (!rv.car.hv && isCareer()) carHotTop(rv.car); } catch (e) { console.error(e); } return rv.car; }
     const C = S.car, T = TM(S.team), P = S.post, lines = []; let d = 0;
     const add = (v, t) => { v = Math.round(v * 10) / 10; d += v; lines.push(`${v >= 0 ? '+' : ''}${v} ${t}`); };
     add(clamp((T.w - S.ad.goals[0].n) * 1.2 + (P.champs.includes(S.team) ? 3 : 0) + (P.field.includes(S.team) ? 3 : 0) + (P.champion === S.team ? 4 : 0), -6, 10), `team season (${T.w}-${T.l}, ${rv.result})`);
@@ -3773,6 +3773,7 @@ const SimReplay = (() => {
     careerRevExtras(add);
     if (C.role !== 'POS' && C.role !== 'ST') { const r = sideRank(carSide()); if (r) add(clamp((r.n / 3 - r.rk) / 8, -6, 7), `your ${carSide() === 'off' ? 'offense' : 'defense'} ranked No. ${r.rk} nationally`); }
     const com = S.rec ? S.rec.board.filter((p) => p.st === 'me' && careerOwnsP(p)) : []; if (com.length) add(Math.min(5, com.reduce((t, p) => t + (p.stars >= 5 ? 1.5 : p.stars === 4 ? 0.8 : 0.3), 0)), `${com.length} commit${com.length > 1 ? 's' : ''} at your positions`);
+    try { C.hot = carHot(); if (C.hot >= 0.35) add(Math.round(C.hot * 80) / 10, 'a hot name in coaching after this season'); } catch (e) { C.hot = 0; }
     add(1.5, 'another year of experience');
     const rep0 = C.rep; C.rep = clamp(Math.round(C.rep + d), 0, 100);
     try { carConnLog(); } catch (e) {} // remember who you worked with (connections for future jobs)
@@ -3783,19 +3784,48 @@ const SimReplay = (() => {
     if (leaves) {
       { const trust0 = C.trust ?? 50, boss0 = C.hc; if (leaves === 'hired' && boss0) { const myP0 = prestige(), L = Object.keys(S.teams).filter((t) => t !== S.team && prestigeOf(t) >= myP0 + 8 && prestigeOf(t) <= myP0 + 35); bossDest = L.length ? pickOne(L) : null;
         if (bossDest) { S.hcx = S.hcx || {}; S.hcx[bossDest] = Object.assign({}, S.hcx[bossDest] || {}, { n: boss0, from: S.team, yr: S.year });
-          const pInv = clamp(0.95 * Math.pow(Math.max(0, (trust0 - 45) / 55), 1.25), 0, 0.95);
+          const pInv = clamp(0.95 * Math.pow(Math.max(0, (trust0 - 45) / 55), 1.25) + (C.hot || 0) * (trust0 >= 40 ? 0.55 : 0.2), 0, 0.95);
           if (R() < pInv) { const up = C.role === 'POS' && trust0 >= 85 && C.rep >= 50 && R() < 0.5; C._inv = { team: bossDest, role: up ? (OFFG.includes(C.grp) ? 'OC' : 'DC') : C.role, grp: up ? null : C.grp, inv: 1, boss: boss0, why: `${boss0} wants you on his new staff at ${bossDest}${up ? ', as his coordinator' : ''}` }; } } } }
       const old = C.hc, pool = Object.keys(S.teams).filter((t) => t !== S.team && RS[t] && RS[t].st && RS[t].st.some((x) => x[2].includes('OC') || x[2].includes('DC'))), src = pool.length ? pickOne(pool) : null, e = src ? RS[src].st.find((x) => x[2].includes('OC') || x[2].includes('DC')) : null;
       C.hc = e ? e[0] : fakeName(); S.ad.sec = 60; C.trust = 45; // a new boss doesn't know you yet
-      const keep = R() < clamp(0.25 + C.rep / 140 - (C.role === 'POS' ? 0 : 0.08), 0.1, 0.9);
+      const keep = R() < clamp(0.25 + C.rep / 140 - (C.role === 'POS' ? 0 : 0.08) + (C.hot || 0) * 0.45, 0.1, 0.92);
       out = !keep;
       hcNews = `${old} ${leaves === 'fired' ? 'was fired' : bossDest ? 'left to become head coach at ' + bossDest : 'left for a bigger job'}. The new head coach is ${C.hc}${e ? `, ${e[1].toLowerCase()} at ${src}` : ''}. ${keep ? 'He is keeping you on staff.' : 'He is bringing in his own staff: you need a new job.'}`.replace(/\.\. /g, '. ');
       S.news.unshift(`🧢 ${S.team}: ${hcNews}`);
     }
-    const offers = careerOffers(out); if (C._inv) { offers.unshift(C._inv); C._inv = null; offers.splice(4); }
-    rv.car = { rep0, rep: C.rep, lines, hcNews, out, offers };
+    const offers = careerOffers(out); if (C._inv) { offers.unshift(C._inv); C._inv = null; offers.splice((C.hot || 0) >= 0.55 ? 6 : 5); }
+    rv.car = { rep0, rep: C.rep, lines, hcNews, out, offers, hv: 1 };
     C.hist.unshift({ year: S.year, team: S.team, role: roleTxt(), rep: C.rep, rec: `${T.w}-${T.l}` });
     save(); return rv.car;
+  }
+  function carHot() { // how hot a name you are after this season, 0..1
+    const C = S.car, T = TM(S.team) || { w: 0, l: 0 }, P = S.post || {}; let u = 0;
+    if (C.role !== 'POS' && C.role !== 'ST') { const r = sideRank(carSide()); if (r) u = clamp((r.n * 0.12 - (r.rk - 1)) / (r.n * 0.12), 0, 1); }
+    else { const hon = S.roster.filter((p) => careerOwns(p.pos) && (p.hon || []).some((x) => x.startsWith(String(S.year)))).length; u = clamp(hon / 3, 0, 1) * 0.8; }
+    const inF = (P.field || []).includes(S.team), tg = !!((P.rounds || [])[3] && P.rounds[3].games.some((g) => g.a === S.team || g.h === S.team));
+    const team = clamp((T.w - 8) / 5, 0, 1) * 0.35 + (inF ? 0.2 : 0) + (tg ? 0.25 : 0) + (P.champion === S.team ? 0.2 : 0) + ((P.champs || []).includes(S.team) ? 0.1 : 0);
+    return Math.round(clamp(0.55 * u + 0.6 * team, 0, 1) * 100) / 100;
+  }
+  function carHotList(H, skip) { // the calls a hot name gets: same level or up, and head jobs sooner
+    const C = S.car, L = []; if (!(H >= 0.35) || C.role === 'ST') return L;
+    const myP = prestige(), big = (t) => P4.has(confOf(t)) || t === 'Notre Dame', T = Object.keys(S.teams).filter((t) => t !== S.team && !(skip && skip.has(t)));
+    const near = (lo, hi, f) => T.filter((t) => { const p = prestigeOf(t); return p >= lo && p <= hi && !L.some((o) => o.team === t) && (!f || f(t)); });
+    const take = (A, mk) => { if (A.length) L.push(mk(pickOne(A))); };
+    const side = C.role === 'POS' ? PGRP[C.grp].toLowerCase() + ' room' : C.role === 'OC' ? 'offense' : 'defense', sr = C.role !== 'POS' ? sideRank(carSide()) : null;
+    const why = sr ? `hot name: your ${side} ranked No. ${sr.rk} in the country` : `hot name: your ${side} was one of the best around`;
+    const lvlOk = (t) => big(t) || !big(S.team), n = H >= 0.75 ? 3 : H >= 0.55 ? 2 : 1;
+    for (let i = 0; i < n; i++) { let A = near(myP - 6, myP + 18, lvlOk); if (!A.length) A = near(myP - 15, myP + 25, lvlOk); take(A, (t) => C.role === 'POS' ? { team: t, role: 'POS', grp: C.grp, hot: why } : { team: t, role: C.role, hot: why }); }
+    if (C.role === 'OC' || C.role === 'DC') { const rH = C.rep + H * 14;
+      if (H >= 0.55 && rH >= 66) take(near(45, 74, (t) => !big(t)), (t) => ({ team: t, role: 'HC', hot: why }));
+      if (H >= 0.75 && rH >= 76) take(near(40, 25 + rH * 0.6, big), (t) => ({ team: t, role: 'HC', hot: why })); }
+    return L;
+  }
+  function carHotTop(cr) { // a save already sitting in December: add the hot calls once
+    cr.hv = 1; if (S.phase !== 'review' || !S.post) return; const C = S.car; if (C.hot == null) C.hot = carHot();
+    const H = C.hot, L = carHotList(H, new Set(cr.offers.map((o) => o.team))); if (!L.length) return;
+    const myP = prestige(); let rest = cr.offers.filter((o) => o.inv || o.why || o.role === 'HC' || !(H >= 0.55) || prestigeOf(o.team) >= myP - 20);
+    const inv = rest.filter((o) => o.inv); rest = rest.filter((o) => !o.inv);
+    cr.offers = [...inv, ...L, ...rest].slice(0, H >= 0.55 ? 6 : 5); save();
   }
   function carConnLog() {
     const C = S.car; C.bossLog = C.bossLog || []; C.mates = C.mates || [];
@@ -3873,6 +3903,9 @@ const SimReplay = (() => {
       if (out) take(near(myP - 30, myP - 5), (t) => ({ team: t, role: C.role }));
     }
     if (out && !out2.length) out2.push({ team: pickOne(T.filter((t) => !P4.has(confOf(t)))), role: C.role, grp: C.grp });
+    { const H = C.hot || 0, hot = carHotList(H); if (hot.length) { // a hot name: the big calls come first, no stepping down
+        const rest = out2.filter((o) => !hot.some((h) => h.team === o.team) && (o.why || o.role === 'HC' || !(H >= 0.55) || prestigeOf(o.team) >= myP - 20));
+        return [...hot, ...rest].slice(0, H >= 0.55 ? 5 : 4); } }
     return out2.slice(0, 4);
   }
   const offerTxt = (o) => o.role === 'HC' ? `Head coach at ${o.team}` : o.role === 'POS' ? `${PGRP[o.grp]} coach at ${o.team}` : `${STAFF_ROLES[o.role]} at ${o.team}`;
@@ -3891,7 +3924,7 @@ const SimReplay = (() => {
       <div class="gm"><b>🧗 Your year as ${esc(roleTxt())}</b>${cr.lines.map((l) => `<div>${esc(l)}</div>`).join('')}<div class="hint" style="margin:6px 0 2px">Reputation: ${cr.rep0} → ${cr.rep}</div>${meter2(cr.rep)}</div>`;
     if (cr.hcNews) h += `<div class="gm"><b>🧢 Head coach news</b><p>${esc(cr.hcNews)}</p></div>`;
     h += careerRetentionUI();
-    h += `<div class="gm"><b>📞 The job market</b>${cr.offers.length ? cr.offers.map((o, i) => `<button class="btn${o.role === 'HC' ? ' primary' : ''}" data-cjob="${i}"${o.fail ? ' disabled' : ''} style="width:100%;margin:4px 0;text-align:left">${o.fail ? '❌' : '✍️'} ${esc(offerTxt(o))}${o.why ? ` <span class="hint">· 🤝 ${esc(o.why)}</span>` : ''} · ${money(jobSal(o.team, o.role))} <span class="hint">(${esc(confOf(o.team))}${o.fail ? ', went another direction' : ', interview'})</span></button>${jobLook(o.team, o.role, o.grp)}`).join('') : '<p class="hint">No calls this year. Keep building your name: develop players, win and recruit.</p>'}
+    h += `<div class="gm"><b>📞 The job market</b>${cr.offers.length ? cr.offers.map((o, i) => `<button class="btn${o.role === 'HC' ? ' primary' : ''}" data-cjob="${i}"${o.fail ? ' disabled' : ''} style="width:100%;margin:4px 0;text-align:left">${o.fail ? '❌' : '✍️'} ${esc(offerTxt(o))}${o.why ? ` <span class="hint">· 🤝 ${esc(o.why)}</span>` : ''}${o.hot ? ` <span class="hint">· 🔥 ${esc(o.hot)}</span>` : ''} · ${money(jobSal(o.team, o.role))} <span class="hint">(${esc(confOf(o.team))}${o.fail ? ', went another direction' : ', interview'})</span></button>${jobLook(o.team, o.role, o.grp)}`).join('') : '<p class="hint">No calls this year. Keep building your name: develop players, win and recruit.</p>'}
       ${cr.out ? '' : `<button class="btn" id="cStay" style="width:100%;margin-top:6px">🏠 Stay at ${esc(S.team)}</button>`}
       <p class="hint">Every job starts with an interview. Bigger position jobs come first, then coordinator jobs (often at a smaller school), then Group of 5 head coaching jobs, then the Power 4. Take a head coaching job and you run the whole program from then on.</p></div>`;
     if (C.hist.length > 1) h += `<details class="sec"><summary>📜 Your coaching career</summary>${C.hist.map((x) => `<div class="pl"><span>${x.year} · ${esc(x.team)} · ${esc(x.role)}</span><span class="o">${esc(x.rec)} · ⭐${x.rep}</span></div>`).join('')}</details>`;
@@ -4177,7 +4210,7 @@ const SimReplay = (() => {
       const ans = IVQ.map((_, k) => { const x = box.querySelector(`input[name=iv${k}]:checked`); return x ? +x.value : -1; });
       if (ans.some((x) => x < 0)) { alertMsg('Answer all three questions.'); return; }
       const hits = ans.filter((x, k) => x === pick(k)).length, up = o.role === 'HC' ? 0.12 : 0;
-      const pr = clamp(0.3 + hits * 0.17 + (S.car.rep - 60) / 90 + ((S.car.trust ?? 50) - 50) / 250 - up, 0.08, 0.95);
+      const pr = clamp(0.3 + hits * 0.17 + (S.car.rep - 60) / 90 + ((S.car.trust ?? 50) - 50) / 250 - up + (S.car.hot || 0) * 0.15, 0.08, 0.95);
       if (R() < pr) { resNote(`✍️ Hired: ${offerTxt(o)}`, o.team); S.news.unshift(`🗣️ ${S.coach} nailed the interview at ${o.team} (${hits} of 3 answers hit what they wanted).`); careerMove(o); startOffseason(); save(); render(); }
       else { o.fail = 1; S.news.unshift(`🗣️ ${o.team} went another direction after interviewing ${S.coach}.`); save(); render(); }
     };
