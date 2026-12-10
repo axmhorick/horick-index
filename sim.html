@@ -6307,7 +6307,7 @@ const SimReplay = (() => {
     function look(o) { // o: { key, name, st, town, weak, cls }
       const r = rngOf(hash(o.key || o.name || 'x')), g = pick(r, group(o.name, o.st, o.town, o.weak)), L = (a) => a[Math.floor(r() * a.length)];
       return { g, skin: L(TONE[g]), hair: L(HAIRC[g]), style: L(STYLE[g]), headW: 19 + r() * 4, headH: 24 + r() * 3.5, jaw: r(), brow: r(), eye: 2.2 + r() * 0.9, nose: r(), smile: r() - 0.35,
-        beard: (o.cls || 1) >= 2 && r() < (g === 'a' ? 0.12 : 0.34) ? L(['stubble', 'goatee', 'beard', 'mustache', 'stubble']) : '', ears: r() };
+        beard: ((bR) => bR < (g === 'a' ? 0.12 : 0.34) ? L(['stubble', 'goatee', 'beard', 'mustache', 'stubble']) : '')(r()), ears: r() }; // same draw every year: the face never changes
     }
     function svg(o, size, jersey, num) {
       const f = look(o), s = f.skin, d = shade(s, 0.82), hc = f.hair, cx = 50, cy = 47, W = f.headW, H = f.headH, top = cy - H;
@@ -6345,7 +6345,8 @@ const SimReplay = (() => {
   function faceOf(p, size) { // the face for a player object (your roster, recruits, portal) at a given pixel size
     if (!p) return ''; const real = p.rl || p.real || (p.from && !p.town);
     const team = isMine(p) ? S.team : p.from || null, col = team && D.teams[team] ? D.teams[team].color : '#5b6472'; // recruits wear a gray high school jersey
-    return FC.svg({ key: p.n + '|' + p.id, name: p.n, st: p.hs || (real ? stOf(isMine(p) ? S.team : p.from || S.team) : ''), town: p.town, weak: !p.hs, cls: p.cls }, size, col || '#5b6472', isMine(p) ? p.num : '');
+    if (!p.fk) { p.fk = p.n + '|' + p.id; p.fst = p.hs || (real ? stOf(isMine(p) ? S.team : p.from || S.team) : ''); } // drawn once, kept for good (transfers keep their face)
+    return FC.svg({ key: p.fk, name: p.n, st: p.fst, town: p.town, weak: !p.hs, cls: p.cls }, size, col || '#5b6472', isMine(p) ? p.num : '');
   }
   function facesDecorate(root) { // a small face before every player link in the dynasty screens
     (root || box).querySelectorAll('a[data-pf]').forEach((a) => { if (a.previousElementSibling && a.previousElementSibling.classList && a.previousElementSibling.classList.contains('fcw')) return; const p = findAny(+a.dataset.pf); if (!p) return; a.insertAdjacentHTML('beforebegin', `<span class="fcw">${faceOf(p, 24)}</span>`); });
