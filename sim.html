@@ -3754,6 +3754,7 @@ const SimReplay = (() => {
     const com = S.rec ? S.rec.board.filter((p) => p.st === 'me' && careerOwnsP(p)) : []; if (com.length) add(Math.min(5, com.reduce((t, p) => t + (p.stars >= 5 ? 1.5 : p.stars === 4 ? 0.8 : 0.3), 0)), `${com.length} commit${com.length > 1 ? 's' : ''} at your positions`);
     add(1.5, 'another year of experience');
     const rep0 = C.rep; C.rep = clamp(Math.round(C.rep + d), 0, 100);
+    try { carConnLog(); } catch (e) {} // remember who you worked with (connections for future jobs)
     // the head coach: fired, hired away or staying
     let hcNews = '', out = false;
     const TT = TM(S.team) || { w: 6 }; const leaves = rv.fired || (TT.w <= 4 && R() < 0.35) || (TT.w <= 6 && prestige() >= 75 && R() < 0.25) ? 'fired' : ((rv.sec >= 80 || TT.w >= 11) && R() < 0.22 ? 'hired' : null);
@@ -3770,6 +3771,21 @@ const SimReplay = (() => {
     C.hist.unshift({ year: S.year, team: S.team, role: roleTxt(), rep: C.rep, rec: `${T.w}-${T.l}` });
     save(); return rv.car;
   }
+  function carConnLog() {
+    const C = S.car; C.bossLog = C.bossLog || []; C.mates = C.mates || [];
+    if (C.hc && !C.bossLog.some((x) => x.n === C.hc && x.team === S.team)) C.bossLog.push({ n: C.hc, team: S.team, yr: S.year });
+    for (const x of Object.values((S.prog && S.prog.staff) || {})) if (x && x.n && !C.mates.some((m) => m.n === x.n)) C.mates.push({ n: x.n, team: S.team, yr: S.year });
+    if (C.mates.length > 300) C.mates.splice(0, C.mates.length - 300);
+  }
+  function carConn(t) { // why this school would call you: someone there knows you
+    const C = S.car; if (!C) return ''; const hc = hcOf(t);
+    const b = hc && (C.bossLog || []).find((x) => x.n === hc); if (b) return `${hc} was your head coach at ${b.team}`;
+    if (hc && hc === C.hc) return `${hc} is your head coach now`;
+    const m = hc && (C.mates || []).find((x) => x.n === hc); if (m) return `${hc} coached with you at ${m.team}`;
+    if (S.prof && S.prof.alma === t) return 'your alma mater';
+    const h = (C.hist || []).find((x) => x.team === t); if (h) return `you coached there in ${h.year}`;
+    return '';
+  }
   function careerOffers(out) {
     const C = S.car, rep = C.rep, myP = prestige(), T = Object.keys(S.teams).filter((t) => t !== S.team), out2 = [];
     const near = (lo, hi, f) => T.filter((t) => { const p = prestigeOf(t); return p >= lo && p <= hi && (!f || f(t)); });
@@ -3777,8 +3793,10 @@ const SimReplay = (() => {
     const sideK = C.role === 'POS' ? (OFFG.includes(C.grp) ? 'OC' : 'DC') : C.role;
     if (C.role === 'POS') {
       if (rep >= 38 || out) take(near(myP + (out ? -15 : 3), myP + 20), (t) => ({ team: t, role: 'POS', grp: C.grp }));
-      if (rep >= 50) take(near(myP - 30, myP - 2), (t) => ({ team: t, role: sideK }));
-      if (rep >= 62) take(near(myP - 10, myP + 10), (t) => ({ team: t, role: sideK }));
+      const lvl = (t) => (P4.has(confOf(t)) || t === 'Notre Dame' ? 2 : 1);
+      if (rep >= 50) take(near(myP - 30, myP - 8, (t) => lvl(t) <= lvl(S.team)), (t) => ({ team: t, role: sideK })); // a smaller program
+      if (rep >= 55 && R() < 0.55) take(T.filter((t) => prestigeOf(t) > myP - 8 && prestigeOf(t) <= myP + 25 && carConn(t)), (t) => ({ team: t, role: sideK, why: carConn(t) })); // same level or up: someone there knows you
+      if (rep >= 60 && (C.trust ?? 50) >= 65 && R() < 0.25 && !out) out2.push({ team: S.team, role: sideK, why: `promotion from within: ${C.hc} trusts you` });
       if (out) take(near(myP - 25, myP - 5), (t) => ({ team: t, role: 'POS', grp: C.grp }));
     } else {
       if (rep >= 55 || out) take(near(myP + (out ? -20 : 3), myP + 20), (t) => ({ team: t, role: C.role }));
@@ -3793,10 +3811,10 @@ const SimReplay = (() => {
   const offerTxt = (o) => o.role === 'HC' ? `Head coach at ${o.team}` : o.role === 'POS' ? `${PGRP[o.grp]} coach at ${o.team}` : `${STAFF_ROLES[o.role]} at ${o.team}`;
   function careerMove(o) {
     const C = S.car, from = S.team;
-    takeJob(o.team);
+    if (o.team !== from) takeJob(o.team); // a promotion keeps your school and roster
     if (o.role === 'HC') { C.role = 'HC'; C.grp = null; initContract(); S.news[0] = `🎉 ${S.coach} is the new head coach at ${o.team}. From ${from}'s staff to running a program.`; mail({ from: adFrom(), ic: '🎉', subj: 'Welcome, head coach', body: `You earned this. The program is yours now: recruiting, the staff, the budget and every play call.`, cat: 'ad' }); return; }
-    C.role = o.role; C.grp = o.role === 'POS' ? o.grp : null; C.hc = hcOf(o.team) || fakeName(); C.yrs = 0; C.focus = o.role === 'POS' ? 'tech' : 'plan';
-    S.news[0] = `✍️ ${S.coach} leaves ${from} to become ${roleTxt()} at ${o.team} under ${C.hc}.`;
+    C.role = o.role; C.grp = o.role === 'POS' ? o.grp : null; C.hc = o.team === from ? C.hc : (hcOf(o.team) || fakeName()); C.yrs = 0; C.focus = o.role === 'POS' ? 'tech' : 'plan';
+    if (o.team === from) S.news.unshift(`⬆️ ${C.hc} promotes ${S.coach} to ${roleTxt()} at ${o.team}${/\.$/.test(o.team) ? '' : '.'}`); else S.news[0] = `✍️ ${S.coach} leaves ${from} to become ${roleTxt()} at ${o.team} under ${C.hc}.`;
     initContract(); careerPlace(); S.news.unshift(`💵 Your new contract: ${money(S.contract.sal)} a year for ${S.contract.yrs} years.`);
   }
   function renderCareerReview() {
@@ -3805,7 +3823,7 @@ const SimReplay = (() => {
       <div class="gm"><b>🧗 Your year as ${esc(roleTxt())}</b>${cr.lines.map((l) => `<div>${esc(l)}</div>`).join('')}<div class="hint" style="margin:6px 0 2px">Reputation: ${cr.rep0} → ${cr.rep}</div>${meter2(cr.rep)}</div>`;
     if (cr.hcNews) h += `<div class="gm"><b>🧢 Head coach news</b><p>${esc(cr.hcNews)}</p></div>`;
     h += careerRetentionUI();
-    h += `<div class="gm"><b>📞 The job market</b>${cr.offers.length ? cr.offers.map((o, i) => `<button class="btn${o.role === 'HC' ? ' primary' : ''}" data-cjob="${i}"${o.fail ? ' disabled' : ''} style="width:100%;margin:4px 0;text-align:left">${o.fail ? '❌' : '✍️'} ${esc(offerTxt(o))} · ${money(jobSal(o.team, o.role))} <span class="hint">(${esc(confOf(o.team))}${o.fail ? ', went another direction' : ', interview'})</span></button>`).join('') : '<p class="hint">No calls this year. Keep building your name: develop players, win and recruit.</p>'}
+    h += `<div class="gm"><b>📞 The job market</b>${cr.offers.length ? cr.offers.map((o, i) => `<button class="btn${o.role === 'HC' ? ' primary' : ''}" data-cjob="${i}"${o.fail ? ' disabled' : ''} style="width:100%;margin:4px 0;text-align:left">${o.fail ? '❌' : '✍️'} ${esc(offerTxt(o))}${o.why ? ` <span class="hint">· 🤝 ${esc(o.why)}</span>` : ''} · ${money(jobSal(o.team, o.role))} <span class="hint">(${esc(confOf(o.team))}${o.fail ? ', went another direction' : ', interview'})</span></button>`).join('') : '<p class="hint">No calls this year. Keep building your name: develop players, win and recruit.</p>'}
       ${cr.out ? '' : `<button class="btn" id="cStay" style="width:100%;margin-top:6px">🏠 Stay at ${esc(S.team)}</button>`}
       <p class="hint">Every job starts with an interview. Bigger position jobs come first, then coordinator jobs (often at a smaller school), then Group of 5 head coaching jobs, then the Power 4. Take a head coaching job and you run the whole program from then on.</p></div>`;
     if (C.hist.length > 1) h += `<details class="sec"><summary>📜 Your coaching career</summary>${C.hist.map((x) => `<div class="pl"><span>${x.year} · ${esc(x.team)} · ${esc(x.role)}</span><span class="o">${esc(x.rec)} · ⭐${x.rep}</span></div>`).join('')}</details>`;
