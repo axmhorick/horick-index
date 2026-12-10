@@ -3184,7 +3184,8 @@ const SimReplay = (() => {
   function migrateOld() { // the single save from before slots existed becomes slot one
     try { const old = localStorage.getItem(KEY); if (!old) return; const st = JSON.parse(old); localStorage.removeItem(KEY); const keep = S; S = st; curId = null; save(); S = keep; curId = null; } catch (e) {}
   }
-  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); S.schedV = 2; markConf(); } curId = id; nextId = Math.max(1, S.nextId || 0, ...S.roster.map((p) => p.id + 1)); tab = 'home'; view = null; offTab = 'off'; return true; }
+  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf(); } if (S.phase === 'regular' && S.fill12 !== S.year) { try { fill12(S.sched, S.wi + 1); markConf(); } catch (e) { console.error(e); } S.fill12 = S.year; } // a season in progress: top up future weeks
+    curId = id; nextId = Math.max(1, S.nextId || 0, ...S.roster.map((p) => p.id + 1)); tab = 'home'; view = null; offTab = 'off'; return true; }
   function backup(id) {
     const st = id === curId && S ? S : loadSlot(id); if (!st) return;
     const blob = new Blob([JSON.stringify({ nniDynasty: 1, saved: new Date().toISOString(), state: st })], { type: 'application/json' });
@@ -3202,7 +3203,7 @@ const SimReplay = (() => {
     nextId = 1;
     const teams = {};
     for (const [n, t] of Object.entries(D.teams)) teams[n] = { off: t.off, def: t.def, base: t.rating, r: t.rating, w: 0, l: 0, cw: 0, cl: 0, pf: 0, pa: 0, color: t.color };
-    S = { v: 1, coach: coach || 'Coach', team, year: 2026, startYear: 2026, teams, roster: realRoster(team), order: {}, wi: 0, phase: 'regular', sched: buildSeason(false),
+    S = { v: 1, coach: coach || 'Coach', team, year: 2026, startYear: 2026, teams, roster: realRoster(team), order: {}, wi: 0, phase: 'regular', sched: fill12(buildSeason(false), 0),
       post: null, news: [], hist: [], career: { w: 0, l: 0, titles: 0, conf: 0, playoffs: 0 }, ad: null, offseason: null, nextId: 0 };
     syncAll(); initTac(); S.inbox = []; autoDepth(); S.base = rosterAvgs(); initProg(); setGoals(); initRec(); initAw(); initContract(); S.nextId = nextId; welcomeMail();
     S.news.unshift(`🧢 ${S.coach} takes over at ${team} for the ${S.year} season${hcOf(team) ? `, replacing ${hcOf(team)}` : ''}.`);
@@ -3370,6 +3371,26 @@ const SimReplay = (() => {
   }
   /*/SCHED*/
   const SCHED = makeScheduler(Y, CONF);
+  function fill12(W, fromW) { // every FBS team plays 12 regular-season games (Army and Navy 11 + Army–Navy)
+    if (!W || !W.length) return W; const FB = new Set(Object.values(CONF).flat()), n = {}, busy = {}, cfx = (t) => confOf(t);
+    W.forEach((wk, w) => wk.forEach((g) => { for (const t of [g.a, g.h]) { n[t] = (n[t] || 0) + 1; (busy[t] = busy[t] || new Set()).add(w); } }));
+    const target = (t) => (t === 'Army' || t === 'Navy' ? 11 : 12), short = [...FB].filter((t) => (n[t] || 0) < target(t));
+    if (!short.length) return W;
+    const fcs = [...new Set(Y.weeks.flat().flatMap(([a, h]) => [a, h]).filter((t) => !FB.has(t)))];
+    const free = (t, w) => !(busy[t] && busy[t].has(w)), met = (a, b) => W.some((wk) => wk.some((g) => (g.a === a && g.h === b) || (g.a === b && g.h === a)));
+    const add = (g, w) => { W[w].push(g); for (const t of [g.a, g.h]) { n[t] = (n[t] || 0) + 1; (busy[t] = busy[t] || new Set()).add(w); } };
+    const P4x = (t) => P4.has(cfx(t)) || t === 'Notre Dame';
+    for (const t of short) {
+      while ((n[t] || 0) < target(t)) {
+        const weeks = [...Array(W.length).keys()].filter((w) => w >= Math.max(1, fromW || 0) && w < W.length - 1 && free(t, w)); if (!weeks.length) break;
+        let done = false;
+        for (const w of weeks) { const o = short.find((x) => x !== t && (n[x] || 0) < target(x) && free(x, w) && cfx(x) !== cfx(t) && !met(t, x)); if (!o) continue;
+          const home = P4x(t) && !P4x(o) ? t : P4x(o) && !P4x(t) ? o : ((n[t] || 0) % 2 ? t : o); add({ a: home === t ? o : t, h: home, n: false, res: null, fill: 1 }, w); done = true; break; }
+        if (!done) add({ a: fcs.length ? fcs[Math.floor(R() * fcs.length)] : 'FCS opponent', h: t, n: false, res: null, fill: 1 }, weeks[Math.floor(weeks.length / 2)]);
+      }
+    }
+    return W;
+  }
   function buildSeason(flip) {
     return Y.weeks.map((wk) => wk.map(([a, h, n]) => { const sw = flip && !n; return { a: sw ? h : a, h: sw ? a : h, n: !!n, res: null }; }));
   }
@@ -4795,7 +4816,7 @@ const SimReplay = (() => {
     S.classPts = null; S.boxes = {}; S.boxN = 0; S.lure = null; S.apPrev = null; apCache = null; if (S.contract) { S.contract.yrs = Math.max(0, S.contract.yrs - 1); if (!S.contract.yrs) { S.contract.yrs = 2; S.news.unshift('📝 Your contract ran out; the AD renewed it for two years.'); } } S.year++; S.wi = 0; S.phase = 'regular'; S.post = null; S.offseason = null; S.review = null;
     if (S.prof) { const y0 = S.prof.ageY || S.year - 1; if (S.year > y0) { S.prof.age += S.year - y0; S.prof.ageY = S.year; if (S.prof.age % 10 === 0) S.news.unshift(`🎂 ${S.coach} turns ${S.prof.age}.`); if (S.prof.age >= 67 && !S.prof.retHint) { S.prof.retHint = 1; S.news.unshift(`🎣 At ${S.prof.age}, folks are asking ${S.coach} how much longer he'll coach.`); } } }
     if (S.contract && S.car && S.car.role !== 'HC') { const m = jobSal(); if (m > S.contract.sal) { S.contract.sal = m; S.news.unshift(`💵 Your salary goes up to ${money(m)} a year.`); } if (S.prog) careerPlace(); }
-    S.sched = S.year > Y.year ? SCHED.season(S.year) : buildSeason(false); S.schedV = 2; markConf();
+    S.sched = S.year > Y.year ? SCHED.season(S.year) : buildSeason(false); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf();
     { const B = budget(), pr = payroll(); if (S.prog && pr > B * 0.95) { const k = B * 0.95 / pr; for (const p of S.roster) p.pay = +((p.pay || 0) * k).toFixed(2); S.news.unshift('💵 Payroll was over budget: every deal was restructured to fit.'); } }
     if (S.prog) { S.prog.fat = 10; S.prog.lobbied = false; S.prog.press = null; S.prog.event = null; academicsCheck(); }
     syncAll(); if (!S.tac) initTac(); autoDepth(); S.inbox = S.inbox || []; battles('Fall camp'); S.base = rosterAvgs(); bossNewSeason(); careerNewSeason(); pwoNewSeason(); setGoals(); initRec(); initAw(); S.nextId = nextId; seasonMail();
