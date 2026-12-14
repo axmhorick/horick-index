@@ -15,3 +15,4 @@ All are safe to re-run.
 - fm.js + fm.css + sim_patch_fmui.py: Match centre (win %, matchups, squads, discipline, 4th downs, highlights) and the flag decision card
 - fx.js + sim_patch_fx.py: weather, night games, crowd size, refs, flags, chain gang, end-zone camera
 - hub.js + hub.css + sim_patch_hub.py: game hub layout (tabs, sticky scoreboard, wide-screen columns)
+- sheet.js + sheet.css + sim_patch_sheet.py: call sheet and full field
