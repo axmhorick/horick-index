@@ -20,3 +20,7 @@ All are safe to re-run.
 - pro.js/pro.css + sim_patch_proengine.py + sim_patch_pro.py: game-sim coaching tools (self-scout, scouting, crews, script, tempo, 2-pt/clock, EPA)
 - dynpro.js/dynpro.css + sim_patch_dynpro.py: Dynasty front office (projections, roster planner, hit rates, AN/GM, locker room, redshirts, install, bowl portal)
 - sim_patch_dock.py (dock.js, dock.css): pinned Break-the-huddle bar, 'Your call' jump button, Enter to snap, tabbed call sheet on phones (Dec 14)
+- sim_patch_saves.py (saves.js): Dynasty saves mirrored to IndexedDB with restore points, save codes, share-sheet backups, backup nudge (Dec 14)
+- sim_patch_modes.py (modes.js, modes.css): first-run Casual / Coordinator / Football Manager choice + guided first drive (Dec 14)
+- ship.sh now runs tools/split_sim.py: join before patching, split after. The public sim.html loads Dynasty from sim_dyn.js on demand; patch the joined page, never sim_dyn.js directly. The private sim stays in one encrypted file.
+- Balance: python3 tools/balance/balance_test.py --page sim.html --seasons 50 --jobs 2 (baseline: tools/balance/baseline_2026-12-14.json)

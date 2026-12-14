@@ -1,0 +1,28 @@
+/*MODES*/
+.md-pill{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border:1px solid var(--line,#334);border-radius:12px;font-size:13.5px;color:var(--muted,#9aa6b8)}
+.md-pill b{color:var(--fg,#eee)}
+.md-pill button{border:1px solid var(--line,#334);background:transparent;color:var(--fg,#eee);border-radius:999px;padding:5px 12px;font-weight:700;font-size:12.5px;cursor:pointer}
+#mdModal{position:fixed;inset:0;z-index:200;background:rgba(4,8,16,.78);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 12px calc(24px + env(safe-area-inset-bottom,0px))}
+#mdModal .md-box{max-width:760px;width:100%;background:#0f1726;border:1px solid rgba(255,210,74,.45);border-radius:18px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#mdModal h2{margin:0 0 4px;font-size:22px;letter-spacing:.02em}
+#mdModal .md-sub{margin:0 0 14px;color:var(--muted,#9aa6b8);font-size:14px}
+.md-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:700px){.md-grid{grid-template-columns:1fr}}
+.md-card{text-align:left;border:1px solid var(--line,#334);background:rgba(255,255,255,.03);color:var(--fg,#eee);border-radius:14px;padding:14px;cursor:pointer;font:inherit}
+.md-card:hover,.md-card:focus-visible{border-color:#ffd24a;outline:none}
+.md-card.on{border-color:#ffd24a;background:rgba(255,210,74,.08)}
+.md-card .t{font-weight:800;font-size:17px;margin-bottom:4px}
+.md-card .d{font-size:13px;color:var(--muted,#9aa6b8);line-height:1.4}
+.md-card ul{margin:8px 0 0 16px;padding:0;font-size:12.5px;color:var(--muted,#9aa6b8)}
+.md-foot{margin:12px 0 0;font-size:12.5px;color:var(--muted,#9aa6b8)}
+body.m-casual #proFlag,body.m-casual #gdPanel,body.m-casual #fmCard,body.m-casual .pro-tempo,body.m-casual #planBtn{display:none!important}
+body.m-coord #fmCard{display:none!important}
+#tourTip{position:fixed;z-index:190;max-width:320px;background:#ffd24a;color:#141414;border-radius:14px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.55);font-size:14px;line-height:1.4}
+#tourTip b{display:block;font-size:15px;margin-bottom:4px}
+#tourTip .tt-row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;align-items:center}
+#tourTip .tt-row span{flex:1;font-size:12px;opacity:.7}
+#tourTip button{border:0;border-radius:999px;padding:7px 14px;font-weight:800;cursor:pointer;background:#141414;color:#ffd24a}
+#tourTip button.sk{background:transparent;color:#141414;text-decoration:underline;padding:7px 4px}
+.tour-hl{outline:3px solid #ffd24a!important;outline-offset:4px;border-radius:12px;position:relative;z-index:5}
+@media (max-width:600px){#tourTip{left:10px!important;right:10px;max-width:none;bottom:calc(12px + env(safe-area-inset-bottom,0px));top:auto!important}}
+/*/MODES*/
