@@ -11,3 +11,6 @@ All are safe to re-run.
 
 - coachlife.js + sim_patch_coachlife.py: the coach's life (job market, interviews, negotiating, agent, counteroffers, staff loyalty and bidding wars, family and health, NCAA compliance and show-cause, viral moments, feuds, legacy and retirement)
 - sim_patch_parity.py: long-run competitive balance in Dynasty
+- fm_engine.js + sim_patch_fmengine.py: penalties (accept/decline), player matchups, win probability, 4th-down model, weather effects, retuned calibration
+- fm.js + fm.css + sim_patch_fmui.py: Match centre (win %, matchups, squads, discipline, 4th downs, highlights) and the flag decision card
+- fx.js + sim_patch_fx.py: weather, night games, crowd size, refs, flags, chain gang, end-zone camera
