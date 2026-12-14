@@ -266,6 +266,23 @@ html body #dyn .offtag { font:700 10px/1 var(--hd); letter-spacing:.08em; color:
 html body #dyn .arch { font:600 10.5px/1 var(--hd); letter-spacing:.06em; text-transform:uppercase; color:#ffd27a; border:1px solid rgba(255,197,61,.45); background:rgba(255,197,61,.08); padding:2px 5px; border-radius:5px; white-space:nowrap; }
 
 /*/THEME*/
+/*LAYOUT2*/
+@media (min-width:980px){
+  html body.hub-on .wrap{max-width:1320px}
+  html body.hub-on #game:not(.hidden){display:grid;grid-template-columns:minmax(0,1.45fr) minmax(360px,1fr);gap:16px;align-items:start}
+  html body.hub-on #game>*{grid-column:1 / -1}
+  html body.hub-on #game>.card:has(#field){grid-column:1;grid-row:1}
+  html body.hub-on #game>#callCard{grid-column:2;grid-row:1;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto}
+  html body.hub-on #game>#hubCard{grid-column:1 / -1;grid-row:auto;position:static;max-height:none;overflow:visible}
+  html body.hub-on #callCard .cs-gb{grid-template-columns:1fr 1fr}
+}
+#hubToggle{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:1px dashed var(--line);background:transparent;color:var(--muted);font-weight:700;font-size:13.5px;border-radius:12px;padding:10px;cursor:pointer}
+#hubToggle:hover{color:var(--fg);border-color:var(--accent,#c96442)}
+#hubCard .hub-hide{position:absolute;top:10px;right:12px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;cursor:pointer}
+#hubCard{position:relative}#hubCard .hub-seg{margin-right:74px}
+body.hub-hidden #hubCard{display:none!important}
+body:not(.hub-hidden) #hubToggle{display:none}
+
 /*SHEETCSS*/
 #ffBox{position:relative;margin:8px 0 4px;border-radius:10px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12)}
 #ffBox .ff-svg{display:block;width:100%;height:auto}
@@ -4303,6 +4320,26 @@ const NNISHEET = (() => {
   window.addEventListener('nni:after', (ev) => { const d = ev.detail || {}; if (!d.g) return; cur = { g: d.g, me: d.me }; requestAnimationFrame(all); });
   document.addEventListener('click', (ev) => { if (ev.target.closest('[data-fmflip]')) setTimeout(all, 80); });
   return { field, sheet, fieldSVG };
+})();
+</script>
+<script>/*LAYOUT2JS*/
+// Call sheet beside the field on wide screens; the game hub (Live · Stats · Teams · More) can be hidden.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let hidden = false; try { hidden = localStorage.getItem('nniHubHidden') === '1'; } catch (e) {}
+  const set = (h) => { hidden = h; document.body.classList.toggle('hub-hidden', h); try { localStorage.setItem('nniHubHidden', h ? '1' : '0'); } catch (e) {} };
+  function wire() {
+    const c = $('hubCard'); if (!c) return;
+    if (!c.querySelector('.hub-hide')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'hub-hide'; b.textContent = '✕ Hide'; b.title = 'Hide the game hub'; b.onclick = () => set(true); c.prepend(b); }
+    if (!$('hubToggle')) { const t = document.createElement('button'); t.type = 'button'; t.id = 'hubToggle'; t.innerHTML = '📊 Show the game hub <span style="opacity:.7;font-weight:600">· Live · Stats · Teams · More</span>'; t.onclick = () => { set(false); requestAnimationFrame(() => { const h = $('hubCard'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }; c.before(t); }
+    // the call sheet sits right after the field in the page order, so phones keep field → calls → hub
+    const fc = $('field') && $('field').closest('.card'), call = $('callCard');
+    if (fc && call && fc.nextElementSibling !== call) fc.after(call);
+    document.body.classList.toggle('hub-hidden', hidden);
+  }
+  const go = () => requestAnimationFrame(() => { try { wire(); } catch (e) { console.error(e); } });
+  window.addEventListener('nni:start', () => { go(); setTimeout(go, 350); });
+  window.addEventListener('nni:after', () => setTimeout(go, 300));
 })();
 </script>
 <script>/*FMUI*/
