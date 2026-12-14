@@ -10,3 +10,4 @@ Applied to sim.html and the private sim in this order:
 All are safe to re-run.
 
 - coachlife.js + sim_patch_coachlife.py: the coach's life (job market, interviews, negotiating, agent, counteroffers, staff loyalty and bidding wars, family and health, NCAA compliance and show-cause, viral moments, feuds, legacy and retirement)
+- sim_patch_parity.py: long-run competitive balance in Dynasty
