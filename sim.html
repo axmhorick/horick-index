@@ -266,6 +266,45 @@ html body #dyn .offtag { font:700 10px/1 var(--hd); letter-spacing:.08em; color:
 html body #dyn .arch { font:600 10.5px/1 var(--hd); letter-spacing:.06em; text-transform:uppercase; color:#ffd27a; border:1px solid rgba(255,197,61,.45); background:rgba(255,197,61,.08); padding:2px 5px; border-radius:5px; white-space:nowrap; }
 
 /*/THEME*/
+/*DYNPROCSS*/
+.dp-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:rgba(255,255,255,.02)}
+.dp-card>summary{cursor:pointer;font-weight:800;font-size:15px;list-style:none}.dp-card>summary::-webkit-details-marker{display:none}
+.dp-card>summary::before{content:'▸ ';color:var(--muted)}.dp-card[open]>summary::before{content:'▾ '}
+.dp-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 6px}
+.dp-odds div{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}.dp-odds b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.dp-odds span{font-size:11.5px;color:var(--muted)}
+.dp-wins{display:flex;align-items:flex-end;gap:4px;height:58px;margin:8px 0 2px}.dp-wins div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:10.5px;color:var(--muted)}.dp-wins i{display:block;width:100%;background:var(--accent,#c96442);border-radius:3px 3px 0 0;opacity:.85}
+.dp-spark{display:inline-flex;align-items:flex-end;gap:2px;height:28px;vertical-align:middle;margin-left:6px}.dp-spark i{width:6px;background:#35d07f;border-radius:2px}
+.dp-row{font-size:13px;padding:6px 0;border-bottom:1px solid var(--line);line-height:1.4}.dp-row.warn{color:#ffb4b4}
+.dp-pr{display:grid;grid-template-columns:62px 52px 1fr 1fr 70px;gap:6px;font-size:12.5px;padding:5px 0;border-bottom:1px solid var(--line);align-items:center}.dp-pr.dp-hd{color:var(--muted);font-size:11px;font-weight:700}.dp-pr.warn{background:rgba(255,107,107,.07)}.dp-pr em{color:#ff8a8a;font-style:normal}
+.dp-ev{border:1px solid #ff8a8a;border-radius:10px;padding:9px 11px;margin:8px 0;background:rgba(255,107,107,.07);font-size:13px}
+.dp-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.dp-btns .btn{font-size:12.5px;padding:6px 10px;margin:0}
+.btn.dp-sm{font-size:11.5px;padding:3px 8px;margin-left:6px;min-width:0}
+.dp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.btn.dp-chip{font-size:12.5px;padding:5px 9px;margin:0;opacity:.7}.btn.dp-chip.on{opacity:1;border-color:#ffd400;box-shadow:0 0 0 1px #ffd400}
+
+/*PROCSS*/
+#proFlag .pro-card{border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin:0 0 8px;font-size:13px;line-height:1.45;background:var(--panel2,transparent)}
+#proFlag .pro-card.pro-scr{border-color:#c9b48a;background:rgba(201,180,138,.1)}
+#proFlag .pro-card.pro-warn{border-color:#ff8a8a;background:rgba(255,107,107,.08)}
+#proFlag .pro-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}#proFlag .pro-btns .btn{font-size:12.5px;padding:6px 10px;margin:0}
+.pro-tempo{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:3px;margin:0 0 6px}
+.pro-tempo button{border:0;background:transparent;color:var(--muted);font-weight:700;font-size:12.5px;padding:7px 2px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.pro-tempo button.on{background:#ffd400;color:#111}
+.pro-tn{font-size:11.5px;margin:-2px 0 8px}
+.pro-mut{color:var(--muted);font-weight:400;font-size:12px}
+.pro-note{font-size:12.5px;color:var(--muted);margin:6px 0 8px;line-height:1.4}
+.pro-h{font-weight:700;font-size:13px;margin:12px 0 6px}
+.pro-row{font-size:13px;padding:6px 0;border-bottom:1px solid var(--line);line-height:1.4}
+.pro-tag{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.08);margin-left:4px}
+.pro-tag.run{background:rgba(53,208,127,.18);color:#7ee0a8}.pro-tag.pass{background:rgba(62,224,255,.15);color:#8fe9ff}
+.pro-pred{display:inline-block;width:56px;height:6px;background:var(--line);border-radius:3px;overflow:hidden;vertical-align:middle;margin-left:6px}.pro-pred i{display:block;height:100%}
+.pro-grade{display:inline-block;min-width:20px;text-align:center;font-weight:800;font-size:11.5px;border-radius:5px;padding:0 5px;color:#0b1220;margin-left:4px}
+.pro-grade.gA{background:#35d07f}.pro-grade.gB{background:#7fb8ff}.pro-grade.gC{background:#d7dce8}.pro-grade.gD{background:#ffc46b}.pro-grade.gF{background:#ff8a8a}
+#calls .pro-scrb{box-shadow:0 0 0 2px #c9b48a,0 0 12px rgba(201,180,138,.45)!important;position:relative}
+#calls .pro-scrb::before{content:'📝';position:absolute;top:-8px;left:-6px;font-size:14px}
+#calls .pro-noinst{opacity:.62}
+#calls .pro-ni{display:block;font-size:10.5px;color:#ff8a8a;font-weight:700;margin-top:4px}
+#callCard .milk-tog{display:none!important}
+
 /*LAYOUT2*/
 @media (min-width:980px){
   html body.hub-on .wrap{max-width:1320px}
@@ -1069,7 +1108,8 @@ const SimEngine = (() => {
     else if (g.down === 4) { entry.text += ' Turnover on downs.'; entry.type = 'turnover'; tick(g, secs); if (!g.over) changePoss(g, dside, 100 - g.ball, null); return entry; }
     else { g.down += 1; g.togo -= y; }
     secs = Math.round(secs * (STYLES[g[side].style || 'balanced'].tempo) * (TEMPO[(g[side].plan || {}).tempo] || 1));
-    if (g.milk && g.milk[side] && ['run', 'comp', 'sack'].includes(entry.res)) secs = Math.min(45, Math.max(secs, Math.round(secs * 1.35))); // 🐢 milk the clock: snap it with 1-2 seconds left on the play clock
+    if (g.milk && g.milk[side] && ['run', 'comp', 'sack'].includes(entry.res)) secs = Math.min(45, Math.max(secs, Math.round(secs * 1.35)));
+    if (g.tempo && (g.tempo[side] === 'fast' || g.tempo[side] === 'nohud') && !g.adv && ['run', 'comp', 'sack'].includes(entry.res)) secs = Math.min(secs, g.tempo[side] === 'nohud' ? 14 : 18); // ⚡ hurry-up // 🐢 milk the clock: snap it with 1-2 seconds left on the play clock
     tick(g, g.clockHook ? g.clockHook(g, side, entry, secs) : secs);
     return entry;
   }
@@ -1185,7 +1225,7 @@ const SimEngine = (() => {
     const r = g.rng;
     for (const key of keys) { const P = PEN[key];
       if (P.pass && kind !== 'pass') continue; if (P.only && !P.only.includes(play)) continue;
-      let p = P.p * PENM * disc(g[P.o ? side : dside]);
+      let p = P.p * PENM * disc(g[P.o ? side : dside]) * ((g._crew && g._crew.m) || 1) * (['dpi', 'opi', 'dh'].includes(key) ? ((g._crew && g._crew.pi) || 1) : 1); // the officiating crew
       if (key === 'fs') p *= crowd(g, side);
       if (key === 'dog') p *= g.clock < 120 && g.qtr % 2 === 0 ? 0.3 : 1;
       if (key === 'dpi') p *= DPI_BY[play] || 1;
@@ -1243,8 +1283,10 @@ const SimEngine = (() => {
       g.log.push(e); track(g, e, w0, sc0); return e;
     }
     const S0 = saveS(g);
-    const W = g._wx, prevA = g._adv; // weather rides on the play's multipliers
-    if (W && !play) play = aiOffense(g);
+    let W = g._wx; const prevA = g._adv; // weather rides on the play's multipliers
+    const HK = typeof globalThis !== 'undefined' && typeof globalThis.NNIPRO_BX === 'function' ? globalThis.NNIPRO_BX : null; /*PROENG*/
+    if ((W || HK) && !play) play = aiOffense(g);
+    if (HK) { let bx = null; try { bx = HK(g, play, defCall); } catch (err) { bx = null; } if (bx) { const M = Object.assign({}, W || {}); for (const k of ['comp', 'deep']) M[k] = (M[k] || 0) + (bx[k] || 0); for (const k of ['pym', 'rym', 'bigm', 'intm', 'fum']) M[k] = (M[k] || 1) * (bx[k] || 1); W = M; } }
     if (W) { const kd = play && OFF_PLAYS[play] ? OFF_PLAYS[play].kind : null, deep = play === 'deep_pass' || play === 'play_action';
       const A = Object.assign({ ym: 1, cadd: 0, sackm: 1, intm: 1, bigm: 1 }, prevA || {});
       if (kd !== 'run') { A.cadd += (W.comp || 0) + (deep ? W.deep || 0 : 0); A.ym *= W.pym || 1; A.intm *= W.intm || 1; } else A.ym *= W.rym || 1;
@@ -4094,8 +4136,8 @@ const NNIHUB = (() => {
   const $ = (id) => document.getElementById(id);
   const G = {
     live: ['📡 Live', [['wp', '📈 Win %', 'fm:wp'], ['hl', '🎬 Highlights', 'fm:hl'], ['pbp', '📝 Plays', 'log'], ['drv', '🗺️ Drives', 'drv']]],
-    stats: ['📊 Stats', [['box', '🧾 Box score', 'box'], ['ts', '📊 Team stats', 'ts'], ['pen', '🚩 Flags', 'fm:pen'], ['fd', '🧮 4th downs', 'fm:fd']]],
-    teams: ['🧑‍🤝‍🧑 Teams', [['mu', '⚔️ Matchups', 'fm:mu'], ['sq', '📋 Squads', 'fm:sq'], ['plan', '🗒️ Game plan', 'plan']]],
+    stats: ['📊 Stats', [['box', '🧾 Box score', 'box'], ['ts', '📊 Team stats', 'ts'], ['pen', '🚩 Flags', 'fm:pen'], ['fd', '🧮 4th downs', 'fm:fd'], ['epa', '🧮 EPA grades', 'pro:epa']]],
+    teams: ['🧑‍🤝‍🧑 Teams', [['sc', '🔎 Scouting', 'pro:sc'], ['ss', '🪞 Self-scout', 'pro:ss'], ['mu', '⚔️ Matchups', 'fm:mu'], ['sq', '📋 Squads', 'fm:sq'], ['plan', '🗒️ Game plan', 'plan']]],
     more: ['⋯ More', [['pb', '📖 Playbook', 'pb'], ['snd', '🥁 Drumline', 'snd'], ['how', 'ℹ️ How it works', 'how']]],
   };
   let st = { g: 'live', c: 'wp' };
@@ -4109,7 +4151,7 @@ const NNIHUB = (() => {
     const call = $('callCard'); if (!call) return;
     const c = document.createElement('div'); c.className = 'card'; c.id = 'hubCard';
     c.innerHTML = `<div class="hub-seg" role="tablist">${Object.entries(G).map(([k, [l]]) => `<button role="tab" data-hg="${k}">${l}</button>`).join('')}</div><div class="hub-chips" id="hubChips"></div>
-      <div class="hub-panes">${['fm', 'log', 'drv', 'box', 'ts', 'plan', 'pb', 'snd', 'how'].map((k) => `<div data-pane="${k}" hidden></div>`).join('')}</div>`;
+      <div class="hub-panes">${['fm', 'pro', 'log', 'drv', 'box', 'ts', 'plan', 'pb', 'snd', 'how'].map((k) => `<div data-pane="${k}" hidden></div>`).join('')}</div>`;
     const rep = $('report'); (rep || call).after(c);
     c.addEventListener('click', (ev) => {
       const a = ev.target.closest('[data-hg]'); if (a) { st.g = a.dataset.hg; st.c = G[st.g][1].find((x) => avail(x))[0]; save(); show(); return; }
@@ -4122,6 +4164,7 @@ const NNIHUB = (() => {
     if (x[2] === 'snd') { const d = $('drumCard'); return d && !d.classList.contains('hidden'); }
     if (x[2] === 'drv') return !!$('bcDriveBody');
     if (x[2].startsWith('fm:')) return !!$('fmBody');
+    if (x[2].startsWith('pro:')) return typeof NNIPRO !== 'undefined';
     return true;
   }
   function adopt() { // move each piece of the old layout into its pane (safe to run again: new pieces show up later)
@@ -4149,8 +4192,9 @@ const NNIHUB = (() => {
     const chips = G[st.g][1].filter(avail); if (!chips.some((x) => x[0] === st.c)) st.c = (chips[0] || G[st.g][1][0])[0];
     c.querySelectorAll('[data-hg]').forEach((b) => b.setAttribute('aria-selected', b.dataset.hg === st.g ? 'true' : 'false'));
     $('hubChips').innerHTML = chips.map(([k, l]) => `<button data-hc="${k}" class="${k === st.c ? 'on' : ''}">${l}</button>`).join('');
-    const it = G[st.g][1].find((x) => x[0] === st.c), target = it ? it[2] : 'log', pk = target.startsWith('fm:') ? 'fm' : target;
+    const it = G[st.g][1].find((x) => x[0] === st.c), target = it ? it[2] : 'log', pk = target.startsWith('fm:') ? 'fm' : target.startsWith('pro:') ? 'pro' : target;
     c.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== pk; });
+    if (target.startsWith('pro:') && typeof NNIPRO !== 'undefined') NNIPRO.render(target.slice(4), pane('pro'));
     if (target.startsWith('fm:')) { const t = document.querySelector(`#fmCard [data-fmt="${target.slice(3)}"]`); if (t && !t.classList.contains('on')) t.click(); }
   }
 
@@ -4166,7 +4210,7 @@ const NNIHUB = (() => {
   }
   const tick = () => requestAnimationFrame(() => { try { adopt(); bar(); } catch (e) { console.error(e); } });
   window.addEventListener('nni:start', () => { document.body.classList.add('hub-on'); tick(); setTimeout(tick, 300); });
-  window.addEventListener('nni:after', () => { tick(); setTimeout(() => { try { adopt(); bar(); } catch (e) {} }, 250); });
+  window.addEventListener('nni:after', () => { setTimeout(() => { try { if (st.c && ['sc', 'ss', 'epa'].includes(st.c) && $('hubCard')) show(); } catch (e) {} }, 120); tick(); setTimeout(() => { try { adopt(); bar(); } catch (e) {} }, 250); });
   document.addEventListener('click', (ev) => { if (ev.target.closest('#again')) { document.body.classList.remove('hub-on'); const b = $('hubBar'); if (b) b.classList.remove('on'); } if (ev.target.closest('#hubCard, #calls, #auto, #simDrive, #simAll, [data-fmflip]')) setTimeout(bar, 60); });
   return { adopt, show };
 })();
@@ -4340,6 +4384,258 @@ const NNISHEET = (() => {
   const go = () => requestAnimationFrame(() => { try { wire(); } catch (e) { console.error(e); } });
   window.addEventListener('nni:start', () => { go(); setTimeout(go, 350); });
   window.addEventListener('nni:after', () => setTimeout(go, 300));
+})();
+</script>
+<script>/*PRO*/
+// 🧠 The No Name Index: the coaching staff's tools for the Game Sim.
+// Self-scout (and defenses that key on your habits), an opponent scouting report, the officiating crew, a scripted
+// opening 15, tempo (huddle / hurry-up / no-huddle / milk), a two-point chart and clock assistant from win
+// probability, postgame EPA grades and hidden yardage. In Dynasty, your weekly install and your analytics staff count.
+const NNIPRO = (() => {
+  const E = SimEngine, $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const other = (s) => (s === 'home' ? 'away' : 'home');
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const OFFK = ['inside_run', 'outside_run', 'qb_sneak', 'screen', 'short_pass', 'medium_pass', 'deep_pass', 'play_action'];
+  const DEFK = ['base', 'run_stop', 'blitz', 'cover2', 'prevent'];
+  const LAB = (k) => (E.OFF_PLAYS[k] && E.OFF_PLAYS[k].label) || (E.DEF_CALLS && E.DEF_CALLS[k] && E.DEF_CALLS[k].label) || k;
+  const kindOf = (k) => (E.OFF_PLAYS[k] ? E.OFF_PLAYS[k].kind : null);
+  let cur = null;
+  const dyn = () => (typeof window.NNIDYNPRO === 'object' ? window.NNIDYNPRO : null);
+
+  // ---------- situations ----------
+  const BK = { e: '1st down', l: '2nd & long', s: 'Short yardage', m: '3rd & medium', L: '3rd & long', rz: 'Red zone' };
+  function bucket(down, togo, ball) { if (ball >= 80) return 'rz'; if (down >= 2 && togo <= 2) return 's'; if (down === 1) return 'e'; if (down === 2) return togo >= 7 ? 'l' : 'e'; return togo >= 7 ? 'L' : 'm'; }
+  const myPlays = (g, side) => g.log.filter((e) => e.side === side && e.offKey && kindOf(e.offKey) && kindOf(e.offKey) !== 'st' && e.dd && e.down);
+
+  // ---------- officiating crews ----------
+  const REFS = ['Ron Snodgrass', 'Duane Heydt', 'Kevin Mar', 'Gary Patterson', 'Mike Defee', 'Ken Williamson', 'Tom Ritter', 'Jeff Servinski', 'Reggie Smith', 'Brad Van Vark', 'Jerry Magallanes', 'Scott Novak'];
+  function crew() {
+    const n = REFS[Math.floor(Math.random() * REFS.length)], m = +(0.82 + Math.random() * 0.45).toFixed(2), pi = +(0.75 + Math.random() * 0.6).toFixed(2);
+    const t = m >= 1.12 ? 'flag-happy' : m <= 0.9 ? 'lets them play' : 'average flag count';
+    return { n: `Referee ${n}'s crew`, m, pi, note: `${t}${pi >= 1.15 ? ', calls pass interference tight' : pi <= 0.88 ? ', lets DBs get physical' : ''}` };
+  }
+
+  // ---------- 📝 scripted opening 15 ----------
+  const TPL = {
+    bal: ['📋 Balanced', ['inside_run', 'short_pass', 'outside_run', 'play_action', 'screen', 'medium_pass', 'inside_run', 'deep_pass', 'short_pass', 'outside_run', 'play_action', 'screen', 'medium_pass', 'inside_run', 'deep_pass']],
+    run: ['🏃 Establish the run', ['inside_run', 'inside_run', 'outside_run', 'play_action', 'inside_run', 'short_pass', 'outside_run', 'inside_run', 'play_action', 'screen', 'inside_run', 'outside_run', 'deep_pass', 'inside_run', 'medium_pass']],
+    air: ['🛫 Spread them out', ['short_pass', 'screen', 'medium_pass', 'short_pass', 'inside_run', 'deep_pass', 'short_pass', 'screen', 'medium_pass', 'outside_run', 'short_pass', 'play_action', 'medium_pass', 'screen', 'deep_pass']],
+    shot: ['🎯 Shots early', ['play_action', 'deep_pass', 'inside_run', 'short_pass', 'play_action', 'outside_run', 'deep_pass', 'screen', 'inside_run', 'medium_pass', 'play_action', 'short_pass', 'outside_run', 'deep_pass', 'inside_run']],
+  };
+  const scriptIdx = (g) => myPlays(g, cur.me).length;
+  const scripted = (g) => { const P = g._pro; return P && P.script && scriptIdx(g) < P.script.length ? P.script[scriptIdx(g)] : null; };
+
+  // ---------- the per-snap hook the engine calls (scripts, install, tempo, fatigue, chemistry) ----------
+  globalThis.NNIPRO_BX = function (g, play, defCall) {
+    const P = g._pro; if (!P || !cur || !g.poss) return null;
+    const me = P.me, off = g.poss, bx = { comp: 0, pym: 1, rym: 1 };
+    let any = false;
+    if (off === me) {
+      if (P.script && play && P.si < P.script.length && P.script[P.si] === play) { bx.comp += 0.02; bx.pym *= 1.05; bx.rym *= 1.05; any = true; } // rehearsed all week
+      if (P.inst && play && OFFK.includes(play)) { if (P.inst.o.includes(play)) { bx.comp += 0.01; bx.pym *= 1.03; bx.rym *= 1.03; } else { bx.comp -= 0.03; bx.pym *= 0.93; bx.rym *= 0.93; } any = true; } // repped all week / never repped it
+      const T = g.tempo && g.tempo[me];
+      if ((T === 'fast' || T === 'nohud') && P.drv >= 2) { const k = T === 'nohud' ? 1.05 : 1.03; bx.pym *= k; bx.rym *= k; any = true; } // their defense can't catch its breath
+      if (P.chem != null && g.qtr >= 4 && Math.abs(g.score.home - g.score.away) <= 8) { const k = 1 + (P.chem - 60) / 1000; bx.pym *= k; bx.rym *= k; bx.comp += (P.chem - 60) / 2000; any = true; } // chemistry shows up late in close games
+    } else if (me === 'home' || me === 'away') {
+      if (P.inst && defCall && DEFK.includes(defCall)) { if (P.inst.d.includes(defCall)) { bx.comp -= 0.01; bx.pym *= 0.97; bx.rym *= 0.97; } else { bx.comp += 0.02; bx.pym *= 1.05; bx.rym *= 1.05; } any = true; }
+      if (P.gas > 0) { bx.pym *= 1.04; bx.rym *= 1.04; any = true; } // your defense is gassed after a quick three-and-out
+      if (P.chem != null && g.qtr >= 4 && Math.abs(g.score.home - g.score.away) <= 8) { const k = 1 - (P.chem - 60) / 1000; bx.pym *= k; bx.rym *= k; any = true; }
+    }
+    return any ? bx : null;
+  };
+
+  // ---------- defenses that key on your habits; no-huddle stops substitutions ----------
+  const aiD0 = E.aiDefense;
+  E.aiDefense = function (g) {
+    let d = aiD0.call(E, g);
+    try {
+      const P = g._pro; if (!P || g.poss !== P.me || g.ko || g.pat) return d;
+      P.keyed = null;
+      if (g.tempo && g.tempo[P.me] === 'nohud' && P.lastDef && g.rng() < 0.4) { P.stuck = true; return P.lastDef; } // caught in the wrong call
+      P.stuck = false;
+      const b = bucket(g.down, g.togo, g.ball), L = myPlays(g, P.me).filter((e) => bucket(e.down, e.togo, e.ball0 ?? g.ball) === b);
+      if (L.length >= 5) {
+        const runs = L.filter((e) => kindOf(e.offKey) === 'run').length / L.length, key = Math.abs(runs - 0.5);
+        if (key > 0.2 && g.rng() < (key - 0.2) * 1.7 * P.dq) { d = runs > 0.5 ? 'run_stop' : g.togo >= 7 ? 'cover2' : 'blitz'; P.keyed = { b, runs, n: L.length }; }
+      }
+      P.lastDef = d;
+    } catch (err) { /* keep the base call */ }
+    return d;
+  };
+  // ---------- the 4th-down bot is only as good as your analytics staff (Dynasty) ----------
+  const f4 = E.fourth;
+  E.fourth = function (g) {
+    const f = f4.call(E, g), P = g._pro; if (!P || P.an == null) return f;
+    const sd = P.an ? Math.max(0.004, (95 - P.an) / 700) : 0.06, h = (k) => { let x = Math.sin((g.qtr * 977 + g.clock * 13 + g.ball * 7 + k * 101) % 10007) * 43758.5; x -= Math.floor(x); return (x - 0.5) * 3.4 * sd; };
+    const o = Object.assign({}, f); for (const [i, k] of ['go', 'punt', 'fg'].entries()) if (o[k] != null) o[k] = Math.max(0, Math.min(1, o[k] + h(i)));
+    let best = 'go'; for (const k of ['punt', 'fg']) if (o[k] != null && o[k] > o[best]) best = k; o.best = best; o.rough = !P.an || P.an < 70; return o;
+  };
+
+  // ---------- 🔎 scouting report: what the other team does, sampled from its own play-caller ----------
+  function sample(g, side, fnName, b) {
+    const set = { e: [1, 10, 35], l: [2, 9, 40], s: [3, 2, 45], m: [3, 5, 50], L: [3, 9, 45], rz: [1, 10, 85] }[b];
+    let seed = 1234 + b.charCodeAt(0); const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const off = fnName === 'aiOffense' ? side : other(side), C = {};
+    for (let i = 0; i < 60; i++) {
+      const c = Object.assign({}, g, { rng, poss: off, down: set[0], togo: set[1], ball: set[2], ko: null, pat: null, over: false, qtr: 2, clock: 600, score: { home: 7, away: 7 }, _pro: null });
+      const k = (fnName === 'aiOffense' ? E.aiOffense : aiD0).call(E, c); C[k] = (C[k] || 0) + 1;
+    }
+    return C;
+  }
+  function scoutHTML(g) {
+    const me = cur.me, opp = me === 'home' || me === 'away' ? other(me) : 'away', T = g[opp], P = g._pro || {};
+    const an = P.an, deep = an == null || an >= 75, mid = an == null || an >= 60;
+    const rowsO = Object.keys(BK).map((b) => { const C = sample(g, opp, 'aiOffense', b), n = 60, run = Object.entries(C).filter(([k]) => kindOf(k) === 'run').reduce((a, [, v]) => a + v, 0) / n;
+      const top = Object.entries(C).sort((a, b2) => b2[1] - a[1]).slice(0, mid ? 3 : 1).map(([k, v]) => `${esc(LAB(k))} ${pct(v / n)}`).join(' · ');
+      return `<div class="pro-row"><b>${BK[b]}</b> <span class="pro-tag ${run >= 0.6 ? 'run' : run <= 0.4 ? 'pass' : ''}">${pct(run)} run</span><div class="pro-mut">${top}</div></div>`; }).join('');
+    const rowsD = deep ? Object.keys(BK).map((b) => { const C = sample(g, opp, 'aiDefense', b), n = 60; const bl = (C.blitz || 0) / n;
+      const top = Object.entries(C).sort((a, b2) => b2[1] - a[1]).slice(0, 2).map(([k, v]) => `${esc(LAB(k))} ${pct(v / n)}`).join(' · ');
+      return `<div class="pro-row"><b>${BK[b]}</b> <span class="pro-tag ${bl >= 0.3 ? 'pass' : ''}">${pct(bl)} blitz</span><div class="pro-mut">${top}</div></div>`; }).join('') : '';
+    const keys = [];
+    try { const Cl = sample(g, opp, 'aiDefense', 'L'); if ((Cl.blitz || 0) / 60 >= 0.3) keys.push('They bring pressure on 3rd & long: screens and quick throws beat it.'); const Cs = sample(g, opp, 'aiDefense', 's'); if ((Cs.run_stop || 0) / 60 >= 0.45) keys.push('They load the box on short yardage: play-action over the top is open.'); const Co = sample(g, opp, 'aiOffense', 'e'); const r1 = Object.entries(Co).filter(([k]) => kindOf(k) === 'run').reduce((a, [, v]) => a + v, 0) / 60; if (r1 >= 0.62) keys.push(`They run ${pct(r1)} on 1st down: a run-stop call there is worth it.`); else if (r1 <= 0.38) keys.push(`They throw ${pct(1 - r1)} on 1st down: sit in coverage early in the series.`); } catch (e) {}
+    const C = g._crew;
+    return `<p class="pro-note">${an == null ? 'Built from how their staff calls it.' : an ? `Your analytics coordinator's report (rated ${an}).${!deep ? ' A better analyst would also break down their defense.' : ''}` : 'No analytics coordinator on staff, so this is the bare-bones version. Hire one in Dynasty → Program → Staff.'}</p>
+      ${keys.length ? `<div class="pro-h">🔑 Keys to the game</div>${keys.map((k) => `<div class="pro-row">• ${esc(k)}</div>`).join('')}` : ''}
+      <div class="pro-h">${esc(T.name)} offense: what they call</div>${rowsO}
+      ${rowsD ? `<div class="pro-h">${esc(T.name)} defense: what they show</div>${rowsD}` : ''}
+      ${C ? `<div class="pro-h">🦓 Officials</div><div class="pro-row"><b>${esc(C.n)}</b>: ${esc(C.note)}. Flags ${C.m >= 1 ? '+' : ''}${Math.round((C.m - 1) * 100)}% vs. average.</div>` : ''}`;
+  }
+
+  // ---------- 🪞 self-scout ----------
+  function selfHTML(g) {
+    const me = cur.me; if (me !== 'home' && me !== 'away') return '<p class="pro-note">Coach a team to see your own tendencies.</p>';
+    const L = myPlays(g, me); if (L.length < 4) return '<p class="pro-note">After a few series, this shows what you call in each situation, how predictable you are, and whether their defense has started keying on it.</p>';
+    const by = {}; for (const e of L) { const b = bucket(e.down, e.togo, e.ball0 ?? 50); (by[b] = by[b] || []).push(e); }
+    const rows = Object.keys(BK).filter((b) => by[b]).map((b) => { const M = by[b], run = M.filter((e) => kindOf(e.offKey) === 'run').length / M.length, pr = Math.abs(run - 0.5) * 2;
+      const C = {}; for (const e of M) C[e.offKey] = (C[e.offKey] || 0) + 1; const top = Object.entries(C).sort((a, b2) => b2[1] - a[1]).slice(0, 2).map(([k, v]) => `${esc(LAB(k))} ×${v}`).join(' · ');
+      return `<div class="pro-row"><b>${BK[b]}</b> <span class="pro-mut">${M.length} plays</span> <span class="pro-tag ${run >= 0.6 ? 'run' : run <= 0.4 ? 'pass' : ''}">${pct(run)} run</span> <span class="pro-pred" title="Predictability"><i style="width:${Math.round(pr * 100)}%;background:${pr >= 0.6 ? '#ff6b6b' : pr >= 0.4 ? '#ffc46b' : '#35d07f'}"></i></span><div class="pro-mut">${top}${pr >= 0.6 && M.length >= 5 ? ' · <b style="color:#ff8a8a">they can sit on this</b>' : ''}</div></div>`; }).join('');
+    const all = L.filter((e) => kindOf(e.offKey) === 'run').length / L.length;
+    const P = g._pro || {}, S = P.script ? scriptReport(g) : '';
+    return `<p class="pro-note">Predictability bar: green is balanced, red means a smart defense will key on it. ${P.keyed ? `<b style="color:#ff8a8a">They're already keying on your ${BK[P.keyed.b].toLowerCase()} calls (${pct(P.keyed.runs)} run).</b>` : ''}</p><div class="pro-row"><b>Overall</b> <span class="pro-tag">${pct(all)} run · ${L.length} plays</span></div>${rows}${S}`;
+  }
+  function scriptReport(g) {
+    const P = g._pro, L = myPlays(g, cur.me).slice(0, P.script.length); if (!L.length) return '';
+    const D = {}; for (const e of L) if (e.defKey) D[e.defKey] = (D[e.defKey] || 0) + 1;
+    const hit = L.filter((e, i) => e.offKey === P.script[i]).length, ok = L.filter(success).length;
+    return `<div class="pro-h">📝 Script report (${L.length} of ${P.script.length})</div><div class="pro-row">You stuck to the script on ${hit} of ${L.length} snaps; ${ok} were successful plays.</div><div class="pro-row pro-mut">What their defense showed you: ${Object.entries(D).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(LAB(k))} ×${v}`).join(' · ')}</div>`;
+  }
+
+  // ---------- 🧮 EPA grades and hidden yardage ----------
+  function success(e) { const y = e.yards || 0; if (/TOUCHDOWN/.test(e.text || '') && !/would have been/.test(e.text || '') && e.res !== 'int') return true; if (['int', 'fumble'].includes(e.res) && e.type === 'turnover') return false; return e.down === 1 ? y >= 0.4 * e.togo : e.down === 2 ? y >= 0.6 * e.togo : y >= e.togo; }
+  function epa(e) {
+    const b0 = e.ball0 ?? 50, y = e.res === 'penalty' ? 0 : e.yards || 0, before = E.epv(b0, e.down, e.togo);
+    if (/TOUCHDOWN/.test(e.text || '') && !/would have been/.test(e.text || '') && e.res !== 'int' && e.type !== 'turnover') return 7 - before - EPA_C;
+    if (e.type === 'turnover') return -E.epv(Math.max(1, Math.min(99, 100 - (b0 + y))), 1, 10) - before - EPA_C;
+    const nb = Math.max(1, Math.min(99, b0 + y));
+    if (y >= e.togo) return E.epv(nb, 1, 10) - before - EPA_C;
+    if (e.down === 4) return -E.epv(100 - nb, 1, 10) - before - EPA_C;
+    if (e.down === 3) return fourthVal(nb) - before - EPA_C; // a failed 3rd down is worth the punt or field goal that follows
+    return E.epv(nb, e.down + 1, e.togo - y) - before - EPA_C;
+  }
+  const EPA_C = 0.11; // centers the sim's average play at 0 EPA (measured over 400 simulated games)
+  function fourthVal(nb) { return nb >= 63 ? 3 * Math.max(0.35, Math.min(0.95, 1.02 - Math.max(0, 117 - nb - 22) * 0.019)) - E.epv(25, 1, 10) : -E.epv(Math.max(20, Math.min(95, 100 - (nb + 40))), 1, 10); }
+  function epaHTML(g) {
+    const me = cur.me, sides = me === 'home' || me === 'away' ? [me, other(me)] : ['away', 'home'];
+    const block = (side) => { const L = myPlays(g, side).filter((e) => e.res !== 'penalty'); if (!L.length) return '';
+      const C = {}, Pp = {}; for (const e of L) { const v = epa(e), k = e.offKey; (C[k] = C[k] || { n: 0, s: 0, ep: 0 }); C[k].n++; C[k].ep += v; if (success(e)) C[k].s++;
+        if (e.offRole) { const T = g[side], [rk] = e.offRole.split('~'), p = T.roster && T.roster[rk]; const nm = p ? p.n : rk; (Pp[nm] = Pp[nm] || { n: 0, ep: 0 }); Pp[nm].n++; Pp[nm].ep += v; } }
+      const tot = L.reduce((a, e) => a + epa(e), 0), sr = L.filter(success).length / L.length;
+      const g2 = (x) => (x >= 0.15 ? 'A' : x >= 0.05 ? 'B' : x >= -0.05 ? 'C' : x >= -0.15 ? 'D' : 'F');
+      return `<div class="pro-h">${esc(g[side].name)}: ${(tot / L.length >= 0 ? '+' : '')}${(tot / L.length).toFixed(2)} EPA/play · ${pct(sr)} success <span class="pro-grade g${g2(tot / L.length)}">${g2(tot / L.length)}</span></div>
+        ${Object.entries(C).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<div class="pro-row">${esc(LAB(k))} <span class="pro-mut">×${v.n} · ${pct(v.s / v.n)} success · ${(v.ep / v.n >= 0 ? '+' : '')}${(v.ep / v.n).toFixed(2)} EPA</span> <span class="pro-grade g${g2(v.ep / v.n)}">${g2(v.ep / v.n)}</span></div>`).join('')}
+        <div class="pro-mut" style="margin:6px 0 0">Top players by EPA: ${Object.entries(Pp).sort((a, b) => b[1].ep - a[1].ep).slice(0, 3).map(([n, v]) => `${esc(n)} ${(v.ep >= 0 ? '+' : '')}${v.ep.toFixed(1)}`).join(' · ')}</div>`; };
+    return `<p class="pro-note">EPA = expected points added: how much each play changed the points a team could expect from that drive. Grades: A is elite, C average, F a drive-killer.</p>${block(sides[0])}${block(sides[1])}${hidden(g)}`;
+  }
+  function hidden(g) { // field position, penalties and returns: the yards that don't show up on the stat sheet
+    const st = { home: [], away: [] }; let prev = null;
+    for (const e of g.log) { if (!e.dd || !e.side) continue; if (e.side !== prev && e.offKey && kindOf(e.offKey) && kindOf(e.offKey) !== 'st' && e.ball0 != null) st[e.side].push(e.ball0); if (e.offKey && kindOf(e.offKey) !== 'st') prev = e.side; else prev = null; }
+    const ret = { home: 0, away: 0 }; for (const e of g.log) { const m = /[Rr]eturn(?:ed|s)?(?: it)?(?: for| to the)? (\d+)/.exec(e.text || ''); if (m && e.side && (e.offKey === 'punt' || /kick/i.test(e.play || ''))) ret[other(e.side)] += /to the/.test(m[0]) ? 0 : +m[1]; }
+    const P = g.pens || { home: { y: 0 }, away: { y: 0 } }, avg = (L) => (L.length ? Math.round(L.reduce((a, b) => a + b, 0) / L.length) : null);
+    const row = (s) => { const a = avg(st[s]); return `<div class="pro-row"><b>${esc(g[s].name)}</b> <span class="pro-mut">avg start ${a == null ? '–' : a < 50 ? 'own ' + a : 'opp ' + (100 - a)} · return yards ${ret[s]} · penalty yards ${P[s].y || 0}</span></div>`; };
+    const net = (s) => (avg(st[s]) || 0) - (avg(st[other(s)]) || 0) + (ret[s] - ret[other(s)]) / 4 - ((P[s].y || 0) - (P[other(s)].y || 0)) / 4;
+    const w = net('home') >= net('away') ? 'home' : 'away';
+    return `<div class="pro-h">🫥 Hidden yardage</div>${row('away')}${row('home')}<div class="pro-row pro-mut">Edge: <b>${esc(g[w].name)}</b> (field position, returns and flags).</div>`;
+  }
+
+  // ---------- the coaching strip above the calls: script, tempo, 2-point chart, clock ----------
+  function strip() {
+    if (!cur) return; const g = cur.g, me = cur.me, P = g._pro; if (!P) return;
+    let box = $('proFlag'); if (!box) { const f = $('fmFlag') || $('calls'); if (!f) return; box = document.createElement('div'); box.id = 'proFlag'; f.after(box); }
+    if (g.over || (me !== 'home' && me !== 'away')) { box.innerHTML = ''; return; }
+    const out = [], onO = g.poss === me && !g.ko && !g.pat, adv = !!g.adv;
+    if (!P.scriptAsked && !adv && myPlays(g, me).length === 0) out.push(`<div class="pro-card"><b>📝 Script your first 15?</b> <span class="pro-mut">Rehearsed all week: a scripted call that you actually call gets a small boost, and you learn how they defend you.</span><div class="pro-btns">${Object.entries(TPL).map(([k, [l]]) => `<button class="btn" data-pros="${k}">${l}</button>`).join('')}<button class="btn" data-pros="none">No script</button></div></div>`);
+    const nx = P.script ? scripted(g) : null;
+    if (onO && nx) out.push(`<div class="pro-card pro-scr">📝 Script ${scriptIdx(g) + 1} of ${P.script.length}: <b>${esc(LAB(nx))}</b> <span class="pro-mut">(highlighted below)</span></div>`);
+    if (onO && !adv) { const T = (g.tempo && g.tempo[me]) || ((g.milk || {})[me] ? 'milk' : 'huddle');
+      out.push(`<div class="pro-tempo" role="radiogroup" aria-label="Tempo">${[['milk', '🐢 Milk'], ['huddle', '🗣️ Huddle'], ['fast', '⚡ Hurry'], ['nohud', '🚀 No-huddle']].map(([k, l]) => `<button data-prot="${k}" class="${T === k ? 'on' : ''}">${l}</button>`).join('')}</div>${T === 'nohud' ? `<div class="pro-mut pro-tn">No-huddle: their defense can't substitute${P.stuck ? ' <b>(they’re stuck in the wrong call!)</b>' : ''}, but a quick 3-and-out leaves your defense gassed.</div>` : T === 'fast' ? '<div class="pro-mut pro-tn">Hurry-up: less time off the clock; tired defenders give up a little more.</div>' : ''}`); }
+    if (P.keyed && onO) out.push(`<div class="pro-card pro-warn">⚠️ Their defense has your number on ${BK[P.keyed.b].toLowerCase()}: you've run it ${pct(P.keyed.runs)} of the time. Break the tendency.</div>`);
+    if (P.gas > 0 && !onO && g.poss && g.poss !== me) out.push(`<div class="pro-card pro-warn">😮‍💨 Your defense is gassed after that quick series: they'll give up a bit more for a few plays.</div>`);
+    if (g.pat && g.pat.side === me) { try { out.push(twoPt(g)); } catch (e) {} }
+    else if (onO) { const c = clock(g); if (c) out.push(`<div class="pro-card">⏱️ <b>Clock:</b> ${c}</div>`); }
+    box.innerHTML = out.join('');
+  }
+  function twoPt(g) {
+    const me = cur.me, o = other(me), k = E.patProb(g, 'pat_kick', 'base'), r2 = E.patProb(g, 'two_run', 'base'), p2 = E.patProb(g, 'two_pass', 'base'), t = Math.max(r2, p2);
+    const after = (pts) => { const s = Object.assign({}, g, { score: Object.assign({}, g.score), pat: null, ko: null, over: false, poss: o, ball: 25, down: 1, togo: 10 }); s.score[me] += pts; const w = E.wp(s); return me === 'home' ? w : 1 - w; };
+    const wk = k * after(1) + (1 - k) * after(0), w2 = t * after(2) + (1 - t) * after(0), late = g.qtr >= 4 || (g.qtr === 3 && g.clock < 420);
+    const go = w2 > wk + 0.004 && late, lead = g.score[me] - g.score[o];
+    return `<div class="pro-card">🧮 <b>Two-point chart:</b> ${late ? (go ? `<b>go for 2</b>` : '<b>kick it</b>') : 'early in the game the chart says kick unless you’re chasing a specific number later'} (up ${lead} after the touchdown). Win % if you kick ${pct(wk)} · go for 2 ${pct(w2)} <span class="pro-mut">(${pct(t)} to convert, ${r2 >= p2 ? 'run' : 'pass'})</span></div>`;
+  }
+  function clock(g) {
+    const me = cur.me, lead = g.score[me] - g.score[other(me)], q = g.qtr, c = g.clock, m = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`;
+    const downsLeft = 4 - g.down + 1;
+    if (q === 4 && lead > 0 && c <= downsLeft * 40) return `<b>victory formation</b>: ${downsLeft} snap${downsLeft > 1 ? 's' : ''} at about 40 seconds each runs out the ${m}. Run it or kneel; don't throw.`;
+    if (q === 4 && lead > 0 && c <= 360) return `protect the lead: run the ball and turn on 🐢 Milk. Every snap burns ~40 seconds; a first down here nearly ends it.`;
+    if (q === 4 && lead < 0 && -lead > 8 && c <= 480) return `two scores down with ${m} left: ⚡ hurry-up, throw to the sidelines, and be ready to go for it on 4th inside their 40.`;
+    if (q === 4 && lead <= 0 && lead >= -8 && c <= 150) return `${lead === 0 ? 'tied' : 'one score down'} with ${m}: ⚡ hurry-up, sideline routes${g.ball >= 60 ? '; you’re in field goal range, so make sure you get a kick off' : ''}.`;
+    if (q === 2 && c <= 120 && g.ball >= 25) return `two-minute drill before the half: ⚡ hurry-up and take what they give underneath.${g.ball >= 62 ? ' Field goal range: don’t leave without points.' : ''}`;
+    if (q === 2 && c <= 120 && g.ball < 25) return 'backed up late in the half: a couple of safe runs and go to the locker room is fine.';
+    return '';
+  }
+
+  // ---------- marks on the call sheet ----------
+  function marks() {
+    if (!cur) return; const g = cur.g, P = g._pro, box = $('calls'); if (!P || !box) return;
+    const nx = g.poss === cur.me && !g.ko && !g.pat ? scripted(g) : null;
+    box.querySelectorAll('[data-o],[data-d]').forEach((b) => {
+      const o = b.dataset.o, d = b.dataset.d;
+      b.classList.toggle('pro-scrb', !!nx && o === nx);
+      const noi = P.inst && ((o && OFFK.includes(o) && !P.inst.o.includes(o)) || (d && DEFK.includes(d) && !P.inst.d.includes(d)));
+      b.classList.toggle('pro-noinst', !!noi);
+      if (noi && !b.querySelector('.pro-ni')) b.insertAdjacentHTML('beforeend', '<span class="pro-ni">🚫 not installed this week</span>');
+    });
+  }
+  let mo = null;
+  function watch() { const box = $('calls'); if (!box || mo) return; mo = new MutationObserver(() => { if (!box.dataset.proBusy) { box.dataset.proBusy = '1'; try { marks(); } finally { delete box.dataset.proBusy; } } }); mo.observe(box, { childList: true, subtree: true }); }
+
+  // ---------- events ----------
+  function startGame(g, me) {
+    const D = dyn(), mine = D && D.isGame && D.isGame(g);
+    g._crew = crew();
+    g._pro = { me, si: 0, drv: 0, gas: 0, dq: 0.7 + Math.random() * 0.4, scriptAsked: false, script: null, an: mine ? D.an() : null, chem: mine ? D.chem() : null, inst: mine ? D.inst() : null };
+    g.tempo = g.tempo || {};
+  }
+  function afterSnap(g) {
+    const P = g._pro; if (!P) return;
+    P.si = myPlays(g, P.me).length;
+    const last = g.log[g.log.length - 1];
+    if (last && last.side === P.me && last.offKey && kindOf(last.offKey) !== 'st') { P.drv = (P.lastSide === P.me ? P.drv : 0) + 1; if (P.drv === 1) P.dStart = (Math.min(g.qtr, 4) - 1) * 900 + (900 - g.clock); }
+    if (g.poss && g.poss !== P.me && P.lastPoss === P.me) { const T = g.tempo && g.tempo[P.me], el = (Math.min(g.qtr, 4) - 1) * 900 + (900 - g.clock) - (P.dStart || 0); P.gas = (T === 'fast' || T === 'nohud') && P.drv <= 4 && el < 120 ? 4 : 0; P.drv = 0; }
+    else if (last && last.side && last.side !== P.me && P.gas > 0 && last.offKey && kindOf(last.offKey) !== 'st') P.gas--;
+    P.lastPoss = g.poss; P.lastSide = last && last.side;
+  }
+  window.addEventListener('nni:start', (ev) => { const d = ev.detail || {}; if (!d.g) return; cur = { g: d.g, me: d.me }; startGame(d.g, d.me); requestAnimationFrame(() => { watch(); strip(); marks(); }); });
+  window.addEventListener('nni:after', (ev) => { const d = ev.detail || {}; if (!d.g) return; cur = { g: d.g, me: d.me }; if (!d.g._pro) startGame(d.g, d.me); afterSnap(d.g); requestAnimationFrame(() => { strip(); marks(); }); });
+  document.addEventListener('click', (ev) => {
+    if (!cur) return; const g = cur.g, P = g._pro;
+    const s = ev.target.closest('[data-pros]'); if (s && P) { const k = s.dataset.pros; P.scriptAsked = true; P.script = k === 'none' ? null : TPL[k][1].slice(); strip(); marks(); return; }
+    const t = ev.target.closest('[data-prot]'); if (t && P) { const k = t.dataset.prot; g.tempo = g.tempo || {}; g.milk = g.milk || {};
+      g.milk[cur.me] = k === 'milk'; g.tempo[cur.me] = k === 'milk' ? 'huddle' : k; const mc = $('milkClk'); if (mc) mc.checked = k === 'milk'; strip(); }
+  });
+  document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 'milkClk' && cur) { const g = cur.g; g.tempo = g.tempo || {}; if (ev.target.checked) g.tempo[cur.me] = 'huddle'; strip(); } });
+  function render(k, el) { if (!cur || !el) return; try { el.innerHTML = k === 'ss' ? selfHTML(cur.g) : k === 'sc' ? scoutHTML(cur.g) : epaHTML(cur.g); } catch (err) { console.error(err); el.innerHTML = '<p class="pro-note">—</p>'; } }
+  return { render, strip, get game() { return cur && cur.g; } };
 })();
 </script>
 <script>/*FMUI*/
@@ -4874,7 +5170,7 @@ const NNIFM = (() => {
   const byId = (id) => S.roster.find((p) => p.id === id);
   function depth() { // slot -> {st, bk}
     syncOrder(); const out = {}, used = {};
-    for (const g of GROUPS) used[g] = S.order[g].map(byId).filter((p) => p && !p.inj && !p.susp && !p.inel && !p.oo);
+    for (const g of GROUPS) used[g] = S.order[g].map(byId).filter((p) => p && !p.inj && !p.susp && !p.inel && !p.oo && !(p.rsHold && p.cls === 1 && !p.rs && (p.gp || 0) >= 4));
     const slotsOf = (g) => SLOTS.filter((s) => GROUP[s] === g);
     for (const g of GROUPS) { const L = used[g], ss = slotsOf(g); ss.forEach((s, i) => { out[s] = { st: L[i] || null, bk: L[i + ss.length] || L[ss.length] || null, th: L[i + 2 * ss.length] || null }; }); }
     return out;
@@ -6052,7 +6348,7 @@ const NNIFM = (() => {
     S.news.unshift('🏟️ Championship week: the top two in each conference meet for the title.');
   }
   function finishCCG() { S.post.champs = S.post.ccg.map((g) => (g.res[1] > g.res[0] ? g.h : g.a)); }
-  function selectField() {
+  function selectField0() {
     const order = committee(); // the committee's final ranking picks the field
     const champs = S.post.champs.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b)).slice(0, 5);
     const field = champs.slice(); for (const t of order) { if (field.length >= 12) break; if (!field.includes(t)) field.push(t); }
@@ -6171,7 +6467,7 @@ const NNIFM = (() => {
   const askPortal = (p) => +(0.04 * Math.exp((p.ovr - 60) / 7.5)).toFixed(2);
   const money = (m) => m >= 1 ? '$' + m.toFixed(1) + 'M' : '$' + Math.round(m * 1000) + 'K';
   const spent = (ids, list, f) => ids.reduce((t, id) => t + f(list.find((x) => x.id === id)), 0);
-  function startOffseason() {
+  function startOffseason0() {
     if (!S.prog) initProg(); bossOffseason();
     const gone = [], keep = [], rsd = [];
     for (const p of S.roster) { setupPlayer(p); if (!p.rs && (p.gp || 0) <= 4 && (p.cls === 1 || p.injYr === S.year)) { p.rs = true; p.rsYr = 1; if (p.ovr >= 70) rsd.push(p.n); } } // the 4-game redshirt rule
@@ -6325,7 +6621,7 @@ const NNIFM = (() => {
   function chanceRecruit(p) { const need = { 5: 90, 4: 72, 3: 45, 2: 18 }[p.stars]; const groupNeed = NEED[p.pos] - S.roster.filter((x) => x.pos === p.pos).length; return clamp(0.45 + (S.offseason.prestige - need) / 45 + (groupNeed > 0 ? 0.08 : -0.06) + (p.hs ? PROX_CH[proximity(S.team, p.hs)] : 0), 0.03, 0.92); }
   function chancePortal(p) { const d = depth(); const slots = SLOTS.filter((s) => GROUP[s] === p.pos); const worst = Math.min(...slots.map((s) => (d[s].st ? d[s].st.ovr : 0))); return clamp(0.35 + (S.offseason.prestige - 60) / 90 + (p.ovr > worst ? 0.2 : -0.15) + (nilOf(S.team) - 20) / 120, 0.05, 0.92); }
   function poolLeft() { return budget() - payroll(); } // signings must fit under the budget
-  function resolvePortal() { const O = S.offseason; for (const id of O.pickedPortal) { const p = O.portal.find((x) => x.id === id); if (S.roster.length < ROSTER_MAX && portalCost(p) <= poolLeft() + 0.02 && R() < portalChance(p)) { p.pay = portalCost(p); setupPlayer(p); revealNote(p); p.trInfo = { y: S.year, from: p.from, pay: p.pay, bid: p.bid ? { t: p.bid.t, amt: p.bid.amt } : null, ovr: p.ovr, cls: p.cls, real: !!(p.from && RR[p.from] && RR[p.from].some((r) => r[0] === p.n)) }; S.roster.push(p); O.portalSigned.push(p.n + ` (${p.pos}, ${p.ovr})`); } } O.step = 'recruiting'; }
+  function resolvePortal0() { const O = S.offseason; for (const id of O.pickedPortal) { const p = O.portal.find((x) => x.id === id); if (S.roster.length < ROSTER_MAX && portalCost(p) <= poolLeft() + 0.02 && R() < portalChance(p)) { p.pay = portalCost(p); setupPlayer(p); revealNote(p); p.trInfo = { y: S.year, from: p.from, pay: p.pay, bid: p.bid ? { t: p.bid.t, amt: p.bid.amt } : null, ovr: p.ovr, cls: p.cls, real: !!(p.from && RR[p.from] && RR[p.from].some((r) => r[0] === p.n)) }; S.roster.push(p); O.portalSigned.push(p.n + ` (${p.pos}, ${p.ovr})`); } } O.step = 'recruiting'; }
   function resolveRecruiting() {
     const O = S.offseason; let spots = openSpots();
     let room = CLASS_HI;
@@ -6458,7 +6754,7 @@ const NNIFM = (() => {
   const revCap = () => +(REV_CAP0 * Math.pow(1.04, S.year - 2025)).toFixed(1);
   const POSV = { QB: 2.2, OT: 1.3, EDGE: 1.3, WR: 1.15, CB: 1.15, DT: 1.05, IOL: 0.95, S: 0.95, LB: 0.9, RB: 0.85, TE: 0.85, K: 0.3, P: 0.25 };
   const value = (p) => +(0.02 * Math.exp((p.ovr - 60) / 8) * (POSV[p.pos] || 1)).toFixed(2);
-  const STAFF_ROLES = { OC: 'Offensive coordinator', DC: 'Defensive coordinator', RC: 'Recruiting coordinator', SD: 'Scouting director', SC: 'Strength & conditioning', PD: 'Player development', ST: 'Special teams coordinator' };
+  const STAFF_ROLES = { OC: 'Offensive coordinator', DC: 'Defensive coordinator', RC: 'Recruiting coordinator', SD: 'Scouting director', SC: 'Strength & conditioning', PD: 'Player development', ST: 'Special teams coordinator', AN: 'Analytics coordinator', GM: 'General manager' };
   const FAC = { weight: '🏋️ Weight room & training', stadium: '🏟️ Stadium & game day', recruit: '🏠 Recruiting lounge', academic: '📚 Academic center' };
   const staffSal = (r) => +(0.25 + Math.pow(Math.max(0, r - 55), 2) / 520).toFixed(2);
   const staffPool = () => +((6 + nilOf(S.team) * 0.2) * ((S.contract && S.contract.poolM) || 1)).toFixed(1);
@@ -6483,7 +6779,7 @@ const NNIFM = (() => {
   }
   function teamMorale() { const L = S.roster.slice().sort((a, b) => b.ovr - a.ovr).slice(0, 44); return L.length ? L.reduce((t, p) => t + (p.m ?? 70), 0) / L.length : 70; }
   function myHomeGame() { if (S.phase !== 'regular' && !S.post) return null; const g = (currentGames() || []).find((x) => x.a === S.team || x.h === S.team); return g && g.h === S.team && !g.n ? g : null; }
-  function progAdj() { const a = progAdj0(), w = wkAdj(); return { off: a.off + w, def: a.def - w }; }
+  function progAdj() { const a = progAdj0(), w = wkAdj() + chemAdj(); return { off: a.off + w, def: a.def - w }; }
   function progAdj0() { // points this week's preparation, staff, morale, fatigue and home crowd add to your team
     if (!S.prog) return { off: 0, def: 0 };
     const P = S.prog, prep = { full: 1.0, balanced: 0.5, walk: 0 }[P.prac.int] + (P.prac.focus === 'scout' ? 0.6 : P.prac.focus === 'young' ? -0.3 : 0);
@@ -6568,6 +6864,7 @@ const NNIFM = (() => {
     if (P.press) answerPress(2); // unanswered questions get the safe answer
     if (P.event) resolveEvent(1);
     try { lifeWeek(mg, res); legacyWeek(); } catch (e) { console.error(e); }
+    dynProWeek(mg);
     const st = starterIds(); starterIdsCache = st;
     // fatigue and practice focus
     P.fat = clamp(P.fat + (mg ? ({ full: 9, balanced: 4, walk: -4 })[P.prac.int] : -15) - (4 + (sr('SC') - 70) / 10), 0, 100);
@@ -7574,7 +7871,7 @@ const NNIFM = (() => {
   function addBids(list) { const rich = Object.keys(S.teams).filter((t) => t !== S.team && !isAcad(t)).sort((a, b) => nilOf(b) - nilOf(a)).slice(0, 30); for (const p of list) if (R() < 0.3 && p.ovr >= 68) p.bid = { t: pickOne(rich), amt: +(askPortal(p) * (1.25 + R() * 0.5)).toFixed(2) }; }
   const matched = (p) => !!(S.offseason && (S.offseason.match || []).includes(p.id));
   const portalCost = (p) => (p.bid && matched(p) ? p.bid.amt : askPortal(p));
-  const portalChance = (p) => chancePortal(p) * (p.bid && !matched(p) ? 0.45 : 1);
+  const portalChance0 = (p) => chancePortal(p) * (p.bid && !matched(p) ? 0.45 : 1);
   function offRow(p, box, picked, line2) { // two-line pick row: checkbox, stars, position, name (opens his card), type, rating; details underneath
     return `<div class="pl offrow" style="display:block;padding:7px 0"><div style="display:flex;align-items:center;gap:7px"><input type="checkbox" data-${box}="${p.id}" ${picked ? 'checked' : ''} style="flex:0 0 auto;width:20px;height:20px">${p.stars ? `<span class="stars" style="flex:0 0 auto">${'★'.repeat(p.stars)}</span>` : ''}<b style="flex:0 0 auto">${esc(p.pos)}</b><a class="pf" data-pf="${p.id}" style="flex:1 1 auto;min-width:0;line-height:1.25">${esc(p.n)}</a><span style="flex:0 0 auto;white-space:nowrap;text-align:right"><b>${isMine(p) ? p.ovr : ovrTxt(p)}</b> ${potTxt(p)}</span></div><div class="hint" style="margin:3px 0 0 27px">${archTxt(p) ? `<span class="arch">${esc(archTxt(p))}</span> ` : ''}${line2}</div></div>`;
   }
@@ -7861,7 +8158,7 @@ const NNIFM = (() => {
     if (!back.length) return '';
     return `<div class="hint" style="margin-top:8px">🚑 Trainer: these starters are due back next week. Clear one early to play this week (about an 18% chance he re-injures it):</div>` + back.map((pl) => `<div class="pl">${esc(pl.pos)} ${esc(pl.n)} <span class="hint">${esc(pl.injNote || '')}</span><button class="btn" data-rtp="${pl.id}" style="padding:2px 8px;margin-left:auto">Clear him</button></div>`).join('');
   }
-  function planUI() {
+  function planUI0() {
     if (!wkOn()) return '';
     const W = wk(), A = W.alloc, tot = wkTot(), games = currentGames(), mg = games.find((g) => g.a === S.team || g.h === S.team);
     const opp = mg ? (mg.h === S.team ? mg.a : mg.h) : null, home = mg && mg.h === S.team && !mg.n;
@@ -8109,9 +8406,218 @@ const NNIFM = (() => {
     else hit = false;
     if (!hit) return; if (msg) S.news.unshift(msg); save(); render();
   });
+  // ==== 🧠 The program's front office: projections, roster planning, recruiting hit rates, analytics staff & GM,
+  // the locker room (chemistry, captains, flare-ups), the redshirt tracker, the weekly install, bowl season ====
+  const OFFK_ = ['inside_run', 'outside_run', 'qb_sneak', 'screen', 'short_pass', 'medium_pass', 'deep_pass', 'play_action'];
+  const DEFK_ = ['base', 'run_stop', 'blitz', 'cover2', 'prevent'];
+  const CALL_LAB = { inside_run: '🏃 Inside run', outside_run: '💨 Outside run', qb_sneak: '💪 QB sneak', screen: '🪤 Screen', short_pass: '⚡ Short pass', medium_pass: '📐 Intermediate', deep_pass: '🚀 Deep shot', play_action: '🎭 Play-action', base: '🧱 Base', run_stop: '🚧 Load the box', blitz: '🔥 Blitz', cover2: '🔒 Two-deep', prevent: '🛑 Prevent' };
+  const hasStaff = (k) => !!(S && S.prog && S.prog.staff && S.prog.staff[k]);
+
+  // ---------- 📈 season projection (Monte Carlo) ----------
+  let projCache = null;
+  function projection(N) {
+    const key = `${S.year}|${S.wi}|${S.phase}`; if (projCache && projCache.key === key) return projCache;
+    if (S.phase !== 'regular' || !S.sched) return null;
+    N = N || 600;
+    const teams = Object.keys(S.teams), r = {}; for (const t of teams) r[t] = rating(t);
+    const rest = []; for (let w = S.wi; w < S.sched.length; w++) for (const gm of S.sched[w]) if (!gm.res && TM(gm.h) && TM(gm.a) !== undefined) rest.push(gm);
+    const games = rest.map((gm) => { const pa = isFbs(gm.a) ? r[gm.a] : -25, ph = isFbs(gm.h) ? r[gm.h] : -25; const p = phi((ph - pa + (gm.n ? 0 : 2.5)) / 14);
+      return { h: gm.h, a: gm.a, p, conf: !!gm.conf, sh: 2.2 + Math.max(0, pa + 12) * 0.11, sa: 2.2 + Math.max(0, ph + 12) * 0.11, lh: -2.6 + Math.max(0, pa + 12) * 0.07, la: -2.6 + Math.max(0, ph + 12) * 0.07 }; });
+    const base = {}; for (const t of teams) { const T = TM(t); base[t] = { w: T.w, l: T.l, cw: T.cw || 0, cl: T.cl || 0, sor: sor(t) }; }
+    const confs = Object.keys(CONF).filter((c) => c !== 'Independent');
+    const me = S.team, tally = { wins: {}, ccg: 0, champ: 0, po: 0, bye: 0, bowl: 0 };
+    const swing = games.map(() => ({ hw: 0, hpo: 0, aw: 0, apo: 0 }));
+    let seed = 99991 + S.wi * 31 + S.year; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let it = 0; it < N; it++) {
+      const st = {}; for (const t of teams) st[t] = { w: base[t].w, l: base[t].l, cw: base[t].cw, cl: base[t].cl, sor: base[t].sor };
+      const out = new Array(games.length);
+      for (let i = 0; i < games.length; i++) { const gm = games[i], hw = rnd() < gm.p; out[i] = hw; const H = st[gm.h], A = st[gm.a];
+        if (H) { if (hw) { H.w++; H.sor += gm.sh; } else { H.l++; H.sor += gm.lh; } if (gm.conf) hw ? H.cw++ : H.cl++; }
+        if (A) { if (!hw) { A.w++; A.sor += gm.sa; } else { A.l++; A.sor += gm.la; } if (gm.conf) !hw ? A.cw++ : A.cl++; } }
+      const champs = [];
+      for (const c of confs) { const L = CONF[c].filter((t) => st[t]); if (L.length < 2) continue;
+        L.sort((a, b) => { const A = st[a], B = st[b]; return (B.cw / Math.max(1, B.cw + B.cl) - A.cw / Math.max(1, A.cw + A.cl)) || (B.cw - A.cw) || ((r[b] + 1.35 * B.w - 2.1 * B.l) - (r[a] + 1.35 * A.w - 2.1 * A.l)); });
+        const [x, y] = L; const xw = rnd() < phi((r[x] - r[y]) / 14), wn = xw ? x : y; champs.push(wn);
+        if (x === me || y === me) { tally.ccg++; if (wn === me) tally.champ++; } st[wn].w++; st[wn].sor += 2.2 + Math.max(0, r[xw ? y : x] + 12) * 0.11; }
+      const sc = (t) => r[t] * 0.45 + st[t].sor + (champs.includes(t) ? 2.5 : 0);
+      const order = teams.filter((t) => st[t]).sort((a, b) => sc(b) - sc(a));
+      const ch5 = champs.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b)).slice(0, 5), field = ch5.slice();
+      for (const t of order) { if (field.length >= 12) break; if (!field.includes(t)) field.push(t); }
+      field.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      const inPo = field.includes(me); if (inPo) { tally.po++; if (field.indexOf(me) < 4) tally.bye++; } if (st[me].w >= 6) tally.bowl++;
+      tally.wins[st[me].w] = (tally.wins[st[me].w] || 0) + 1;
+      for (let i = 0; i < games.length; i++) { const s = swing[i]; if (out[i]) { s.hw++; if (inPo) s.hpo++; } else { s.aw++; if (inPo) s.apo++; } }
+    }
+    const f = (x) => x / N, ew = Object.entries(tally.wins).reduce((a, [w, n]) => a + w * n, 0) / N;
+    const roots = games.map((gm, i) => { const s = swing[i], ph = s.hw ? s.hpo / s.hw : 0, pa = s.aw ? s.apo / s.aw : 0; return { gm, d: ph - pa, ph, pa, mine: gm.h === me || gm.a === me, wk: S.sched.findIndex((W) => W.some((x) => x.h === gm.h && x.a === gm.a)) }; })
+      .filter((x) => Math.min(swing[games.indexOf(x.gm)].hw, swing[games.indexOf(x.gm)].aw) >= 20);
+    const mine = roots.filter((x) => x.mine).sort((a, b) => a.wk - b.wk), others = roots.filter((x) => !x.mine).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5);
+    projCache = { key, ew, wins: tally.wins, ccg: f(tally.ccg), champ: f(tally.champ), po: f(tally.po), bye: f(tally.bye), bowl: f(tally.bowl), mine, others, N };
+    const H = (S.projH = S.projH || {}); const y = (H[S.year] = H[S.year] || []); if (!y.some((x) => x.wi === S.wi)) { y.push({ wi: S.wi, po: +projCache.po.toFixed(3) }); if (y.length > 20) y.shift(); }
+    return projCache;
+  }
+  function projCard() {
+    if (isCareer() || S.phase !== 'regular') return '';
+    let P = null; try { P = projection(); } catch (e) { console.error(e); return ''; } if (!P) return '';
+    const pc = (x) => `${Math.round(x * 100)}%`, H = ((S.projH || {})[S.year] || []);
+    const trend = H.length >= 2 ? `<span class="dp-spark">${H.map((x) => `<i style="height:${Math.max(3, Math.round(x.po * 26))}px" title="Week ${x.wi + 1}: ${pc(x.po)}"></i>`).join('')}</span>` : '';
+    const wd = Object.entries(P.wins).sort((a, b) => a[0] - b[0]), mx = Math.max(...wd.map((x) => x[1]));
+    const nx = P.mine[0];
+    return `<details class="dp-card" ${S.dpOpen && S.dpOpen.proj === false ? '' : 'open'} data-dpo="proj"><summary>📈 Season projection <span class="hint">${P.N} simulated seasons</span></summary>
+      <div class="dp-odds">${[['Projected wins', P.ew.toFixed(1)], ['Bowl eligible', pc(P.bowl)], ['Title game', pc(P.ccg)], ['Win the conference', pc(P.champ)], ['Make the playoff', pc(P.po)], ['First-round bye', pc(P.bye)]].map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      ${trend ? `<div class="hint">Playoff odds this season ${trend}</div>` : ''}
+      <div class="dp-wins">${wd.map(([w, n]) => `<div title="${w} wins: ${pc(n / P.N)}"><i style="height:${Math.round(40 * n / mx)}px"></i><span>${w}</span></div>`).join('')}</div>
+      ${nx ? `<div class="hint" style="margin-top:6px">Next: ${esc(nx.gm.a)} at ${esc(nx.gm.h)}. Win it and your playoff odds go to <b>${pc(nx.gm.h === S.team ? nx.ph : nx.pa)}</b>; lose and they drop to <b>${pc(nx.gm.h === S.team ? nx.pa : nx.ph)}</b>.</div>` : ''}
+      ${P.others.length && P.po > 0.005 && P.po < 0.995 ? `<div class="h3" style="margin-top:8px">🙏 Who to root for</div>${P.others.map((x) => { const rootH = x.d > 0; return `<div class="dp-row">Week ${x.wk + 1}: <b>${esc(rootH ? x.gm.h : x.gm.a)}</b> over ${esc(rootH ? x.gm.a : x.gm.h)} <span class="hint">(${pc(Math.max(x.ph, x.pa))} vs ${pc(Math.min(x.ph, x.pa))})</span></div>`; }).join('')}` : ''}
+    </details>`;
+  }
+
+  // ---------- 🗂️ roster planner + 🎯 recruiting hit rates ----------
+  const DP_PGRPS = [['QB', ['QB']], ['RB', ['RB']], ['WR', ['WR']], ['TE', ['TE']], ['OL', ['OT', 'IOL', 'OL']], ['DL', ['EDGE', 'DT', 'DL']], ['LB', ['LB']], ['DB', ['CB', 'S']], ['ST', ['K', 'P']]];
+  const DP_NEED = { QB: 1, RB: 1, WR: 3, TE: 1, OL: 5, DL: 4, LB: 2, DB: 5, ST: 2 };
+  function plannerCard() {
+    if (isCareer()) return '';
+    const d = depth(), stIds = new Set(Object.values(d).map((x) => x.st && x.st.id).filter(Boolean));
+    const leaving = (p) => p.cls >= 4 && !p.rsYr;
+    const rows = DP_PGRPS.map(([g, ps]) => { const L = S.roster.filter((p) => ps.includes(p.pos)); const go = L.filter(leaving), stay = L.filter((p) => !leaving(p)).sort((a, b) => b.ovr - a.ovr);
+      const stGo = go.filter((p) => stIds.has(p.id)).length, need = DP_NEED[g], nextAvg = stay.slice(0, need).reduce((a, p) => a + p.ovr, 0) / Math.max(1, Math.min(need, stay.length)), nowAvg = L.filter((p) => stIds.has(p.id)).reduce((a, p, _, A) => a + p.ovr / A.length, 0);
+      const cliff = stay.length < need || stGo >= Math.ceil(need / 2) || nextAvg < nowAvg - 4;
+      return `<div class="dp-pr ${cliff ? 'warn' : ''}"><b>${g}</b><span>${L.length}</span><span>${go.length ? `−${go.length}` : '·'}${stGo ? ` <em>(${stGo} st.)</em>` : ''}</span><span>${Math.round(nowAvg) || '–'} → ${Math.round(nextAvg) || '–'}</span><span>${cliff ? '⚠️ ' + (stay.length < need ? 'short' : 'cliff') : '✅'}</span></div>`; }).join('');
+    const pay = payroll(), bud = budget(), cap = revCap();
+    // recruiting hit rates: how each star level has turned out in your program
+    const H = {}; for (const p of S.roster.filter((x) => x.stars > 0)) { const k = p.stars >= 5 ? '5★' : p.stars === 4 ? '4★' : p.stars === 3 ? '3★' : '2★'; const h = (H[k] = H[k] || { n: 0, st: 0, ovr: 0, pay: 0, up: 0, upn: 0 }); h.n++; h.ovr += p.ovr; h.pay += p.pay || 0; if (stIds.has(p.id)) h.st++; if (p.cls >= 2) { h.up += p.ovr; h.upn++; } }
+    const hr = !Object.keys(H).length ? '<p class="hint">Your own recruiting classes show up here once they\u2019re on campus.</p>' : ['5★', '4★', '3★', '2★'].filter((k) => H[k]).map((k) => { const h = H[k], per = h.pay > 0.01 ? h.st / h.pay : null; return `<div class="dp-pr"><b>${k}</b><span>${h.n}</span><span>${Math.round(100 * h.st / h.n)}% start</span><span>avg ${Math.round(h.ovr / h.n)}</span><span>${per != null ? per.toFixed(1) + ' st./$1M' : '–'}</span></div>`; }).join('');
+    const best = ['5★', '4★', '3★', '2★'].filter((k) => H[k] && H[k].pay > 0.05 && H[k].n >= 3).sort((a, b) => H[b].st / H[b].pay - H[a].st / H[a].pay)[0];
+    return `<details class="dp-card" ${S.dpOpen && S.dpOpen.plan ? 'open' : ''} data-dpo="plan"><summary>🗂️ Roster planner <span class="hint">${S.roster.length}/${ROSTER_MAX} · payroll ${money(pay)} of ${money(bud)}</span></summary>
+      <p class="hint">Who's leaving after this season (seniors who've used their redshirt or never had one), and what your starters' average overall looks like next year with who's left. Plan recruiting and the portal around the ⚠️ rows.</p>
+      <div class="dp-pr dp-hd"><b>Group</b><span>Players</span><span>Leaving</span><span>Starters now → next</span><span></span></div>${rows}
+      <div class="hint" style="margin-top:6px">💵 Payroll ${money(pay)} · budget ${money(bud)} · revenue-sharing cap ${money(cap)}${pay > bud ? ' · <b>over budget</b>' : ''}</div>
+      <div class="h3" style="margin-top:10px">🎯 Recruiting hit rates</div><p class="hint">How each recruiting level has turned out on your roster: share who start, average overall, and starters per $1M of NIL. ${best ? `Best value so far: <b>${best}</b>.` : ''}</p>
+      <div class="dp-pr dp-hd"><b>Level</b><span>Players</span><span>Starters</span><span>Overall</span><span>Value</span></div>${hr}</details>`;
+  }
+
+  // ---------- 🤝 locker room: chemistry, captains, flare-ups ----------
+  function lr() { const L = (S.lr = S.lr || { capt: [], chem: 60, ev: null, log: [] }); return L; }
+  const leadScore = (p) => (p.per ? p.per.pro + p.per.tmp + p.per.loy * 0.5 : 30) + Math.min(4, p.cls) * 2 + (p.ovr - 60) / 6;
+  function chemTarget() {
+    const L = lr(), R0 = S.roster; if (!R0.length) return L.chem;
+    const st = new Set(Object.values(depth()).map((x) => x.st && x.st.id).filter(Boolean)), core = R0.filter((p) => st.has(p.id));
+    const mor = R0.reduce((a, p) => a + (p.m ?? 70), 0) / R0.length, vol = core.filter((p) => p.per && p.per.tmp <= 6).length, merc = core.filter((p) => p.per && p.per.amb >= 16 && p.per.loy <= 8).length;
+    const capt = L.capt.map((id) => byId(id)).filter(Boolean), cl = capt.reduce((a, p) => a + leadScore(p), 0) / Math.max(1, capt.length);
+    const T = TM(S.team), form = T ? (T.w - T.l) * 0.6 : 0;
+    return clamp(Math.round(52 + (mor - 65) * 0.7 + (capt.length ? (cl - 40) * 0.5 + capt.length * 2 : -5) - vol * 1.5 - merc + form), 20, 95);
+  }
+  function chemCalc() { const L = lr(); L.chem = Math.round(L.chem + (chemTarget() - L.chem) * 0.35); return L.chem; } // weekly drift toward where the room is heading
+  const chemAdj = () => (S && S.lr ? clamp((S.lr.chem - 60) / 40, -1, 1) : 0);
+  function lrWeek(mg) {
+    if (isCareer() || !mg) return; const L = lr(); chemCalc();
+    if (!L.ev && R() < 0.09) { const vol = S.roster.filter((p) => p.per && p.per.tmp <= 7 && !L.capt.includes(p.id)).sort((a, b) => b.ovr - a.ovr)[0], cap = L.capt.map((id) => byId(id)).filter(Boolean)[0];
+      if (vol) L.ev = { pid: vol.id, cap: cap ? cap.id : null, t: pickOne(['blew up at a teammate in the film room', 'skipped a team meeting', 'got into it with a coach at practice', 'posted a cryptic message after the game']) }; }
+  }
+  function lrCard() {
+    if (isCareer()) return '';
+    const L = lr(), tgt = chemTarget();
+    const capt = L.capt.map((id) => byId(id)).filter(Boolean), cand = S.roster.filter((p) => !L.capt.includes(p.id) && p.cls >= 2).sort((a, b) => leadScore(b) - leadScore(a)).slice(0, 6);
+    const ev = L.ev && byId(L.ev.pid);
+    const chemTxt = L.chem >= 75 ? 'Tight-knit: they play for each other' : L.chem >= 60 ? 'Solid' : L.chem >= 45 ? 'Some cracks' : 'Fractured: it will cost you in close games';
+    return `<details class="dp-card" ${S.dpOpen && S.dpOpen.lr === false ? '' : 'open'} data-dpo="lr"><summary>🤝 Locker room <span class="hint">chemistry ${L.chem} ${tgt > L.chem + 1 ? '↗' : tgt < L.chem - 1 ? '↘' : '→'}</span></summary>
+      ${meter2(L.chem)}<div class="hint"><b>${L.chem}/100</b> · ${chemTxt} · heading toward ${tgt} as things stand</div>
+      <p class="hint">Chemistry comes from morale, your captains' leadership, volatile and mercenary personalities, and winning. It's worth up to a point of rating every week and more in close fourth quarters.</p>
+      ${ev ? `<div class="dp-ev">🔥 <b>${esc(ev.pos)} ${esc(ev.n)}</b> ${esc(L.ev.t)}. How do you handle it?<div class="dp-btns"><button class="btn" data-lre="0">🗣️ Let the captains handle it</button><button class="btn" data-lre="1">🚫 Suspend him a game</button><button class="btn" data-lre="2">🤝 Private talk, move on</button></div></div>` : ''}
+      <div class="h3">🅲 Captains ${capt.length}/3</div>${capt.length ? capt.map((p) => `<div class="dp-row">${esc(p.pos)} <b>${esc(p.n)}</b> <span class="hint">${esc(perLabel(p))} · leadership ${Math.round(leadScore(p))}</span> <button class="btn dp-sm" data-lrc="-${p.id}">Remove</button></div>`).join('') : '<p class="hint">No captains yet: name up to three. Players vote with their feet on who leads.</p>'}
+      ${capt.length < 3 ? `<div class="hint" style="margin-top:6px">Candidates:</div>${cand.map((p) => `<div class="dp-row">${esc(p.pos)} ${esc(p.n)} <span class="hint">${esc(perLabel(p))} · leadership ${Math.round(leadScore(p))}</span> <button class="btn dp-sm" data-lrc="${p.id}">Name captain</button></div>`).join('')}` : ''}
+    </details>`;
+  }
+
+  // ---------- 🎽 redshirt tracker ----------
+  function rsCard() {
+    if (isCareer() || !['regular', 'ccg', 'playoff'].includes(S.phase)) return '';
+    const L = S.roster.filter((p) => p.cls === 1 && !p.rs).sort((a, b) => (b.gp || 0) - (a.gp || 0) || b.ovr - a.ovr).slice(0, 14); if (!L.length) return '';
+    const stIds = new Set(Object.values(depth()).map((x) => x.st && x.st.id).filter(Boolean));
+    return `<details class="dp-card" ${S.dpOpen && S.dpOpen.rs ? 'open' : ''} data-dpo="rs"><summary>🎽 Redshirt tracker <span class="hint">${L.filter((p) => (p.gp || 0) >= 4).length} at the limit</span></summary>
+      <p class="hint">Freshmen keep their redshirt if they play 4 games or fewer (a start counts as a game here). 🛡️ Protect keeps a player out of the lineup once he hits 4, so he keeps the year.</p>
+      ${L.map((p) => { const gp = p.gp || 0, burn = gp >= 4 && stIds.has(p.id) && !p.rsHold; return `<div class="dp-row ${burn ? 'warn' : ''}">${esc(p.pos)} <b>${esc(p.n)}</b> ${p.ovr} <span class="hint">${gp}/4 games${gp >= 5 ? ' · redshirt gone' : burn ? ' · <b>one more start burns it</b>' : gp >= 4 ? ' · at the limit' : ''}</span> ${gp <= 4 ? `<button class="btn dp-sm" data-rsh="${p.id}">${p.rsHold ? '🛡️ Protected' : 'Protect'}</button>` : ''}</div>`; }).join('')}
+    </details>`;
+  }
+
+  // ---------- 🧩 the weekly install ----------
+  function instMax() { const f = S.prog && S.prog.prac && S.prog.prac.focus === 'fund' ? 1 : 0; return { o: Math.min(8, 5 + f + (sr('OC') >= 80 ? 1 : 0)), d: Math.min(5, 3 + f + (sr('DC') >= 80 ? 1 : 0)) }; }
+  function installUI() {
+    if (isCareer() || S.phase === 'offseason') return '';
+    const I = S.inst, M = instMax();
+    const btn = (k, side) => { const on = I && I[side].includes(k); return `<button class="btn dp-chip ${on ? 'on' : ''}" data-ins="${side}:${k}">${CALL_LAB[k]}</button>`; };
+    return `<div class="dp-card dp-inst"><div class="h3">🧩 This week's install</div>
+      <p class="hint">${I ? `Focused install: <b>${I.o.length}/${M.o}</b> offensive and <b>${I.d.length}/${M.d}</b> defensive calls repped this week. Those run sharper on game day; calls you didn't rep run worse.` : `Full playbook, nothing emphasized. Pick up to ${M.o} offensive and ${M.d} defensive calls to rep this week: they get sharper, the rest get rusty.`} Better coordinators (80+) and a Fundamentals practice focus let you rep more.</p>
+      <div class="dp-chips">${OFFK_.map((k) => btn(k, 'o')).join('')}</div><div class="dp-chips">${DEFK_.map((k) => btn(k, 'd')).join('')}</div>
+      ${I ? '<button class="btn dp-sm" data-ins="clear">Back to the full playbook</button>' : ''}</div>`;
+  }
+  function planUI() { let h = ''; try { h = planUI0(); } catch (e) { console.error(e); } try { h += installUI(); } catch (e) { console.error(e); } return h; }
+
+  // ---------- 🧑‍💼 GM: the portal and NIL efficiency ----------
+  const portalChance = (p) => clamp(portalChance0(p) + (hasStaff('GM') ? (sr('GM') - 65) * 0.004 : 0), 0, 0.98);
+  function resolvePortal() {
+    const O = S.offseason;
+    if (O && hasStaff('GM') && S.gmAuto && (!O.pickedPortal || !O.pickedPortal.length) && O.portal && O.portal.length) {
+      const need = {}; for (const [g, ps] of DP_PGRPS) { const n = S.roster.filter((p) => ps.includes(p.pos) && !(p.cls >= 4 && !p.rsYr)).length; for (const ps1 of ps) need[ps1] = n < DP_NEED[g] * 2; }
+      let left = poolLeft(); const pick = [];
+      for (const p of O.portal.slice().sort((a, b) => (need[b.pos] ? 6 : 0) + b.ovr - ((need[a.pos] ? 6 : 0) + a.ovr))) { if (pick.length >= 4) break; const c = portalCost(p); if (c <= left) { pick.push(p.id); left -= c; } }
+      O.pickedPortal = pick; if (pick.length) S.news.unshift(`🧑‍💼 Your GM ${S.prog.staff.GM.n} worked the portal: ${pick.length} target${pick.length > 1 ? 's' : ''} pursued.`);
+    }
+    return resolvePortal0();
+  }
+
+  // ---------- 🏟️ bowl season: the portal opens during bowl prep ----------
+  function selectField() {
+    selectField0();
+    try {
+      if (isCareer()) return; const P = S.post, T = TM(S.team), going = (P.field || []).includes(S.team) || !!P.bowl;
+      void going; // (bowl practices already develop young players elsewhere)
+      const st = new Set(Object.values(depth()).map((x) => x.st && x.st.id).filter(Boolean)); let n = 0;
+      for (const p of S.roster) if (!st.has(p.id) && (p.m ?? 70) < 45 && p.cls <= 3 && R() < 0.5) { p.oo = 1; p.portalEarly = S.year; n++; }
+      if (n) S.news.unshift(`🚪 The transfer portal opened during bowl prep: ${n} unhappy backup${n > 1 ? 's' : ''} entered and won't play in the postseason.`);
+      void T;
+    } catch (e) { console.error(e); }
+  }
+  function startOffseason() {
+    try { const gone = S.roster.filter((p) => p.portalEarly === S.year); if (gone.length) { S.roster = S.roster.filter((p) => p.portalEarly !== S.year); S.news.unshift(`👋 ${gone.length} player${gone.length > 1 ? 's' : ''} who entered the portal during bowl season ${gone.length > 1 ? 'are' : 'is'} gone: ${gone.slice(0, 4).map((p) => p.n).join(', ')}.`); } } catch (e) { console.error(e); }
+    return startOffseason0.apply(this, arguments);
+  }
+
+  // ---------- 🧑‍💻 front office card: analytics coordinator and GM ----------
+  function officeStaffCard() {
+    if (isCareer()) return '';
+    const an = S.prog.staff.AN, gm = S.prog.staff.GM;
+    return `<details class="dp-card" ${S.dpOpen && S.dpOpen.fo ? 'open' : ''} data-dpo="fo"><summary>🧑‍💻 Front office <span class="hint">${an ? 'analytics ' + an.r : 'no analyst'} · ${gm ? 'GM ' + gm.r : 'no GM'}</span></summary>
+      <div class="dp-row">📊 <b>Analytics coordinator</b>: ${an ? `${esc(an.n)} (${an.r})` : '<i>vacant</i>'}<div class="hint">Builds your scouting reports and runs the 4th-down and 2-point numbers. Vacant or weak: the reports are thinner and the 4th-down advice is a rough read.</div></div>
+      <div class="dp-row">🧑‍💼 <b>General manager</b>: ${gm ? `${esc(gm.n)} (${gm.r})` : '<i>vacant</i>'}<div class="hint">Runs the transfer portal and NIL negotiations: better odds of landing targets.${gm ? ` <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-gma ${S.gmAuto ? 'checked' : ''}> Let the GM pick portal targets when I don't</label>` : ''}</div></div>
+      <p class="hint">Hire both in Program → Staff (they're on the coaching market like any coordinator).</p></details>`;
+  }
+  function dynProCards() { let h = ''; for (const f of [projCard, lrCard, rsCard, plannerCard, officeStaffCard]) { try { h += f(); } catch (e) { console.error(e); } } return h; }
+  function dynProWeek(mg) { try { lrWeek(mg); } catch (e) { console.error(e); } }
+
+  document.addEventListener('click', (ev) => {
+    if (!S || !ev.target.closest) return; const t = ev.target;
+    const c = t.closest('[data-lrc]'); if (c) { const L = lr(), v = c.dataset.lrc; if (v.startsWith('-')) L.capt = L.capt.filter((id) => String(id) !== v.slice(1)); else if (L.capt.length < 3) { L.capt.push(+v); const p = byId(+v); if (p) p.m = clamp((p.m ?? 70) + 6, 5, 100); } save(); render(); return; }
+    const e2 = t.closest('[data-lre]'); if (e2) { const L = lr(), p = L.ev && byId(L.ev.pid), i = +e2.dataset.lre;
+      if (p) { if (i === 0) { const cap = L.capt.length; L.chem = clamp(L.chem + (cap ? 3 : -3), 0, 100); S.news.unshift(cap ? `🅲 Your captains handled ${p.n}. The room's better for it.` : `😬 With no captains, nobody handled ${p.n}. It lingers.`); }
+        else if (i === 1) { p.susp = 1; p.m = clamp((p.m ?? 70) - 12, 5, 100); L.chem = clamp(L.chem + 2, 0, 100); S.news.unshift(`🚫 ${p.pos} ${p.n} suspended one game. Message sent.`); }
+        else { p.m = clamp((p.m ?? 70) + 4, 5, 100); L.chem = clamp(L.chem - 1, 0, 100); S.news.unshift(`🤝 You talked it out with ${p.n} privately.`); } }
+      L.ev = null; save(); render(); return; }
+    const r2 = t.closest('[data-rsh]'); if (r2) { const p = byId(+r2.dataset.rsh); if (p) p.rsHold = !p.rsHold; save(); render(); return; }
+    const ins = t.closest('[data-ins]'); if (ins) { const v = ins.dataset.ins; if (v === 'clear') S.inst = null; else { const [side, k] = v.split(':'), M = instMax(); S.inst = S.inst || { o: [], d: [] }; const L = S.inst[side]; const i = L.indexOf(k); if (i >= 0) L.splice(i, 1); else if (L.length < M[side]) L.push(k); if (!S.inst.o.length && !S.inst.d.length) S.inst = null; } save(); render(); return; }
+    const dpo = t.closest('summary') && t.closest('[data-dpo]'); if (dpo) { setTimeout(() => { S.dpOpen = S.dpOpen || {}; S.dpOpen[dpo.dataset.dpo] = dpo.open; save(); }, 0); }
+  });
+  document.addEventListener('change', (ev) => { if (S && ev.target && ev.target.matches && ev.target.matches('[data-gma]')) { S.gmAuto = ev.target.checked; save(); } });
+  window.NNIDYNPRO = {
+    isGame: (g) => !!(S && !isCareer() && ['regular', 'ccg', 'playoff'].includes(S.phase) && g && (g.home.name === S.team || g.away.name === S.team)),
+    an: () => (hasStaff('AN') ? S.prog.staff.AN.r : 0),
+    chem: () => (S && S.lr ? S.lr.chem : 62),
+    inst: () => (S && S.inst ? { o: S.inst.o.slice(), d: S.inst.d.slice() } : null),
+  };
+
   function homeTab() {
     const games = currentGames(), mg = games.find((g) => g.a === S.team || g.h === S.team);
-    let h = officeCard() + profCard() + resumeUI() + careerCard() + bossCard() + coachLifeCard() + staffRelUI() + `<div><div class="hint">🎯 ${esc(adName())}'s goals: ${S.ad.goals.map((g) => esc(g.t)).join(' · ')}</div><div class="hint">📋 ${esc(offS().n)} offense (${Math.round(S.tac.fo)}% learned) · ${esc(defS().n)} defense (${Math.round(S.tac.fd)}% learned)</div><div class="hint" style="margin:4px 0 2px">🔥 ${isCareer() ? esc(S.car.hc) + "'s job security" : 'Job security'}: ${S.ad.sec}/100${S.ad.sec < 30 ? ' (hot seat)' : ''}</div>${secMeter(S.ad.sec)}</div>`;
+    let h = officeCard() + profCard() + resumeUI() + careerCard() + bossCard() + coachLifeCard() + staffRelUI() + dynProCards() + `<div><div class="hint">🎯 ${esc(adName())}'s goals: ${S.ad.goals.map((g) => esc(g.t)).join(' · ')}</div><div class="hint">📋 ${esc(offS().n)} offense (${Math.round(S.tac.fo)}% learned) · ${esc(defS().n)} defense (${Math.round(S.tac.fd)}% learned)</div><div class="hint" style="margin:4px 0 2px">🔥 ${isCareer() ? esc(S.car.hc) + "'s job security" : 'Job security'}: ${S.ad.sec}/100${S.ad.sec < 30 ? ' (hot seat)' : ''}</div>${secMeter(S.ad.sec)}</div>`;
     const n = unread();
     if (n) h += `<button class="btn alert" data-tab="inbox" style="width:100%;margin-top:10px;text-align:left">📥 ${n} new in your inbox${S.prog.press ? ' · 🎤 press conference waiting' : ''}${S.prog.event ? ' · ⚠️ a decision needs you' : ''}</button>`;
     h += lureCard();
