@@ -8,3 +8,5 @@ Applied to sim.html and the private sim in this order:
 4. `sim_patch_gameweek.py sim.html`: Dynasty game week (time budget, burnout, scouting report, recruiting calendar, return to play).
 
 All are safe to re-run.
+
+- coachlife.js + sim_patch_coachlife.py: the coach's life (job market, interviews, negotiating, agent, counteroffers, staff loyalty and bidding wars, family and health, NCAA compliance and show-cause, viral moments, feuds, legacy and retirement)
