@@ -266,6 +266,35 @@ html body #dyn .offtag { font:700 10px/1 var(--hd); letter-spacing:.08em; color:
 html body #dyn .arch { font:600 10.5px/1 var(--hd); letter-spacing:.06em; text-transform:uppercase; color:#ffd27a; border:1px solid rgba(255,197,61,.45); background:rgba(255,197,61,.08); padding:2px 5px; border-radius:5px; white-space:nowrap; }
 
 /*/THEME*/
+/*HUBCSS*/
+.hub-gone{display:none!important}
+#hubCard{padding-top:10px}
+#hubCard .hub-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--panel2,rgba(255,255,255,.04));border:1px solid var(--line);border-radius:12px;padding:4px}
+#hubCard .hub-seg button{border:0;background:transparent;color:var(--muted);font-weight:700;font-size:13px;padding:8px 4px;border-radius:9px;cursor:pointer;white-space:nowrap}
+#hubCard .hub-seg button[aria-selected=true]{background:var(--accent,#c96442);color:#fff}
+#hubCard .hub-chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 8px}
+#hubCard .hub-chips button{flex:0 0 auto;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+#hubCard .hub-chips button.on{border-color:var(--accent,#c96442);color:var(--accent,#c96442);background:rgba(255,255,255,.04)}
+#hubCard [data-pane] .log{max-height:none}
+#hubCard [data-pane="how"] .hint{margin:0 0 10px}
+.hub-film{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.hub-film>summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--muted);padding:4px 0;list-style:none}
+.hub-film>summary::-webkit-details-marker{display:none}
+.hub-film>summary::before{content:'▸ ';}.hub-film[open]>summary::before{content:'▾ ';}
+.bc-ctl{display:grid!important;grid-template-columns:repeat(4,1fr);gap:6px}
+.bc-ctl .btn{font-size:12.5px;padding:7px 4px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#hubBar{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;padding:7px 12px;border:0;border-bottom:1px solid var(--line);background:rgba(8,13,24,.94);backdrop-filter:blur(8px);color:var(--fg);font-size:13px;cursor:pointer;transform:translateY(-110%);transition:transform .18s ease;text-align:center}
+#hubBar.on{transform:none}
+#hubBar .hb-s{font-variant-numeric:tabular-nums;font-size:14px}#hubBar .hb-d{opacity:.6;margin:0 4px}
+#hubBar .hb-c,#hubBar .hb-sit{color:var(--muted);font-size:12px}
+#hubBar .hb-wp{width:60px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden;display:inline-block}#hubBar .hb-wp i{display:block;height:100%}
+@media (min-width:1100px){
+  body.hub-on .wrap{max-width:1280px}
+  body.hub-on #game:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,460px);gap:16px;align-items:start}
+  body.hub-on #game>*{grid-column:1}
+  body.hub-on #game>#hubCard{grid-column:2;grid-row:1 / span 30;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}
+}
+
 #fxCond{font-size:12.5px;color:var(--muted);margin:4px 0 6px;line-height:1.4}#fxCond .fx-eff{display:block;font-size:11.5px;opacity:.85}
 .fx-sel{display:flex;gap:8px;margin-bottom:8px}.fx-sel select{flex:1;min-width:0}
 .bc-ctl{flex-wrap:wrap}
@@ -4009,6 +4038,92 @@ const NNIFX = (() => {
   // stands: density from the crowd; night games sit under the lights
   function standsBg(g) { const F = g._fx || {}; return F.night ? ['#04060c', '#121a2a'] : F.dome ? ['#20242e', '#2b303c'] : ['#5b7ea8', '#26364f']; }
   return { pick, cond, crowdY, after, standsBg, density: (g) => (g._fx && g._fx.crowd) || 1, WX };
+})();
+</script>
+<script>/*HUB*/
+// 🧭 The No Name Index: Game hub layout. The play stays up top (scoreboard, field, replay, your call); everything
+// else lives in one tabbed hub: Live (win %, highlights, plays, drives), Stats (box score, team stats, flags,
+// 4th downs), Teams (matchups, squads, game plan) and More (playbook, drumline, how it works). A slim scoreboard
+// follows you down the page; on a wide screen the hub sits in its own column next to the action.
+const NNIHUB = (() => {
+  const $ = (id) => document.getElementById(id);
+  const G = {
+    live: ['📡 Live', [['wp', '📈 Win %', 'fm:wp'], ['hl', '🎬 Highlights', 'fm:hl'], ['pbp', '📝 Plays', 'log'], ['drv', '🗺️ Drives', 'drv']]],
+    stats: ['📊 Stats', [['box', '🧾 Box score', 'box'], ['ts', '📊 Team stats', 'ts'], ['pen', '🚩 Flags', 'fm:pen'], ['fd', '🧮 4th downs', 'fm:fd']]],
+    teams: ['🧑‍🤝‍🧑 Teams', [['mu', '⚔️ Matchups', 'fm:mu'], ['sq', '📋 Squads', 'fm:sq'], ['plan', '🗒️ Game plan', 'plan']]],
+    more: ['⋯ More', [['pb', '📖 Playbook', 'pb'], ['snd', '🥁 Drumline', 'snd'], ['how', 'ℹ️ How it works', 'how']]],
+  };
+  let st = { g: 'live', c: 'wp' };
+  try { const s = JSON.parse(localStorage.getItem('nniHub') || 'null'); if (s && G[s.g]) st = s; } catch (e) {}
+  const save = () => { try { localStorage.setItem('nniHub', JSON.stringify(st)); } catch (e) {} };
+  let built = false;
+  function pane(k) { return document.querySelector(`#hubCard [data-pane="${k}"]`); }
+  function move(el, k) { const p = pane(k); if (el && p && el.parentNode !== p) p.appendChild(el); }
+  function build() {
+    if ($('hubCard')) return;
+    const call = $('callCard'); if (!call) return;
+    const c = document.createElement('div'); c.className = 'card'; c.id = 'hubCard';
+    c.innerHTML = `<div class="hub-seg" role="tablist">${Object.entries(G).map(([k, [l]]) => `<button role="tab" data-hg="${k}">${l}</button>`).join('')}</div><div class="hub-chips" id="hubChips"></div>
+      <div class="hub-panes">${['fm', 'log', 'drv', 'box', 'ts', 'plan', 'pb', 'snd', 'how'].map((k) => `<div data-pane="${k}" hidden></div>`).join('')}</div>`;
+    const rep = $('report'); (rep || call).after(c);
+    c.addEventListener('click', (ev) => {
+      const a = ev.target.closest('[data-hg]'); if (a) { st.g = a.dataset.hg; st.c = G[st.g][1].find((x) => avail(x))[0]; save(); show(); return; }
+      const b = ev.target.closest('[data-hc]'); if (b) { st.c = b.dataset.hc; save(); show(); }
+    });
+    built = true;
+  }
+  function avail(x) {
+    if (x[2] === 'plan') { const pc = $('planCard'); return pc && !pc.classList.contains('hidden'); }
+    if (x[2] === 'snd') { const d = $('drumCard'); return d && !d.classList.contains('hidden'); }
+    if (x[2] === 'drv') return !!$('bcDriveBody');
+    if (x[2].startsWith('fm:')) return !!$('fmBody');
+    return true;
+  }
+  function adopt() { // move each piece of the old layout into its pane (safe to run again: new pieces show up later)
+    build(); if (!built) return;
+    move($('fmBody'), 'fm'); const fc = $('fmCard'); if (fc) fc.classList.add('hub-gone');
+    move($('log'), 'log'); move($('box'), 'box'); move($('stats'), 'ts');
+    const dv = $('bcDriveBody'); if (dv) { move(dv, 'drv'); const dc = $('bcDrive'); if (dc) dc.classList.add('hub-gone'); }
+    const pg = $('planGame'); if (pg) { move(pg, 'plan'); const pc = $('planCard'); if (pc) pc.classList.add('hub-gone'); }
+    const pb = $('pbCard'); if (pb && !pb.classList.contains('hub-gone')) { [...pb.children].forEach((x) => pane('pb').appendChild(x)); pb.classList.add('hub-gone'); }
+    const dr = $('drumCard'); if (dr && !dr.dataset.hub) { const d = dr.querySelector('details'); if (d) [...d.children].filter((x) => x.tagName !== 'SUMMARY').forEach((x) => pane('snd').appendChild(x)); dr.dataset.hub = '1'; dr.classList.add('hub-shell'); }
+    const how = pane('how'); if (how && !how.dataset.done) { const gm = $('game'); let n = gm && gm.nextElementSibling; const L = []; while (n && n.matches && n.matches('p.hint')) { L.push(n); n = n.nextElementSibling; } L.forEach((x) => how.appendChild(x)); how.dataset.done = '1'; }
+    // empty shells of the old cards: hide them
+    document.querySelectorAll('#game > .card').forEach((cd) => { if (cd.id === 'hubCard' || cd.id === 'callCard' || cd.id === 'report' || cd.querySelector('#field')) return; const body = cd.querySelector('details'); const left = body ? [...body.children].filter((x) => x.tagName !== 'SUMMARY') : [...cd.children]; if (!left.length || cd.id === 'fmCard' || cd.id === 'bcDrive' || cd.id === 'planCard' || cd.id === 'pbCard') cd.classList.add('hub-gone'); });
+    filmFold();
+    show();
+  }
+  function filmFold() { // the film room folds away under the replay
+    const f = $('film'); if (!f || f.closest('.hub-film')) return;
+    const d = document.createElement('details'); d.className = 'hub-film'; let open = false; try { open = localStorage.getItem('nniFilm') === '1'; } catch (e) {}
+    d.open = open; d.innerHTML = '<summary>🎬 Film room: why it worked (or didn’t)</summary>'; f.before(d); d.appendChild(f);
+    d.addEventListener('toggle', () => { try { localStorage.setItem('nniFilm', d.open ? '1' : '0'); } catch (e) {} });
+  }
+  function show() {
+    const c = $('hubCard'); if (!c) return;
+    const chips = G[st.g][1].filter(avail); if (!chips.some((x) => x[0] === st.c)) st.c = (chips[0] || G[st.g][1][0])[0];
+    c.querySelectorAll('[data-hg]').forEach((b) => b.setAttribute('aria-selected', b.dataset.hg === st.g ? 'true' : 'false'));
+    $('hubChips').innerHTML = chips.map(([k, l]) => `<button data-hc="${k}" class="${k === st.c ? 'on' : ''}">${l}</button>`).join('');
+    const it = G[st.g][1].find((x) => x[0] === st.c), target = it ? it[2] : 'log', pk = target.startsWith('fm:') ? 'fm' : target;
+    c.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== pk; });
+    if (target.startsWith('fm:')) { const t = document.querySelector(`#fmCard [data-fmt="${target.slice(3)}"]`); if (t && !t.classList.contains('on')) t.click(); }
+  }
+
+  // ---------- slim scoreboard that follows you down the page ----------
+  let io = null;
+  function bar() {
+    let b = $('hubBar'); if (!b) { b = document.createElement('button'); b.id = 'hubBar'; b.type = 'button'; b.setAttribute('aria-label', 'Back to the field'); document.body.appendChild(b); b.onclick = () => { const f = $('field'); if (f) f.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; }
+    const t = (id) => (($(id) || {}).textContent || '').trim();
+    let wp = '';
+    try { const g = window.NNIFM && NNIFM.game; if (g && typeof SimEngine !== 'undefined') { const p = SimEngine.wp(g); wp = `<span class="hb-wp"><i style="width:${Math.round(p * 100)}%;background:${g.home.color}"></i></span>`; } } catch (e) {}
+    b.innerHTML = `<span class="hb-s"><b>${t('awayName')}</b> ${t('awayPts')}<span class="hb-d">–</span>${t('homePts')} <b>${t('homeName')}</b></span><span class="hb-c">${t('clock')}</span><span class="hb-sit">${t('sit')}</span>${wp}`;
+    if (!io) { const sc = document.querySelector('#game .score'); if (sc && 'IntersectionObserver' in window) { io = new IntersectionObserver(([e]) => { const gm = $('game'); $('hubBar').classList.toggle('on', !e.isIntersecting && gm && !gm.classList.contains('hidden')); }); io.observe(sc); } }
+  }
+  const tick = () => requestAnimationFrame(() => { try { adopt(); bar(); } catch (e) { console.error(e); } });
+  window.addEventListener('nni:start', () => { document.body.classList.add('hub-on'); tick(); setTimeout(tick, 300); });
+  window.addEventListener('nni:after', () => { tick(); setTimeout(() => { try { adopt(); bar(); } catch (e) {} }, 250); });
+  document.addEventListener('click', (ev) => { if (ev.target.closest('#again')) { document.body.classList.remove('hub-on'); const b = $('hubBar'); if (b) b.classList.remove('on'); } if (ev.target.closest('#hubCard, #calls, #auto, #simDrive, #simAll, [data-fmflip]')) setTimeout(bar, 60); });
+  return { adopt, show };
 })();
 </script>
 <script>/*FMUI*/
