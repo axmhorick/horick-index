@@ -17,3 +17,5 @@ All are safe to re-run.
 - hub.js + hub.css + sim_patch_hub.py: game hub layout (tabs, sticky scoreboard, wide-screen columns)
 - sheet.js + sheet.css + sim_patch_sheet.py: call sheet and full field
 - layout2.js + layout2.css + sim_patch_layout2.py: call sheet beside the field, hide/show hub
+- pro.js/pro.css + sim_patch_proengine.py + sim_patch_pro.py: game-sim coaching tools (self-scout, scouting, crews, script, tempo, 2-pt/clock, EPA)
+- dynpro.js/dynpro.css + sim_patch_dynpro.py: Dynasty front office (projections, roster planner, hit rates, AN/GM, locker room, redshirts, install, bowl portal)

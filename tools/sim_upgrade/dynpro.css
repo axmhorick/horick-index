@@ -1,0 +1,14 @@
+/*DYNPROCSS*/
+.dp-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:rgba(255,255,255,.02)}
+.dp-card>summary{cursor:pointer;font-weight:800;font-size:15px;list-style:none}.dp-card>summary::-webkit-details-marker{display:none}
+.dp-card>summary::before{content:'▸ ';color:var(--muted)}.dp-card[open]>summary::before{content:'▾ '}
+.dp-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 6px}
+.dp-odds div{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}.dp-odds b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.dp-odds span{font-size:11.5px;color:var(--muted)}
+.dp-wins{display:flex;align-items:flex-end;gap:4px;height:58px;margin:8px 0 2px}.dp-wins div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:10.5px;color:var(--muted)}.dp-wins i{display:block;width:100%;background:var(--accent,#c96442);border-radius:3px 3px 0 0;opacity:.85}
+.dp-spark{display:inline-flex;align-items:flex-end;gap:2px;height:28px;vertical-align:middle;margin-left:6px}.dp-spark i{width:6px;background:#35d07f;border-radius:2px}
+.dp-row{font-size:13px;padding:6px 0;border-bottom:1px solid var(--line);line-height:1.4}.dp-row.warn{color:#ffb4b4}
+.dp-pr{display:grid;grid-template-columns:62px 52px 1fr 1fr 70px;gap:6px;font-size:12.5px;padding:5px 0;border-bottom:1px solid var(--line);align-items:center}.dp-pr.dp-hd{color:var(--muted);font-size:11px;font-weight:700}.dp-pr.warn{background:rgba(255,107,107,.07)}.dp-pr em{color:#ff8a8a;font-style:normal}
+.dp-ev{border:1px solid #ff8a8a;border-radius:10px;padding:9px 11px;margin:8px 0;background:rgba(255,107,107,.07);font-size:13px}
+.dp-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.dp-btns .btn{font-size:12.5px;padding:6px 10px;margin:0}
+.btn.dp-sm{font-size:11.5px;padding:3px 8px;margin-left:6px;min-width:0}
+.dp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.btn.dp-chip{font-size:12.5px;padding:5px 9px;margin:0;opacity:.7}.btn.dp-chip.on{opacity:1;border-color:#ffd400;box-shadow:0 0 0 1px #ffd400}
