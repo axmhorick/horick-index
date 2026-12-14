@@ -1,0 +1,28 @@
+/*DOCK*/
+#callCard .ps-go{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;margin:0;box-sizing:border-box}
+#callCard .ps-go .btn.primary{min-height:46px}
+#callCard .ps-go .dock-k{flex:1 1 100%;font-size:11.5px;color:var(--muted,#9aa6b8);margin:-2px 0 0}
+@media (max-width:979px){
+  #callCard .ps-go{left:8px;right:8px;width:auto}
+  #callCard .ps-go .dock-k{display:none}
+  #callCard .ps-go>span{flex:1 1 100%;font-size:13px}
+  #callCard .ps-go .btn.primary{flex:1 1 auto}
+}
+body.dock-go #game{padding-bottom:120px}
+@media (min-width:980px){body.dock-go #callCard{padding-bottom:104px}}
+#callCard:has(.ps-go),body.dock-go #callCard{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#callJump{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translate(-50%,160%);z-index:59;border:0;border-radius:999px;padding:12px 22px;font:800 15px/1.1 inherit;letter-spacing:.02em;color:#141414;background:linear-gradient(90deg,#ffd24a,#ff9d2e);box-shadow:0 8px 26px rgba(0,0,0,.55);transition:transform .22s ease;cursor:pointer;white-space:nowrap}
+#callJump.on{transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#callJump{transition:none}}
+.ps-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 2px 10px;position:sticky;top:44px;z-index:4;background:inherit}
+.ps-tabs::-webkit-scrollbar{display:none}
+.ps-tab{flex:none;border:1px solid var(--line,#334);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:800;color:var(--muted,#9aa6b8);background:rgba(255,255,255,.03);cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.ps-tab.on{color:#111;background:var(--c,#ffd24a);border-color:transparent}
+.ps-tab .n{opacity:.7;font-weight:700;margin-left:4px}
+.ps-grid.ps-tabbed{display:block!important}
+.ps-grid.ps-tabbed>.ps-col{display:none}
+.ps-grid.ps-tabbed>.ps-col.on{display:block}
+.ps-grid.ps-tabbed>.ps-col>.ps-ch{display:none}
+
+#callCard{scroll-margin-top:52px}
+/*/DOCK*/
