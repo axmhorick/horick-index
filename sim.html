@@ -323,6 +323,15 @@ html body #dyn .arch { font:600 10.5px/1 var(--hd); letter-spacing:.06em; text-t
 .gd-card label{display:block;font-size:12px;color:#8e9ab8;margin-top:6px}
 .gd-half{border-color:rgba(255,212,0,.55);background:rgba(255,212,0,.06)}
 /*/GD-CSS*/</style>
+<style>/*GAMEWEEK*/
+.wk-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.wk-day{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(130,160,230,.2)}
+.wk-day b{font:700 10px Inter,sans-serif;color:#8e9ab8;letter-spacing:.06em}.wk-day span{font-size:18px}.wk-day i{font-style:normal;font-size:10px;color:#cfd8ee}
+.wk-day.ok{border-color:rgba(53,208,127,.55);background:rgba(53,208,127,.08)}
+.wk-row{display:grid;grid-template-columns:1fr 34px 44px 34px;gap:6px;align-items:center;margin:4px 0}
+.wk-row span{font-size:14px}.wk-row small{display:block;font-size:11px;color:#8e9ab8}
+.wk-row .btn{padding:4px 0;font-size:16px}.wk-row b{text-align:center;font:700 15px Oswald,sans-serif}
+/*/GAMEWEEK*/</style>
 </head>
 <body>
 <div class="wrap">
@@ -5199,6 +5208,7 @@ const NNIGD = (() => {
     const d = depth(), starters = new Set(SLOTS.map((s) => d[s].st).filter(Boolean).map((p) => p.id));
     for (const p of S.roster) {
       if (p.inj > 0) { p.inj--; if (!p.inj) { out.push(`✅ ${p.pos} ${p.n} is back from injury.`); p.injNote = ''; } continue; }
+      if (p.rtp) { p.rtp = 0; if (starters.has(p.id) && R() < 0.18) { const wks = 3 + Math.floor(R() * 3); p.inj = wks; p.injNew = 1; p.injYr = S.year; p.injNote = `re-injured after coming back early (out ${wks} wks)`; out.push(`🩹 ${p.pos} ${p.n} came back early and re-injured it: out ${wks} weeks.`); continue; } }
       if (!starters.has(p.id) || R() > 0.022 * injMult()) continue;
       const x = R(), wks = x < 0.6 ? 1 + Math.floor(R() * 2) : x < 0.9 ? 3 + Math.floor(R() * 3) : 20;
       const what = pickOne(['ankle', 'knee', 'hamstring', 'shoulder', 'concussion protocol', 'foot', 'hand']);
@@ -5514,7 +5524,7 @@ const NNIGD = (() => {
   const sr = (k) => (S && S.prog && S.prog.staff[k] ? S.prog.staff[k].r : 65);
   const budget = () => isAcad(S.team) ? 0 : +(nilOf(S.team) + (S.prog ? S.prog.bonus : 0)).toFixed(1); // rev share + collective + booster bonus ($M a year)
   const payroll = () => S.roster.reduce((t, p) => t + (p.pay || 0), 0);
-  const hours = () => Math.round(90 + (sr('RC') - 70)) + profHours();
+  const hours = () => Math.round(90 + (sr('RC') - 70)) + profHours() + wkHours();
   function mkCoach(role, r) { r = Math.round(clamp(r, 45, 97)); return { role, n: fakeName(), r, sal: staffSal(r), yrs: 0 }; }
   function setupPlayer(p) { if (p.m == null) p.m = 70 + Math.round(gauss() * 8); if (p.gpa == null) p.gpa = +clamp(2.9 + gauss() * 0.4, 1.7, 4).toFixed(2); if (p.gp == null) p.gp = 0; if (p.pay == null) p.pay = 0; }
   function scalePay() { // first-year contracts: about 85% of the budget, split by market value
@@ -5531,7 +5541,8 @@ const NNIGD = (() => {
   }
   function teamMorale() { const L = S.roster.slice().sort((a, b) => b.ovr - a.ovr).slice(0, 44); return L.length ? L.reduce((t, p) => t + (p.m ?? 70), 0) / L.length : 70; }
   function myHomeGame() { if (S.phase !== 'regular' && !S.post) return null; const g = (currentGames() || []).find((x) => x.a === S.team || x.h === S.team); return g && g.h === S.team && !g.n ? g : null; }
-  function progAdj() { // points this week's preparation, staff, morale, fatigue and home crowd add to your team
+  function progAdj() { const a = progAdj0(), w = wkAdj(); return { off: a.off + w, def: a.def - w }; }
+  function progAdj0() { // points this week's preparation, staff, morale, fatigue and home crowd add to your team
     if (!S.prog) return { off: 0, def: 0 };
     const P = S.prog, prep = { full: 1.0, balanced: 0.5, walk: 0 }[P.prac.int] + (P.prac.focus === 'scout' ? 0.6 : P.prac.focus === 'young' ? -0.3 : 0);
     const common = (prep + (teamMorale() - 65) / 15 - P.fat / 20 + (myHomeGame() ? (P.fac.stadium - 3) * 0.3 : 0) + bowlPrep() - stPracCost()) / 2;
@@ -5610,7 +5621,7 @@ const NNIGD = (() => {
   // ---- the weekly cycle: runs after each step's games ----
   function progWeek(mg, res) {
     if (!S.prog) initProg();
-    const P = S.prog;
+    const P = S.prog; try { wkWeek(mg, res); } catch (e) { console.error(e); }
     if (P.press) answerPress(2); // unanswered questions get the safe answer
     if (P.event) resolveEvent(1);
     const st = starterIds(); starterIdsCache = st;
@@ -6858,6 +6869,70 @@ const NNIGD = (() => {
       </div>`;
     } catch (e) { console.error(e); return ''; }
   }
+  // ---------- 📅 the game week ----------
+  const WK_CATS = [['film', '📼', 'Film & game plan', 'Prep points and a deeper scouting report'], ['rec', '📞', 'Recruiting', 'More recruiting hours this week'], ['don', '🤝', 'Donors & media', 'Booster mood (and NIL money later)'], ['ply', '🧑‍🤝‍🧑', 'Player meetings', 'Team morale'], ['rest', '🛌', 'Rest & family', 'Keeps burnout down']];
+  function wk() { if (!S.wk) S.wk = { alloc: { film: 25, rec: 20, don: 8, ply: 12, rest: 15 }, burn: 15 }; return S.wk; }
+  const wkTot = () => Object.values(wk().alloc).reduce((a, b) => a + b, 0);
+  const wkOn = () => !!(S.prog && !isCareer() && (S.phase === 'regular' || S.phase === 'ccg' || S.phase === 'playoff'));
+  function wkAdj() { // preparation points from film study, minus burnout
+    if (!wkOn()) return 0; const W = wk(), f = W.alloc.film;
+    const film = Math.min(1.1, Math.max(-0.5, (f - 15) * 0.04)), burn = W.burn > 60 ? (W.burn - 60) / 40 : 0;
+    return (film * (1 - W.burn / 160) - burn) / 2;
+  }
+  function wkHours() {
+    if (!S.prog || isCareer()) return 0; const W = wk();
+    return Math.round((W.alloc.rec - 20) * 1.5 * (1 - W.burn / 200)) + (S.phase === 'regular' && myHomeGame() ? 15 : 0);
+  }
+  function wkWeek(mg, res) {
+    if (!wkOn()) return; const W = wk(), A = W.alloc, P = S.prog;
+    P.boost = clamp(P.boost + (A.don - 10) * 0.15, 0, 100);
+    for (const pl of S.roster) pl.m = clamp(Math.round((pl.m ?? 70) + (A.ply - 15) * 0.08), 5, 100);
+    W.burn = clamp(W.burn + (A.rest < 15 ? (15 - A.rest) * 0.7 : -(A.rest - 15) * 0.5) + (wkTot() > 80 ? (wkTot() - 80) * 0.5 : 0), 0, 100);
+    if (W.burn >= 75 && !W.warned) { W.warned = 1; S.news.unshift(`😵 ${S.coach} is running on fumes: burnout is cutting into game prep and the locker room notices. Take some time off.`); }
+    if (W.burn < 50) W.warned = 0;
+    if (W.burn >= 75) for (const pl of S.roster) pl.m = clamp((pl.m ?? 70) - 1, 5, 100);
+  }
+  function scoutReport(opp) {
+    const W = wk(), f = W.alloc.film, T = D.teams[opp] || {}, N = D.nat || {};
+    let sty = 'Balanced'; try { sty = SimEngine.STYLES[SimEngine.styleKey(T, N)].label; } catch (e) {}
+    let h = `<div class="hint">🧭 Identity: <b>${esc(sty)}</b> offense${T.run_share ? ` · runs ${Math.round(T.run_share * 100)}% of the time` : ''}.</div>`;
+    if (f >= 15) { let R = null; try { R = simTeamFor(opp).roster; } catch (e) {} if (R) { const key = ['QB', 'RB', 'WR1', 'TE', 'EDGE', 'DT', 'LB', 'CB1', 'S'].map((k) => R[k] && R[k].n ? `${k.replace(/\d$/, '')} ${R[k].num ? '#' + R[k].num + ' ' : ''}${R[k].n}` : '').filter(Boolean).slice(0, 6); h += `<div class="hint">⭐ Players to know: ${esc(key.join(' · '))}</div>`; } }
+    else h += `<div class="hint">📼 Put 15+ hours into film to learn their key players.</div>`;
+    if (f >= 25 && T.rush_ypc_allowed && N.rush) { const rs = T.rush_ypc_allowed / N.rush, ps = (T.pass_ypa_allowed || N.ypa) / N.ypa; h += `<div class="hint">🎯 Where they're soft: ${rs > ps ? `they give up ${T.rush_ypc_allowed.toFixed(1)} a carry: run at them` : `they give up ${(T.pass_ypa_allowed || 0).toFixed(1)} a throw: attack them through the air`}.</div>`; }
+    else if (f < 25) h += `<div class="hint">📼 25+ hours of film shows where their defense is soft.</div>`;
+    if (f >= 35) { const tell = /Option/.test(sty) ? 'their QB keeps it on the edge when the end crashes: play the edge with your linebacker' : /Air Raid|Spread/.test(sty) ? 'on 3rd & medium they go quick game nearly every time: sit on the sticks' : /Vertical/.test(sty) ? 'after a run on 1st down they take a shot: play two-high on 2nd & short' : /Power/.test(sty) ? 'play action comes out of their heavy sets: keep a safety honest' : 'they tip runs vs passes by where the back lines up'; h += `<div class="hint">🔎 The tell: ${esc(tell)}.</div>`; }
+    else if (f >= 25) h += `<div class="hint">📼 35+ hours finds their tell.</div>`;
+    return h;
+  }
+  function rtpUI() {
+    const back = S.roster.filter((pl) => pl.inj === 1 && starterIdsCache && starterIdsCache.has(pl.id));
+    if (!back.length) return '';
+    return `<div class="hint" style="margin-top:8px">🚑 Trainer: these starters are due back next week. Clear one early to play this week (about an 18% chance he re-injures it):</div>` + back.map((pl) => `<div class="pl">${esc(pl.pos)} ${esc(pl.n)} <span class="hint">${esc(pl.injNote || '')}</span><button class="btn" data-rtp="${pl.id}" style="padding:2px 8px;margin-left:auto">Clear him</button></div>`).join('');
+  }
+  function planUI() {
+    if (!wkOn()) return '';
+    const W = wk(), A = W.alloc, tot = wkTot(), games = currentGames(), mg = games.find((g) => g.a === S.team || g.h === S.team);
+    const opp = mg ? (mg.h === S.team ? mg.a : mg.h) : null, home = mg && mg.h === S.team && !mg.n;
+    const day = (d, ic, t, ok) => `<div class="wk-day${ok ? ' ok' : ''}"><b>${d}</b><span>${ic}</span><i>${t}</i></div>`;
+    const P = S.prog;
+    let h = `<div class="gm wk"><b>📅 Game week${opp ? ' · ' + esc(lab(opp)) : ''}</b>
+      <div class="wk-strip">${day('SUN', '📼', 'Film', A.film >= 10)}${day('MON', '🗂️', 'Scout', A.film >= 15)}${day('TUE', P.prac.int === 'full' ? '💥' : P.prac.int === 'walk' ? '🚶' : '⚖️', 'Practice', true)}${day('WED', '📋', 'Install', true)}${day('THU', '🏈', 'Polish', true)}${day('FRI', home ? '🎟️' : '🚌', home ? 'Visits' : 'Travel', true)}${day('SAT', '🏟️', opp ? 'Game' : 'Bye', !!opp)}</div>
+      <div class="hint" style="margin-top:8px">⏱️ Your week: <b>${tot}</b> of 80 hours${tot > 80 ? ' <span style="color:#ff7a5c">(over: burnout builds faster)</span>' : ''}</div>
+      ${WK_CATS.map(([k, ic, t, d]) => `<div class="wk-row"><span>${ic} ${t}<small>${d}</small></span><button class="btn" data-wkt="${k}:-5">−</button><b>${A[k]}h</b><button class="btn" data-wkt="${k}:5">+</button></div>`).join('')}
+      <div class="hint" style="margin-top:6px">😵 Burnout ${Math.round(W.burn)}/100</div>${meter2(W.burn, true)}
+      <div class="hint" style="margin-top:4px">Film is worth <b>${wkAdj() >= 0 ? '+' : ''}${(wkAdj() * 2).toFixed(1)} pts</b> of preparation this week · recruiting hours ${hours()}${S.phase === 'regular' && home ? ' (official-visit weekend: +15)' : ''}.</div>
+      <div class="hint">📅 Recruiting calendar: ${S.phase === 'ccg' ? 'early signing period this week' : S.phase === 'playoff' ? 'dead period around the holidays, then the January contact period' : home ? 'contact period · official visits at your home game' : 'contact period'}.</div>
+      ${opp ? `<details class="sec" style="margin-top:6px"><summary>🗂️ Scouting report: ${esc(lab(opp))}</summary>${scoutReport(opp)}</details>` : ''}
+      ${rtpUI()}</div>`;
+    return h;
+  }
+  document.addEventListener('click', (ev) => {
+    const t = ev.target.closest('[data-wkt]'), r = ev.target.closest('[data-rtp]');
+    if (!t && !r) return; if (!S) return;
+    if (t) { const [k, d] = t.dataset.wkt.split(':'), A = wk().alloc; A[k] = clamp(A[k] + +d, 0, 60); }
+    if (r) { const pl = S.roster.find((x) => String(x.id) === r.dataset.rtp); if (pl && pl.inj === 1) { pl.inj = 0; pl.rtp = 1; pl.injNote = ''; S.news.unshift(`🚑 ${pl.pos} ${pl.n} is cleared to play a week early.`); } }
+    save(); render();
+  });
   function homeTab() {
     const games = currentGames(), mg = games.find((g) => g.a === S.team || g.h === S.team);
     let h = officeCard() + profCard() + resumeUI() + careerCard() + bossCard() + `<div><div class="hint">🎯 ${esc(adName())}'s goals: ${S.ad.goals.map((g) => esc(g.t)).join(' · ')}</div><div class="hint">📋 ${esc(offS().n)} offense (${Math.round(S.tac.fo)}% learned) · ${esc(defS().n)} defense (${Math.round(S.tac.fd)}% learned)</div><div class="hint" style="margin:4px 0 2px">🔥 ${isCareer() ? esc(S.car.hc) + "'s job security" : 'Job security'}: ${S.ad.sec}/100${S.ad.sec < 30 ? ' (hot seat)' : ''}</div>${secMeter(S.ad.sec)}</div>`;
@@ -6874,7 +6949,7 @@ const NNIGD = (() => {
       h += `<div class="gm"><div class="t">${S.phase === 'regular' ? '💤 Bye week' : S.phase === 'ccg' ? 'No title game for you this year' : S.post && S.post.field.includes(S.team) ? 'Season over' : 'Your season is over: watching the playoff'}</div>
         <button class="btn primary" id="dynAdv" style="width:100%;margin-top:8px">⏭️ ${S.phase === 'regular' ? 'Sim to next week' : 'Sim this round'}</button></div>`;
     }
-    h += isCareer() ? careerWeekUI() : weekUI();
+    h += isCareer() ? careerWeekUI() : weekUI() + planUI();
     if (S.phase === 'playoff' && S.post) h += `<details class="sec" open><summary>🎟️ Playoff bracket</summary>${bracket()}</details>`;
     h += `<div class="h3">📰 Latest news</div><ul class="news">${S.news.slice(0, 8).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
     return h;
