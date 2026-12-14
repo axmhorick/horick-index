@@ -1,0 +1,16 @@
+/*LAYOUT2*/
+@media (min-width:980px){
+  html body.hub-on .wrap{max-width:1320px}
+  html body.hub-on #game:not(.hidden){display:grid;grid-template-columns:minmax(0,1.45fr) minmax(360px,1fr);gap:16px;align-items:start}
+  html body.hub-on #game>*{grid-column:1 / -1}
+  html body.hub-on #game>.card:has(#field){grid-column:1;grid-row:1}
+  html body.hub-on #game>#callCard{grid-column:2;grid-row:1;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto}
+  html body.hub-on #game>#hubCard{grid-column:1 / -1;grid-row:auto;position:static;max-height:none;overflow:visible}
+  html body.hub-on #callCard .cs-gb{grid-template-columns:1fr 1fr}
+}
+#hubToggle{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:1px dashed var(--line);background:transparent;color:var(--muted);font-weight:700;font-size:13.5px;border-radius:12px;padding:10px;cursor:pointer}
+#hubToggle:hover{color:var(--fg);border-color:var(--accent,#c96442)}
+#hubCard .hub-hide{position:absolute;top:10px;right:12px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;cursor:pointer}
+#hubCard{position:relative}#hubCard .hub-seg{margin-right:74px}
+body.hub-hidden #hubCard{display:none!important}
+body:not(.hub-hidden) #hubToggle{display:none}

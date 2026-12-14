@@ -16,3 +16,4 @@ All are safe to re-run.
 - fx.js + sim_patch_fx.py: weather, night games, crowd size, refs, flags, chain gang, end-zone camera
 - hub.js + hub.css + sim_patch_hub.py: game hub layout (tabs, sticky scoreboard, wide-screen columns)
 - sheet.js + sheet.css + sim_patch_sheet.py: call sheet and full field
+- layout2.js + layout2.css + sim_patch_layout2.py: call sheet beside the field, hide/show hub
