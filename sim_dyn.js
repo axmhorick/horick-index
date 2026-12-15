@@ -96,14 +96,16 @@
   // private build only: PFF season grades (window.__DYNPFF__) set ratings for players with real snaps
   const pffOf = (team, g, num) => { const P = window.__DYNPFF__; if (!P || !P[team] || num === '' || num == null) return null; return P[team][(['QB', 'RB', 'WR', 'TE', 'OT', 'IOL'].includes(g) ? 'O' : 'D') + '|' + num] || null; };
   function pffOvr([grade, snaps], fallback, base, bb) { const w = Math.min(1, snaps / 300); return w * (base + (grade - 68) * 0.35 + 0.5 + bbBonus(bb) / 2 + gauss()) + (1 - w) * fallback; }
+  const realBase = (r) => (r <= 10 ? teamBaseOvr(r) : Math.min(90, 79 + (r - 10) * 0.3)); // softer at the top: elite talent shows up through the big board instead
+  const bbLevel = (bb) => (bb <= 32 ? 94 : bb <= 100 ? 91 : bb <= 200 ? 88 : 86);
   function realRoster(team, rt) {
     const T = D.teams[team], base = teamBaseOvr(rt ?? T.rating), out = [];
     if (RR[team]) {
       const age = S ? S.year - Y.year : 0;
       for (const [n, g, cls0, num, h, w, role, bb, tr] of RR[team]) {
         const cls = cls0 + age; if (cls > 4) continue;
-        let ovr = base + (({ S: 2, R: -1, B: -4 })[role] ?? (-11 + cls * 1.5)) + gauss() * 1.5 + bbBonus(bb) + (age && role ? cls - cls0 : 0) + (tr || 0) * 2.5;
-        const pf = pffOf(team, g, num); if (pf) ovr = pffOvr(pf, ovr, base, bb);
+        const sb = realBase(rt ?? T.rating); let ovr = sb + (({ S: 2, R: -1, B: -4 })[role] ?? (-11 + cls * 1.5)) + gauss() * 1.5 + (age && role ? cls - cls0 : 0) + (tr || 0) * 2.5; if (bb) ovr = Math.max(ovr + 1, bbLevel(bb) + gauss());
+        const pf = pffOf(team, g, num); if (pf) ovr = pffOvr(pf, ovr, sb, bb);
         out.push(mkPlayer(n, g, cls, ovr, Object.assign({ rs: cls >= 2 && R() < 0.3, bb: bb || 0, num: String(num || ''), h, w, rl: 1 }, pf ? { pff: pf[0], pffSnaps: pf[1] } : {})));
       }
       return fillRoster(out, base);
@@ -120,7 +122,7 @@
   function fillRoster(list, base, fresh) { // top up every position group to its target size with fictional players (never past 105)
     for (const g of GROUPS) {
       let have = list.filter((p) => p.pos === g).length;
-      while (have < NEED[g] && list.length < ROSTER_MAX) { const cls = fresh ? 1 : 1 + Math.floor(R() * 4); list.push(mkPlayer(fakeName(), g, cls, base - 9 + cls * 2 + gauss() * 4, { rs: !fresh && R() < 0.3, fresh: fresh ? 1 : 0 })); have++; }
+      while (have < NEED[g] && list.length < ROSTER_MAX) { const cls = fresh ? 1 : 1 + Math.floor(R() * 4), o = fresh ? Math.min(base, 80) - 13 + gauss() * 4 : base - 9 + cls * 2 + gauss() * 4; list.push(mkPlayer(fakeName(), g, cls, o, Object.assign({ rs: !fresh && R() < 0.3, fresh: fresh ? 1 : 0 }, fresh ? { pa: clamp(Math.round(o + 7 + gauss() * 4), Math.round(o) + 1, 88) } : {}))); have++; }
     }
     return list;
   }
@@ -1756,8 +1758,8 @@
     return null;
   }
   function realTransferOvr(rp) { // what he really is: his school's level and his real role there, plus the years since
-    const T = TM(rp.t), b = teamBaseOvr(T ? T.off - T.def : (D.teams[rp.t] ? D.teams[rp.t].rating : 0));
-    let o = b + (({ S: 2, R: -1, B: -4 })[rp.role] ?? (-11 + rp.c * 1.5)) + bbBonus(rp.bb) + (rp.tier || 0) * 2.5 + (rp.role ? (rp.c - rp.cls0) * 1.5 : 0) + gauss() * 2 + (R() < 0.15 ? 4 : 0);
+    const T = TM(rp.t), b = realBase(T ? T.off - T.def : (D.teams[rp.t] ? D.teams[rp.t].rating : 0));
+    let o = b + (({ S: 2, R: -1, B: -4 })[rp.role] ?? (-11 + rp.c * 1.5)) + (rp.tier || 0) * 2.5 + (rp.role ? (rp.c - rp.cls0) * 1.5 : 0) + gauss() * 2 + (R() < 0.15 ? 4 : 0); if (rp.bb) o = Math.max(o + 1, bbLevel(rp.bb) + gauss());
     const pf = pffOf(rp.t, rp.g, rp.num); if (pf) o = pffOvr(pf, o, b, rp.bb);
     return clamp(Math.round(o), 50, 94);
   }
@@ -1981,7 +1983,7 @@
   }
   function newSeason() {
     // player development
-    for (const p of S.roster) { setupPlayer(p); const gain = (p.fresh ? 3 : { 1: 6, 2: 5, 3: 3, 4: 1 }[p.cls]) + (p.stars >= 4 ? 1 : 0) + (sr('PD') - 70) / 15 + profDev() + philDev(p) + (S.prog ? (S.prog.fac.weight - 3) * 0.25 : 0) + Math.round(gauss() * 2); p.ovr = devOvr(p, gain); if (p.rsYr && p.cls > 1 && p.injYr !== S.year) { p.rsYr = 0; p.rs = false; } /* undo old upperclass auto-redshirts */ if (p.rsYr) p.rsYr = 0; else if (p.fresh) p.fresh = 0; else if (p.cls < 4) p.cls++; p.gp = 0; p.susp = 0; p.tamper = 0; p.m = clamp(Math.round((p.m ?? 70) * 0.6 + 70 * 0.4), 5, 100); p.inj = 0; p.injNote = ''; p.tr = false; }
+    for (const p of S.roster) { setupPlayer(p); const gain = (sr('PD') - 70) / 15 + profDev() + philDev(p) + (S.prog ? (S.prog.fac.weight - 3) * 0.25 : 0); /*DEVREAL*/ p.ovr = devOvr(p, gain); if (p.rsYr && p.cls > 1 && p.injYr !== S.year) { p.rsYr = 0; p.rs = false; } /* undo old upperclass auto-redshirts */ if (p.rsYr) p.rsYr = 0; else if (p.fresh) p.fresh = 0; else if (p.cls < 4) p.cls++; p.gp = 0; p.susp = 0; p.tamper = 0; p.m = clamp(Math.round((p.m ?? 70) * 0.6 + 70 * 0.4), 5, 100); p.inj = 0; p.injNote = ''; p.tr = false; }
     philTrain();
     // the rest of the country: regress toward each program's level, plus noise
     /*PARITY*/ parityYear();
@@ -2332,7 +2334,7 @@
   const PER_KEYS = { pro: 'Professionalism', amb: 'Ambition', loy: 'Loyalty', tmp: 'Temperament' };
   function genExtra(p) {
     if (!p.at || !POS_ATTR[p.pos] || Object.keys(POS_ATTR[p.pos]).some((k) => p.at[k] == null)) genAttrs(p);
-    if (p.pa == null) p.pa = clamp(Math.round(p.ovr + ({ 1: 14, 2: 10, 3: 6, 4: 2 })[p.cls] + gauss() * 5 + (p.stars >= 4 ? 2 : 0)), p.ovr, 99);
+    if (p.pa == null) p.pa = p.stars && p.cls === 1 && !p.tr ? clamp(Math.round(({ 5: 91.5, 4: 85.5, 3: 82.5, 2: 80 })[p.stars] + gauss() * 6 + (p.pos === 'K' || p.pos === 'P' ? -6 : 0)), p.ovr + 2, 99) : clamp(Math.round(p.ovr + ({ 1: 13, 2: 9, 3: 5, 4: 2 })[p.cls] + gauss() * 4 + (p.stars >= 4 ? 1 : 0) + (p.pos === 'K' || p.pos === 'P' ? -4 : 0)), p.ovr, 99);
     if (!p.per) { p.per = {}; for (const k of Object.keys(PER_KEYS)) p.per[k] = clamp(Math.round(11 + gauss() * 4.5), 1, 20); }
     if (p.sb == null) { p.sb = +(gauss() * 6).toFixed(1); p.pb = +(gauss() * 7).toFixed(1); }
   }
@@ -2343,10 +2345,13 @@
     if (q.pro >= 16 && q.tmp >= 13) return 'Model professional'; if (q.pro >= 15) return 'Professional'; if (q.amb >= 16 && q.loy <= 8) return 'Mercenary';
     if (q.amb >= 16) return 'Driven'; if (q.loy >= 16) return 'Loyal'; if (q.tmp <= 6) return 'Volatile'; if (q.pro <= 6) return 'Casual'; if (q.amb <= 6) return 'Easygoing'; return 'Balanced';
   }
-  function devOvr(p, gain) { // offseason growth toward his hidden potential, sped up by professionalism
-    const pro = p.per ? p.per.pro : 11; let g = gain * (0.75 + pro / 40) + (p.push ? 1 : 0) + (S && S.prog ? (posTeach(grpOf(p.pos)) - 65) / 18 : 0); p.push = 0;
-    const room = (p.pa ?? 99) - p.ovr; g = room <= 0 ? (R() < 0.3 ? 1 : 0) : Math.min(g, room + 1);
-    return clamp(Math.round(p.ovr + g), 40, 99);
+  function devOvr(p, mods) { // offseason growth: closes a share of the gap to his ceiling (most after year one), steadier than before
+    const pro = p.per ? p.per.pro : 11, room = (p.pa ?? 99) - p.ovr; const push = p.push ? 1 : 0; p.push = 0;
+    if (room <= 0) return clamp(p.ovr + (R() < 0.2 ? 1 : 0), 40, 99);
+    const k = p.fresh ? 0.3 : ({ 1: 0.45, 2: 0.42, 3: 0.38, 4: 0.3 })[p.cls] || 0.3;
+    let g = room * k * (0.85 + pro / 60) * (1 + clamp(mods || 0, -3, 4) / 10) + push + (S && S.prog ? (posTeach(grpOf(p.pos)) - 65) / 36 : 0) + gauss();
+    if (p.ovr >= 90) g *= 0.6; g = clamp(g, -1, room + 1);
+    return clamp(p.ovr + Math.floor(g + R()), 40, 99);
   }
   // ---- player types: what kind of player he is at his position, from his attributes, height and weight ----
   // [label, attribute weights, {h: per inch over the position norm, w: per pound}, what it means]
@@ -3156,7 +3161,7 @@
   const draftGrade = (p) => p.ovr + ({ QB: 2, OT: 1.5, EDGE: 1.5, CB: 1, WR: 1, DT: 0.5, S: 0, LB: 0, IOL: -0.5, TE: -0.5, RB: -1, K: -7, P: -8 })[p.pos] + (p.bb ? (p.bb <= 32 ? 3 : p.bb <= 100 ? 1.5 : 0.5) : 0) + (p.hon && p.hon.some((x) => x.startsWith(String(S.year)) && /All-American/.test(x)) ? 1 : 0);
   const draftNoise = (p) => { const h = Math.sin((p.id || 1) * 12.9898 + (S.year || 0) * 78.233) * 43758.5453; return ((h - Math.floor(h)) - 0.5) * 2; };
   const draftDepth = (p) => { const g = draftGrade(p); return (S.roster || []).filter((q) => q !== p && q.cls >= 3 && draftGrade(q) > g).length; };
-  const projRound = (p) => { if (!p || p.cls < 3) return 0; const g = draftGrade(p) + draftNoise(p) - 0.75 * draftDepth(p); return g >= 98.5 ? 1 : g >= 95.5 ? 2 : g >= 93 ? 3 : g >= 91 ? 4 : g >= 89.5 ? 5 : g >= 88 ? 6 : g >= 86.5 ? 7 : 0; };
+  const projRound = (p) => { if (!p || p.cls < 3) return 0; const g = draftGrade(p) + draftNoise(p) - 0.2 * draftDepth(p); return g >= 98.5 ? 1 : g >= 95.5 ? 2 : g >= 93 ? 3 : g >= 91 ? 4 : g >= 89.5 ? 5 : g >= 88 ? 6 : g >= 86.5 ? 7 : 0; };
   const rdTxt = (r) => r ? `${ordinal(r)} round` : 'undrafted';
   function draftDecisions() { // juniors with a real draft grade weigh going pro
     return S.roster.filter((p) => p.cls === 3 && !p.rsYr && projRound(p) >= 1 && projRound(p) <= 4).map((p) => ({ id: p.id, rd: projRound(p), pr: clamp(({ 1: 0.92, 2: 0.72, 3: 0.48, 4: 0.22 })[projRound(p)] - ((p.per ? p.per.loy : 11) - 11) / 40, 0.05, 0.97), talked: 0, nil: 0 }));
@@ -4495,7 +4500,7 @@
       save(); render(); window.scrollTo(0, 0); };
   }
   // testing hook
-  window.NNIDynasty = { state: () => S, race, finalizeAwards, pv, setTab: (t) => { tab = t; view = null; }, setOffTab: (t) => { offTab = t; view = null; }, openProfile: (id) => { view = id; }, talk, mailAct, setScheme, ovrOf, syncAll, know, paStars, fitPts, slotVal, estOvr, answerPress, resolveEvent, resolveRetention, hireCoach, upgrade, lobbyAD, progAdj, teamMorale, budget, payroll, retentionList, mkCoach, advance, fixRT: () => { fixRealTransfers(); return S.news[0]; }, newDynasty: (t, c, r) => { newDynasty(t, c); if (r) careerStart(r); markConf(); }, careerMove, careerReview, careerAutoOff, careerOffers, startOffseason, newSeason, resolvePortal, resolveRecruiting, render, quickSimMine, currentGames, endSeasonForTest: () => S.phase, archOf, committee, apOrder, classRanks, battles, lureAct, reviewAct, mailAct2: mailAct };
+  window.NNIDynasty = { state: () => S, race, finalizeAwards, pv, setTab: (t) => { tab = t; view = null; }, setOffTab: (t) => { offTab = t; view = null; }, openProfile: (id) => { view = id; }, talk, mailAct, setScheme, ovrOf, syncAll, know, paStars, fitPts, slotVal, estOvr, answerPress, resolveEvent, resolveRetention, hireCoach, upgrade, lobbyAD, progAdj, teamMorale, budget, payroll, retentionList, mkCoach, advance, fixRT: () => { fixRealTransfers(); return S.news[0]; }, staffRec: () => { if (S && S.rec && S.phase === 'regular') { STAFFREC = true; try { recAuto(); } catch (e) { console.error(e); } STAFFREC = false; } }, newDynasty: (t, c, r) => { newDynasty(t, c); if (r) careerStart(r); markConf(); }, careerMove, careerReview, careerAutoOff, careerOffers, startOffseason, newSeason, resolvePortal, resolveRecruiting, render, quickSimMine, currentGames, endSeasonForTest: () => S.phase, archOf, committee, apOrder, classRanks, battles, lureAct, reviewAct, mailAct2: mailAct };
 })();
 
 /*/DY*/
