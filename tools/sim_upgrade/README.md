@@ -40,3 +40,4 @@ All are safe to re-run.
 - sim_patch_carfam.py: family in career mode (role strain, home-for-dinner choice, assistant moves, interview/offer effects)
 - sim_patch_warm.py: spouses like warmer climates; moves to warmer/colder states change family happiness; job lists show it
 - sim_patch_desk.py: weekly decision desk, recruit dealbreakers, POY campaigns + award payoffs (recruits, draft), breakouts/record chases/senior day/walk-on scholarships, rivalry recruit battles
+- sim_patch_sanjuan.py: San Juan Bowl city fixed (San Juan, PR)
