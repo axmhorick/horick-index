@@ -1713,6 +1713,32 @@
   }
   // ---- in-season recruiting: a weekly board, recruiting hours, interest vs a rival school, commitments ----
   const nm = (t) => String(t).replace(/\.$/, '');
+  const ACAD_ELITE = { Stanford: 3.3, Northwestern: 3.3, 'Notre Dame': 3.0, Duke: 3.0, Vanderbilt: 3.0, Rice: 3.0 };
+  const ACAD_HIGH = new Set(['Michigan', 'UCLA', 'USC', 'California', 'Virginia', 'N. Carolina', 'Ga. Tech', 'Wake Forest', 'Boston Coll.', 'Florida', 'Texas', 'Wisconsin', 'Illinois', 'Washington', 'Army', 'Navy', 'Air Force', 'Ohio St.', 'Penn St.', 'Maryland', 'Purdue', 'Pittsburgh', 'SMU', 'Tulane', 'BYU', 'Georgia', 'Miami']);
+  const recGpa = (p) => { if (p.gpa == null) { let h = 0; for (const c of String(p.id) + p.n) h = (h * 31 + c.charCodeAt(0)) >>> 0; p.gpa = +clamp(3.05 + ((h % 1000) / 1000 - 0.5) * 1.3, 2.2, 4).toFixed(2); } return p.gpa; };
+  const PITCH_GR = (t, p) => { // A=5 ... F=1
+    const r = rankOf(t), nr = Object.keys(S.teams).filter((x) => nilOf(x) > nilOf(t)).length, pr = prestigeOf(t);
+    const g = {
+      'Winning': r <= 10 ? 5 : r <= 25 ? 4 : TM(t).w >= TM(t).l ? 3 : TM(t).w >= TM(t).l - 3 ? 2 : 1,
+      'NIL money': isAcad(t) ? 1 : nr < 10 ? 5 : nr < 25 ? 4 : nr < 50 ? 3 : nr < 80 ? 2 : 1,
+      'Big stage': P4.has(confOf(t)) ? (pr >= 75 ? 5 : 4) : pr >= 60 ? 3 : 2,
+      'Academics': ACAD_ELITE[t] ? 5 : ACAD_HIGH.has(t) ? 4 : 3,
+      'NFL pipeline': pr >= 85 ? 5 : pr >= 72 ? 4 : pr >= 58 ? 3 : pr >= 45 ? 2 : 1,
+      'Close to home': p && p.hs ? [1, 3, 4, 5][proximity(t, p.hs) ?? 0] : 3,
+      'Playing time': p ? (thin(p.pos) ? 5 : 3) : 3,
+      'Scheme fit': p ? clamp(3 + Math.round(recFit(p)), 1, 5) : 3,
+    };
+    return g;
+  };
+  const GRADE = ['', 'F', 'D', 'C', 'B', 'A'];
+  function pitchCard() {
+    const g = PITCH_GR(S.team, null), keys = ['Winning', 'NIL money', 'Big stage', 'Academics', 'NFL pipeline'];
+    const lim = ACAD_ELITE[S.team];
+    return `<details class="sec" id="recPitch"><summary class="h3">🏫 Your pitch at ${esc(S.team)}</summary><p class="hint">What recruits hear when your staff calls. Each prospect wants one thing most; the better your grade there, the more every call and visit moves him. Close to home and playing time depend on the player.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px">${keys.map((k) => `<div class="pl" style="display:block;padding:6px 8px;border:1px solid var(--line);border-radius:10px"><b style="font-size:18px">${GRADE[g[k]]}</b><br><span class="hint">${esc(k)}</span></div>`).join('')}</div>
+      ${lim ? `<p class="hint">🎓 Admissions: ${esc(S.team)} can only offer prospects with about a ${lim.toFixed(1)} core GPA or better, and fewer portal transfers get in. The academic pitch is the best in the country.</p>` : ''}${isAcad(S.team) ? '<p class="hint">🎖️ Service academy: no NIL and a service commitment after graduation. Transfers in are rare.</p>' : ''}</details>`;
+  }
+  const pitchFit = (p) => { const g = PITCH_GR(S.team, p)[p.pref]; return g == null ? 1 : [0, 0.55, 0.75, 1, 1.3, 1.6][g]; };
   const COST = { call: 5, offer: 0, nil: 10, visit: 15, promise: 0, scout: 5, lock: 5, unof: 8, home: 12 };
   const NEED_PR = { 5: 90, 4: 72, 3: 45, 2: 18 };
   function initRec() {
@@ -1727,7 +1753,7 @@
         p.top = top; p.ct = top[0] || pickOne(cands);
       }
       p.mi = Math.round(clamp(25 + (pr - NEED_PR[p.stars]) * 0.5 + gauss() * 8 + (p.hs ? PROX_INT[proximity(S.team, p.hs)] * proxK() : 0), 0, 70)); p.ci = Math.round(clamp(30 + gauss() * 10, 5, 60));
-      p.st = 'open'; p.off = false; p.vis = 0; p.wk = {}; p.pref = pickOne(['Playing time', 'NIL money', 'Winning', 'Big stage', 'Scheme fit']);
+      p.st = 'open'; p.off = false; p.vis = 0; p.wk = {}; p.pref = pickOne(['Playing time', 'NIL money', 'Winning', 'Big stage', 'Scheme fit', 'Academics', 'Close to home', 'NFL pipeline']); recGpa(p);
       { const k = p.pref === 'Scheme fit' ? 2 : 1; p.mi = Math.round(clamp(p.mi + 3 * k * recFit(p), 0, 75)); p.ci = Math.round(clamp(p.ci + 3 * k * recFit(p, p.ct), 5, 65)); }
     }
     pipeInterest(board); profInterest(board); philInterest(board); pwoInit(); const camp = S.prog && S.prog.camp; if (camp) { // summer camps pay off on the new board
@@ -1751,6 +1777,7 @@
   function recAct(id, kind) {
     const p = S.rec.board.find((x) => x.id === id); if (!p || (p.st !== 'open' && !(p.st === 'me' && !p.signed && ['lock', 'visit', 'home'].includes(kind))) || p.wk[kind]) return 'Already done this week.';
     if (isCareer() && STAFFREC) { if (careerOwnsP(p)) return ''; if (S.rec.used + COST[kind] > hours()) return 'Not enough recruiting hours left this week.'; } else if (isCareer()) { if (!careerOwnsP(p)) return `Another assistant recruits ${p.pos}s. You recruit ${S.car.role === 'POS' ? PGRP[S.car.grp].toLowerCase() : S.car.role === 'OC' ? 'offensive' : 'defensive'} prospects.`; if ((S.rec.my || 0) + COST[kind] > myHours()) return 'You\'re out of recruiting hours this week.'; S.rec.my = (S.rec.my || 0) + COST[kind]; } else if (S.rec.used + COST[kind] > hours()) return 'Not enough recruiting hours left this week.';
+    if (kind === 'offer' && ACAD_ELITE[S.team] && recGpa(p) < ACAD_ELITE[S.team]) return `Admissions won't clear him: ${recGpa(p).toFixed(2)} core GPA (${S.team} needs about ${ACAD_ELITE[S.team].toFixed(1)}).`;
     if (kind === 'offer') { if (p.off) return 'Already offered.'; if (S.rec.offers >= 60) return 'You are out of offers (60 a year).'; p.off = true; S.rec.offers++; p.mi += 6; }
     const eff = ({ 5: 0.8, 4: 0.9, 3: 1.15, 2: 1.4 })[p.stars]; // lower-rated prospects commit faster
     if (kind === 'promise') { if (!p.off) return 'Offer him first.'; if (p.promise) return 'Already promised.'; p.promise = 1; p.mi += p.pref === 'Playing time' ? 20 : 12; }
@@ -1758,7 +1785,7 @@
     if (kind === 'unof') { const hg = myHomeGame(); if (!hg || hg.res) return 'Game-day visits happen at your home games.'; if (p.uv) return 'He already came to a game this season.'; p.uv = 1; p.mi += Math.round(6 * eff) + (isGd(hg) ? 4 : 0); }
     if (kind === 'home') { if (!contactPeriod()) return 'In-home visits open in the December contact period (the last weeks of the season).'; if (p.ih) return 'You already visited his home.'; p.ih = 1; p.mi += Math.round((8 + (posRec(grpOf(p.pos)) - 65) / 4) * eff); if (p.st === 'me') p.cs = clamp((p.cs ?? 60) + 12, 0, 100); }
     if (kind === 'visit' && p.st === 'me' && !p.vis) { const hg = myHomeGame(); if (!hg || hg.res) return 'Visits happen at your home games.'; p.vis = 1; p.cs = clamp((p.cs ?? 60) + 15, 0, 100); p.wk.visit = 1; S.rec.used += COST.visit; save(); return ''; }
-    if (kind === 'call') p.mi += Math.round((3 + Math.floor(R() * 4)) * eff);
+    if (kind === 'call') p.mi += Math.round((3 + Math.floor(R() * 4)) * eff * pitchFit(p));
     if (kind === 'nil' && isAcad(S.team)) { const fit = p.pref === 'NIL money' ? 0.3 : p.pref === 'Playing time' ? 1.3 : 1.1; p.mi += Math.round(7 * fit * eff); } // service pitch: a degree, leadership, a career after football
     else if (kind === 'nil') { const fit = p.pref === 'NIL money' ? 1.6 : 1; p.mi += Math.round((4 + Math.min(8, nilOf(S.team) / 6)) * fit * eff); }
     if (kind === 'visit') { const mg = currentGames().find((g) => g.a === S.team || g.h === S.team); if (!mg || mg.h !== S.team || mg.n || mg.res) return 'Visits happen at your home games: invite him before a home game.'; if (p.vis) return 'He already took his official visit.'; p.vis = 1; p.visW = true; p.mi += (S.prog ? (S.prog.fac.stadium - 3) * 2 : 0) + Math.round(10 * eff) + (p.pref === 'Big stage' ? 6 : 0) + (mg.label || rankOf(mg.a) <= 25 ? 4 : 0); }
@@ -1790,6 +1817,7 @@
       const wf = p.pref === 'Winning' ? 2 : 1;
       if (res === 'W') p.mi += 1.5 * wf + (p.visW ? 8 : 0); else if (res === 'L') p.mi -= 2 * wf;
       if (p.pref === 'Playing time' && thin(p.pos)) p.mi += 2;
+      if (p.pref === 'Academics' || p.pref === 'NFL pipeline' || p.pref === 'Close to home') p.mi += (PITCH_GR(S.team, p)[p.pref] - 3) * 0.8;
       { const k = p.pref === 'Scheme fit' ? 2 : 1; if (p.off) p.mi += 0.5 * k * recFit(p); p.ci += Math.round(0.5 * k * recFit(p, p.ct)); }
       if (p.off && S.prog) p.mi += (S.prog.fac.recruit - 2) * 0.5;
       if (!Object.keys(p.wk).length && p.mi > 30) p.mi -= 1;
@@ -2171,7 +2199,7 @@
   function upgrade(k) { const P = S.prog, c = FAC_COST(P.fac[k]); if (P.fac[k] >= 5) return 'Already top of the line.'; if (P.fund < c) return 'Not enough in the facilities fund.'; P.fund = +(P.fund - c).toFixed(1); P.fac[k]++; S.news.unshift(`🏗️ Upgraded ${FAC[k]} to level ${P.fac[k]}.`); save(); return ''; }
   function lobbyAD() { const P = S.prog; if (P.lobbied) return 'You already asked this year.'; P.lobbied = true; if (R() < S.ad.sec / 110) { const g = +(0.5 + nilOf(S.team) * 0.05).toFixed(1); P.fund = +(P.fund + g).toFixed(1); S.news.unshift(`🤝 The AD found ${money(g)} for facilities.`); return `The AD said yes: +${money(g)}.`; } S.ad.sec = clamp(S.ad.sec - 5, 0, 100); return 'The AD said no, and wasn\'t thrilled you asked.'; }
   const CAMPS = { elite: ['⭐ Elite camp', 0.3, 'Top prospects get a long look: 3- and 4-stars on next year\'s board start more interested.'], satellite: ['🚌 Satellite camp tour', 0.2, 'Every prospect starts a little warmer, and you find 3 under-the-radar gems.'], ov: ['🎉 Big official-visit weekend', 0.5, 'Your 6 best targets start much warmer.'], none: ['😴 Skip camps', 0, 'Save the money.'] };
-  function seasonDonations() { const P = S.prog, T = TM(S.team); const don = +((P.boost / 100) * (0.15 * nilOf(S.team) + 1.5) + T.w * 0.15).toFixed(1); P.fund = +(P.fund + don * (isAcad(S.team) ? 1 : 0.6)).toFixed(1); P.bonus = isAcad(S.team) ? 0 : +(don * 0.4).toFixed(1); P.lastDon = don; return don; }
+  function seasonDonations() { const P = S.prog, T = TM(S.team); const don = +((P.boost / 100) * (0.15 * nilOf(S.team) + 1.5) + T.w * 0.15).toFixed(1); const fs = isAcad(S.team) ? 1 : (P.split ?? 0.6); P.fund = +(P.fund + don * fs).toFixed(1); P.bonus = isAcad(S.team) ? 0 : +(don * (1 - fs)).toFixed(1); P.lastDon = don; return don; }
   function academicsCheck() {
     const out = [];
     for (const p of S.roster) { p.gpa = +clamp(p.gpa + gauss() * 0.15 + 0.03 * (S.prog.fac.academic - 3), 1.5, 4).toFixed(2); p.inel = 0;
@@ -2898,6 +2926,9 @@
     const opp = gm.h === S.team ? gm.a : gm.h, r = rivalOf(S.team, opp); if (!r) return;
     S.riv = S.riv || {}; const x = S.riv[opp] || (S.riv[opp] = { w: 0, l: 0, n: r.n, e: r.e }); won ? x.w++ : x.l++;
     S.ad.sec = clamp(S.ad.sec + (won ? 3 : -4), 0, 100);
+    if (S.prog) S.prog.boost = clamp(S.prog.boost + (won ? 6 : -8), 0, 100);
+    { const st = stOf(S.team); let n = 0; if (S.rec && S.rec.board) for (const q of S.rec.board) if (q.st === 'open' && q.hs === st && (stOf(opp) === st || q.ct === opp || (q.top || []).includes(opp))) { q.mi = clamp(q.mi + (won ? 3 : -2), 0, 110); n++; }
+      if (n) S.news.unshift(won ? `🏠 ${n} in-state recruit${n > 1 ? 's' : ''} who also like ${opp} noticed: winning the ${r.n} helps you at home.` : `🏠 ${n} in-state recruit${n > 1 ? 's' : ''} watched you lose the ${r.n}. ${opp} gains ground at home.`); }
     S.news.unshift(won ? `${r.e} ${r.n}: ${S.team} wins it! Series under ${S.coach}: ${x.w}-${x.l}.` : `${r.e} ${r.n}: lost to ${opp}. Series under ${S.coach}: ${x.w}-${x.l}. Fans won't forget this one.`);
   }
   // ---- game day: travel, time zones, weather, TV, the pregame show, attendance ----
@@ -4021,7 +4052,8 @@
     const others = (p.top || []).filter((t) => t !== S.team);
     if (others.length) h += r(p.tr ? 'Other schools after him' : 'Also considered', esc(others.join(', ')));
     if (p.ct && p.ct !== S.team && !others.includes(p.ct)) h += r('Main rival for him', esc(p.ct));
-    if (p.pref) h += r('What mattered most', esc(p.pref));
+    if (p.pref) h += r('What mattered most', esc(p.pref) + (S.rec && p.st === 'open' && PITCH_GR(S.team, p)[p.pref] ? ` (your grade: ${GRADE[PITCH_GR(S.team, p)[p.pref]]})` : ''));
+    if (p.gpa != null && p.st === 'open') h += r('Core GPA', p.gpa.toFixed(2) + (ACAD_ELITE[S.team] && p.gpa < ACAD_ELITE[S.team] ? ' · below your admissions line' : ''));
     return h;
   }
   function profileUI(p) {
@@ -4115,7 +4147,7 @@
       interest: (a, b) => (b.mi - b.ci) - (a.mi - a.ci) || (b.mi - a.mi),
       near: (a, b) => (proximity(S.team, b.hs) ?? -1) - (proximity(S.team, a.hs) ?? -1) || (b.stars - a.stars) };
     const mine = B.filter((p) => p.st === 'me').sort(SORTS.pos), open = B.filter((p) => p.st === 'open' && (!pf || p.pos === pf)).sort(SORTS[sb] || SORTS.best), gone = B.filter((p) => p.st === 'other'); const offd = open.filter((p) => p.off), rest = open.filter((p) => !p.off);
-    const needBox = `<details class="sec" open id="recNeeds"><summary class="h3">📋 Needs for next year</summary><p class="hint">Who's back next season at each spot (seniors leave), your commits, and how many you still need for a full depth chart. Tap a position to filter the board.</p>
+    const needBox = pitchCard() + `<details class="sec" open id="recNeeds"><summary class="h3">📋 Needs for next year</summary><p class="hint">Who's back next season at each spot (seniors leave), your commits, and how many you still need for a full depth chart. Tap a position to filter the board.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px">${GROUPS.map((g) => { const n = NS[g]; const hot = n.need >= 2 || n.lostSt; return `<button data-rpf="${g}" class="${pf === g ? 'on' : ''}" style="text-align:left;padding:6px 8px;border-radius:10px;border:1px solid ${hot ? 'var(--accent)' : 'var(--line)'};background:${pf === g ? 'rgba(62,224,255,.18)' : 'rgba(8,12,22,.6)'};color:var(--fg);font:inherit;font-size:12px;cursor:pointer"><b>${g}</b> ${n.need ? `<span style="color:${n.need >= 2 ? 'var(--bad)' : 'var(--accent)'}">need ${n.need}</span>` : '<span style="color:var(--good)">set</span>'}<br><span class="hint">${n.ret} back${n.com ? ` · ${n.com} commit${n.com > 1 ? 's' : ''}` : ''}${n.lostSt ? ` · losing ${n.lostSt} starter${n.lostSt > 1 ? 's' : ''}` : ''}</span></button>`; }).join('')}</div></details>`;
     const ctl = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0"><select id="recPf" style="flex:1;min-width:120px"><option value="">All positions</option>${GROUPS.map((g) => `<option value="${g}" ${pf === g ? 'selected' : ''}>${g}${NS[g].need ? ' (need ' + NS[g].need + ')' : ''}</option>`).join('')}</select><select id="recSb" style="flex:1;min-width:140px">${[['best', 'Sort: best fit'], ['pos', 'Sort: position'], ['need', 'Sort: biggest need'], ['stars', 'Sort: stars'], ['interest', 'Sort: your lead'], ['near', 'Sort: closest to home']].map(([k, l]) => `<option value="${k}" ${sb === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
     return (isCareer() ? careerRecHint() : '') + `<p class="hint">Most programs sign ${CLASS_LO}-${CLASS_HI} high schoolers a year; your class target is ${S.rec.spots} (a few roster spots stay open for transfers). Each week your staff has ${hours()} recruiting hours (your recruiting coordinator adds or costs hours). Offer a scholarship (needed to commit), call, make an NIL pitch, or bring him in for an official visit at a home game (a win that week helps). Your board comes from your recruiting footprint: mostly your state and the ones around it, wider for bigger programs. Prospects lean toward schools near home, so you start ahead with in-state kids and behind with ones from far away. Recruits commit at 100 interest; rival schools are recruiting them too, and wins and losses move everyone. ${S.year === Y.year && Y.recruits ? 'Real names: the 2027 Rivals/On3 top 200.' : ''}</p>${recMsg ? `<p><b>${esc(recMsg)}</b></p>` : ''}
@@ -4154,7 +4186,7 @@
   }
   function boostUI() {
     const P = S.prog;
-    return `<div class="hint">😊 Booster mood ${P.boost}/100</div>${meter2(P.boost)}<p class="hint">Wins, rivalry games and your press conferences move donors. After the season they give to the facilities fund (60%) and next year's NIL budget (40%). Facilities fund: <b>${money(P.fund)}</b>${P.lastDon ? ` · last year's donations ${money(P.lastDon)}` : ''}.</p>` +
+    return `<div class="hint">😊 Booster mood ${P.boost}/100</div>${meter2(P.boost)}<p class="hint">Wins, rivalry games and your press conferences move donors. After the season their donations split between the facilities fund and next year's NIL budget: ${isAcad(S.team) ? 'at an academy it all goes to facilities' : `<select data-bsplit style="margin:4px 0">${[[0.8, '80% facilities / 20% NIL'], [0.6, '60% facilities / 40% NIL (usual)'], [0.4, '40% facilities / 60% NIL'], [0.2, '20% facilities / 80% NIL']].map(([v, l]) => `<option value="${v}"${(P.split ?? 0.6) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`}. Facilities fund: <b>${money(P.fund)}</b>${P.lastDon ? ` · last year's donations ${money(P.lastDon)}` : ''}.</p>` +
       Object.entries(FAC).map(([k, t]) => `<div class="pl">${t}<span class="o">${'■'.repeat(P.fac[k])}${'□'.repeat(5 - P.fac[k])}</span></div>`).join('') + '<p class="hint">Upgrades happen in the spring (offseason).</p>';
   }
   function resText(g) { const home = g.h === S.team, my = home ? g.res[1] : g.res[0], th = home ? g.res[0] : g.res[1]; return `<span class="${my > th ? 'w' : 'l'}">${my > th ? 'W' : 'L'} ${my}-${th}</span>`; }
@@ -4204,6 +4236,7 @@
     on('recAuto', () => { recAuto(); render(); openSec('Recruiting'); });
     box.querySelectorAll('[data-lure]').forEach((b) => b.onclick = () => { lureAct(b.dataset.lure); render(); });
     document.querySelectorAll('#dyn [data-rpf]').forEach((b) => b.onclick = () => { S.rec.pf = S.rec.pf === b.dataset.rpf ? '' : b.dataset.rpf; render(); });
+    document.querySelectorAll('#dyn [data-bsplit]').forEach((x) => { x.onchange = () => { S.prog.split = +x.value; S.news.unshift(`🤝 Boosters told: ${Math.round(S.prog.split * 100)}% of this year's donations to facilities, the rest to NIL.`); save(); }; });
     { const a = $('recPf'); if (a) a.onchange = () => { S.rec.pf = a.value; render(); }; const b = $('recSb'); if (b) b.onchange = () => { S.rec.sb = b.value; render(); }; }
     box.querySelectorAll('[data-pr]').forEach((b) => b.onclick = () => { const [k, v] = b.dataset.pr.split(':'); S.prog.prac[k] = v; save(); render(); });
     box.querySelectorAll('[data-press]').forEach((b) => b.onclick = () => { answerPress(+b.dataset.press); render(); });
