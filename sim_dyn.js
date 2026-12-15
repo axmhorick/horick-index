@@ -160,6 +160,20 @@
   const TM = (t) => S.teams[t];
   const isFbs = (t) => !!(S && S.teams[t]);
 
+  function realPreset(t) {
+    const c = (typeof NNITACT === 'object' && NNITACT.coachOf) ? NNITACT.coachOf(t) : null, T = D.teams[t]; if (!T) return { ph: {}, txt: '' };
+    const sk = SimEngine.styleKey(T, D.nat), f4 = c ? c.f4 : 1.9, ppg = c ? c.ppg : 66, bl = c ? c.bl : null;
+    const mind = f4 >= 2.6 ? 'gambler' : f4 >= 2.0 ? 'analytics' : f4 <= 1.3 ? 'old' : 'steady';
+    const off = ppg >= 72 && ['spread', 'airraid'].includes(sk) ? 'tempo' : ['vertical', 'airraid'].includes(sk) ? 'air' : ['power', 'option'].includes(sk) || ppg <= 62 ? 'ground' : 'take';
+    const def = bl != null ? (bl >= 0.3 ? 'attack' : bl <= 0.17 ? 'bend' : 'mix') : (T.rush_ypc_allowed && T.rush_ypc_allowed <= 3.4 ? 'run' : 'mix');
+    const lab = (ax, k) => PHIL[ax][2][k][0].replace(/^\S+\s/, '');
+    const txt = `${lab('mind', mind).toLowerCase()} on game day (${f4.toFixed(1)} fourth-down tries a game), ${lab('off', off).toLowerCase()} on offense (${Math.round(ppg)} plays a game), ${lab('def', def).toLowerCase()} on defense${bl != null ? ` (blitzes ${Math.round(bl * 100)}%, PFF)` : ''}`;
+    return { ph: { mind, off, def }, txt };
+  }
+  function applyReal() {
+    const pr = realPreset(S.team); S.realHC = { n: S.coach, team: S.team }; Object.assign(phil(), pr.ph);
+    S.news.unshift(`📋 ${S.coach} keeps doing it his way: ${pr.txt}.`);
+  }
   function newDynasty(team, coach) {
     nextId = 1;
     const teams = {};
@@ -167,7 +181,7 @@
     S = { v: 1, coach: coach || 'Coach', team, year: 2026, startYear: 2026, teams, roster: realRoster(team), order: {}, wi: 0, phase: 'regular', sched: fill12(buildSeason(false), 0),
       post: null, news: [], hist: [], career: { w: 0, l: 0, titles: 0, conf: 0, playoffs: 0 }, ad: null, offseason: null, nextId: 0 };
     syncAll(); initTac(); S.inbox = []; autoDepth(); S.base = rosterAvgs(); initProg(); setGoals(); initRec(); initAw(); initContract(); S.nextId = nextId; welcomeMail();
-    S.news.unshift(`🧢 ${S.coach} takes over at ${team} for the ${S.year} season${hcOf(team) ? `, replacing ${hcOf(team)}` : ''}.`);
+    S.news.unshift(hcOf(team) && hcOf(team) === S.coach ? `🧢 ${S.coach} begins the ${S.year} season at ${team}.` : `🧢 ${S.coach} takes over at ${team} for the ${S.year} season${hcOf(team) ? `, replacing ${hcOf(team)}` : ''}.`);
     save();
   }
   /*SCHED*/
@@ -1924,7 +1938,7 @@
     try { if (S.team !== team && S.phase !== 'offseason') { const asst = S.car && S.car.role && S.car.role !== 'HC'; // draft credit stays with the players you coached
       const L = asst ? (S.car.coachedTeam === S.team ? (S.car.pendNfl || []) : []) : S.roster.filter((q) => q.cls >= 3 && !q.rsYr && projRound(q)).map((q) => ({ n: q.n, pos: q.pos, rd: projRound(q), cls: q.cls }));
       S.resPend = { yr: S.year, team: S.team, list: L.filter((x) => (x.cls || 4) >= 4 || x.rd === 1), asst: !!asst }; } } catch (e) { console.error(e); }
-    const keepAd = S.ad.sec; S.team = team; S.roster = RR[team] ? realRoster(team, rating(team)) : fakeRoster(rating(team)); if (S.aw && S.aw.stars) delete S.aw.stars[team]; nextId = Math.max(nextId, S.nextId || 0); initTac(); autoDepth(); S.base = rosterAvgs(); const keepFund = S.prog ? S.prog.fund : 0; initProg(); S.prog.fund = Math.max(S.prog.fund, keepFund * 0.3);
+    const keepAd = S.ad.sec; if (S.team !== team && hcOf(S.team) === S.coach) { S.hcx = S.hcx || {}; S.hcx[S.team] = { n: fakeName(), since: S.year }; } S.team = team; S.roster = RR[team] ? realRoster(team, rating(team)) : fakeRoster(rating(team)); if (S.aw && S.aw.stars) delete S.aw.stars[team]; nextId = Math.max(nextId, S.nextId || 0); initTac(); autoDepth(); S.base = rosterAvgs(); const keepFund = S.prog ? S.prog.fund : 0; initProg(); S.prog.fund = Math.max(S.prog.fund, keepFund * 0.3);
     { const lu = S.lure && S.lure.team === team ? S.lure : null; if (S.contract) S.news.unshift(S.review && S.review.fired ? `💼 You collect a ${money(buyout())} buyout from your old school.` : `💼 ${team} pays your ${money(buyout())} buyout.`); initContract(lu ? lu.sal : 0); S.lure = null; }
     S.ad.sec = Math.max(55, Math.min(70, keepAd)); S.boss = null; ensureBoss(); if (S.fans) S.fans.mood = 64; if (S.pipe) for (const x of Object.values(S.pipe)) x.lv = Math.round(x.lv / 2); ensurePipes(); S.news.unshift(`✍️ ${S.coach} is the new head coach at ${team}${hcOf(team) ? `, replacing ${hcOf(team)}` : ''}.`);
   }
@@ -3281,7 +3295,7 @@
     box.innerHTML = `<div class="h2">🏆 Start a dynasty</div>
       <p class="hint" style="margin-top:0">Take over any FBS program and coach it season after season. Play every game yourself or quick-sim it; the rest of the country plays out in the background with a weekly top 25, conference title games and a 12-team playoff. Manage injuries and your depth chart, keep your athletic director happy, then rebuild every offseason through graduation, the NFL Draft, the transfer portal and recruiting, with a real NIL budget to spend and the real 2027 recruiting class on your first board. Your dynasty saves on this device.</p>
       <label>🏫 Your program</label><select id="dynTeam">${opt}</select>
-      <label style="margin-top:8px;display:block">🧢 Coach name</label><input id="dynCoach" maxlength="30" value="Coach" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit">
+      <label style="margin-top:8px;display:block">🧢 Coach name</label><input id="dynCoach" maxlength="30" value="Coach" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit"><label class="toggle" style="margin-top:6px"><input type="checkbox" id="dynReal"> <span id="dynRealL">Play as the real head coach</span></label><p class="hint" id="dynRealH" style="margin-top:2px">Take over as the school’s actual head coach. His game-day personality and philosophies start from his real tendencies this season; you can change any of it.</p>
       <label style="margin-top:8px;display:block">🧗 Your job</label><select id="dynRole"><option value="HC">Head coach: run the whole program</option><option value="OC">Offensive coordinator: call the offense</option><option value="DC">Defensive coordinator: call the defense</option><option value="ST">Special teams coordinator: the kicking game and returns</option>${Object.entries(PGRP).map(([g, l]) => `<option value="POS:${g}">Position coach: ${l.toLowerCase()}</option>`).join('')}</select><p class="hint" style="margin-top:4px">Start as a coordinator or position coach on the real head coach's staff and work your way up: build a reputation and better jobs call every December.</p>
       ${profFields()}
       <p class="hint" id="dynTeamInfo"></p>
@@ -3290,8 +3304,14 @@
       <button class="btn" id="dynBack">⬅️ Back to single games</button>`;
     { const sv = $('dynSaves'); if (sv) sv.onclick = () => { newMode = false; showMenu = true; render(); }; }
     const info = () => { const n = $('dynTeam').value, t = D.teams[n]; $('dynTeamInfo').textContent = `${n}: ${t.record} this season, No. ${t.rank} in the No Name Index. ${isAcad(n) ? 'Service academy: no NIL or revenue sharing (players are cadets and midshipmen).' : `NIL budget about ${money(nilOf(n))} a year (${nilSrc(n)}).`} ${t.roster ? 'Real depth chart to start.' : 'Starts with a generated roster (no depth chart on file).'}`; };
-    $('dynTeam').value = 'Penn St.' in D.teams ? 'Penn St.' : names[0]; info(); $('dynTeam').onchange = info;
-    $('dynGo').onclick = () => { curId = null; newMode = false; tab = 'home'; view = null; offTab = 'off'; newDynasty($('dynTeam').value, $('dynCoach').value.trim() || 'Coach'); careerStart($('dynRole') ? $('dynRole').value : 'HC'); profSave(); markConf(); save(); render(); };
+    $('dynTeam').value = 'Penn St.' in D.teams ? 'Penn St.' : names[0]; info();
+    const realSync = () => { const t = $('dynTeam').value, n = hcOf(t), on = $('dynReal').checked && !!n; $('dynRealL').textContent = n ? `Play as ${n}, ${t}'s real head coach${RS[t] && RS[t].int ? ' (interim)' : ''}` : 'Play as the real head coach';
+      $('dynReal').disabled = !n; if (on) { $('dynCoach').value = n; if ($('dynRole')) $('dynRole').value = 'HC'; const pr = realPreset(t); $('dynRealH').textContent = `He plays it like this: ${pr.txt}. Change any of it on your Tactics tab.`; }
+      else { if ($('dynCoach').value === hcOf($('dynCoach').dataset.t || '')) $('dynCoach').value = 'Coach'; $('dynRealH').textContent = 'Take over as the school’s actual head coach. His game-day personality and philosophies start from his real tendencies this season; you can change any of it.'; }
+      $('dynCoach').dataset.t = t; $('dynCoach').readOnly = on; if ($('dynRole')) $('dynRole').disabled = on;
+      const pb = $('pfBox'); if (pb) { pb.open = !on; const sm = pb.querySelector('summary'); if (sm) sm.textContent = on ? `🧢 ${n}'s profile (optional: the defaults are placeholders, fill in his real age, hometown and alma mater if you like)` : '🧢 Your coach\'s profile'; } };
+    $('dynTeam').onchange = () => { info(); realSync(); }; $('dynReal').onchange = realSync; realSync();
+    $('dynGo').onclick = () => { curId = null; newMode = false; tab = 'home'; view = null; offTab = 'off'; const real = $('dynReal') && $('dynReal').checked && hcOf($('dynTeam').value); newDynasty($('dynTeam').value, real ? hcOf($('dynTeam').value) : ($('dynCoach').value.trim() || 'Coach')); careerStart(real ? 'HC' : ($('dynRole') ? $('dynRole').value : 'HC')); if (real) applyReal(); profSave(); if (real) S.news = S.news.filter((x) => !x.startsWith('🧢 Meet ')); markConf(); save(); render(); };
     $('dynBack').onclick = backToSingle;
   }
   function secMeter(v) { const c = v >= 60 ? 'var(--good)' : v >= 30 ? '#c9a227' : 'var(--bad)'; return `<div class="meter" title="Job security ${v}/100"><div style="width:${v}%;background:${c}"></div></div>`; }
@@ -4171,7 +4191,7 @@
   function staffUI() {
     const P = S.prog;
     return `<p class="hint">Staff pool ${money(staffPool())} · spent ${money(staffCost())}. Coordinators move your offense and defense, the recruiting coordinator sets your weekly recruiting hours (${hours()}), strength & conditioning cuts injuries and fatigue, and player development speeds up offseason growth. Hire and fire in the offseason; good assistants get poached by other schools.</p>` +
-      `<div class="pl">🧢 Head coach: <b>${esc(S.coach)}</b> (you)${hcOf(S.team) ? `<span class="hint" style="margin-left:6px">replaced ${esc(hcOf(S.team))}</span>` : ''}</div><div class="h3">Coordinators & support staff</div>` +
+      `<div class="pl">🧢 Head coach: <b>${esc(S.coach)}</b> (you)${hcOf(S.team) && hcOf(S.team) !== S.coach ? `<span class="hint" style="margin-left:6px">replaced ${esc(hcOf(S.team))}</span>` : ''}</div><div class="h3">Coordinators & support staff</div>` +
       Object.entries(STAFF_ROLES).map(([k, t]) => { const c = P.staff[k]; return `<div class="pl">${t}: ${c ? `<a class="pf" data-cv="role:${k}">${esc(c.n)}</a>${c.real ? ' <span class="tag" title="Real coach">real</span>' : ''}` : '<i>vacant</i>'}<span class="o">${c ? c.r : '—'}</span><span class="hint" style="margin-left:6px">${c ? money(c.sal) : ''}</span></div>`; }).join('') +
       `<div class="h3">Position coaches</div><p class="hint" style="margin-top:0">Teaching speeds up offseason development at their spots; recruiting warms up recruits at those positions every week.</p>` +
       Object.keys(PGRP).map((g) => (P.pos || []).filter((c) => c.grp === g).map((c) => `<div class="pl">${PGRP[g]}: <a class="pf" data-cv="pos:${c.id}">${esc(c.n)}</a>${c.real ? ' <span class="tag" title="Real coach">real</span>' : ''}<span class="o">${c.r}/${c.rec}</span><span class="hint" style="margin-left:6px">${money(c.sal)}</span></div>`).join('')).join('') +
