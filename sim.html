@@ -266,6 +266,8 @@ html body #dyn .offtag { font:700 10px/1 var(--hd); letter-spacing:.08em; color:
 html body #dyn .arch { font:600 10.5px/1 var(--hd); letter-spacing:.06em; text-transform:uppercase; color:#ffd27a; border:1px solid rgba(255,197,61,.45); background:rgba(255,197,61,.08); padding:2px 5px; border-radius:5px; white-space:nowrap; }
 
 /*/THEME*/
+#labBox .lab-frame{position:relative;width:100%;height:min(78vh,720px);border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#0b1220}
+#labBox iframe{width:100%;height:100%;border:0;display:block}
 /*TACTCSS*/
 #tactBar{margin:6px 0 8px;display:flex;flex-direction:column;gap:5px;font-size:12.5px}
 #tactBar:empty{display:none}
@@ -588,7 +590,7 @@ body:not(.hub-hidden) #hubToggle{display:none}
     </div>
     <label>🧢 You coach</label>
     <div class="seg" id="side"></div>
-    <label class="toggle"><input type="checkbox" id="coachMode" checked> Coach mode: learn to see the game like a coach (pre-snap reads, coach-speak with tap-to-explain terms, play diagrams, postgame report)</label>
+    <label class="toggle"><input type="checkbox" id="coachMode" checked> Coach mode: learn to see the game like a coach (pre-snap reads, coach-speak with tap-to-explain terms, play diagrams, postgame report). New to the scheme? <a href="https://shanahan-offense-learning-lab.netlify.app/" target="_blank" rel="noopener">🎓 Shanahan Offense Learning Lab ↗</a></label>
     <label class="toggle"><input type="checkbox" id="advMode"> 🧠 Advanced mode: call it like a coordinator. Pick personnel, formation and concept (Mesh, Flood, Smash, Inside Zone, Power, RPOs and more), read the shell and the box at the line and audible; on defense pick the package, front, coverage and pressure. Timeouts, hurry-up, spikes and kneels are yours.</label>
     <div id="scoutBox" class="hidden"></div>
     <label class="toggle"><input type="checkbox" id="replayOn" checked> 🎞️ Animated replays: watch every snap as moving X's and O's, drawn from your side of the ball</label>
@@ -633,7 +635,7 @@ body:not(.hub-hidden) #hubToggle{display:none}
 
     <div class="card hidden" id="report"></div>
     <div class="card hidden" id="planCard"><details class="sec"><summary class="h2">📋 Game plan</summary><div id="planGame"></div></details></div>
-    <div class="card" id="pbCard"><details class="pbk"><summary>📖 Playbook: what every call does</summary><div id="pbOff"></div><div class="h2" style="margin-top:12px">🛡️ Defensive calls</div><div id="pbDef"></div></details><details class="pbk"><summary>📚 Coach’s dictionary: the vocabulary, in plain English</summary><dl class="dict" id="dict"></dl></details></div>
+    <div class="card" id="pbCard"><details class="pbk"><summary>📖 Playbook: what every call does</summary><div id="pbOff"></div><div class="h2" style="margin-top:12px">🛡️ Defensive calls</div><div id="pbDef"></div></details><details class="pbk"><summary>📚 Coach’s dictionary: the vocabulary, in plain English</summary><dl class="dict" id="dict"></dl></details><details class="pbk" id="labBox"><summary>🎓 Shanahan Offense Learning Lab: formations, run game, pass game, protections</summary><p class="hint" style="margin:6px 0">The wide zone, boot and play-action offense behind a lot of what you call here (outside zone, play-action boot, naked bootleg, Drive, Mills), taught with quizzes. Built by Max Toscano (<a href="https://x.com/maxtoscano1" target="_blank" rel="noopener">@maxtoscano1</a>).</p><a class="btn" href="https://shanahan-offense-learning-lab.netlify.app/" target="_blank" rel="noopener" style="display:inline-block;margin:2px 0 8px">↗️ Open the Learning Lab</a><div class="lab-frame"><iframe title="Shanahan Offense Learning Lab" data-src="https://shanahan-offense-learning-lab.netlify.app/" loading="lazy" referrerpolicy="no-referrer"></iframe></div><p class="hint" style="font-size:11.5px">If the lab doesn’t show up here, use the button above: it opens on its own site.</p></details></div>
     <div class="sound off" id="soundBox"><button class="x" id="songX" title="Close" style="float:right;border:0;background:none;font-size:18px;cursor:pointer;color:var(--muted)">✕</button><p class="cap" id="songCap"></p><div id="spot"></div></div>
     <button class="btn primary backbtn hidden" id="backBtn">⬆️ Back to the play</button>
     <div class="card"><details open class="sec"><summary class="h2">📝 Play-by-play</summary><div class="log" id="log"></div></details></div>
@@ -5360,6 +5362,7 @@ const NNITACT = (() => {
 })();
 /*/TACT*/
 </script>
+<script>/*LAB*/document.addEventListener("toggle",function(e){var d=e.target;if(!d||d.id!=="labBox"||!d.open)return;var f=d.querySelector("iframe");if(f&&!f.src)f.src=f.dataset.src;},true);</script>
 <script>/*SAVES*/
 // Safer Dynasty saves (Dec 14): every save is mirrored to IndexedDB (far more room than localStorage, which tops out
 // around 5 MB), the last versions of each dynasty are kept as restore points, saves can move between devices as a
