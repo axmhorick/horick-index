@@ -24,3 +24,4 @@ All are safe to re-run.
 - sim_patch_modes.py (modes.js, modes.css): first-run Casual / Coordinator / Football Manager choice + guided first drive (Dec 14)
 - ship.sh now runs tools/split_sim.py: join before patching, split after. The public sim.html loads Dynasty from sim_dyn.js on demand; patch the joined page, never sim_dyn.js directly. The private sim stays in one encrypted file.
 - Balance: python3 tools/balance/balance_test.py --page sim.html --seasons 50 --jobs 2 (baseline: tools/balance/baseline_2026-12-14.json)
+- sim_patch_family.py: family type, partner's name and kids on the coach profile (Dec 14)
