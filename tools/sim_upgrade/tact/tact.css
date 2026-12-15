@@ -1,0 +1,23 @@
+/*TACTCSS*/
+#tactBar{margin:6px 0 8px;display:flex;flex-direction:column;gap:5px;font-size:12.5px}
+#tactBar:empty{display:none}
+.tact-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.tact-tag{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.tact-chip{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:999px;padding:5px 11px;font:inherit;cursor:pointer;min-height:32px}
+.tact-chip.on{background:var(--accent,#3b82f6);border-color:transparent;color:#fff}
+.tact-chip[disabled]{opacity:.45;cursor:default}
+.tact-sel{background:rgba(255,255,255,.05);color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:5px 6px;font:inherit;max-width:100%;min-height:32px}
+.tact-row select.tact-sel{width:auto;flex:1 1 170px;margin:0}
+.tact-sel option{color:#111}
+.tact-note{opacity:.85;font-size:12px;border-left:3px solid var(--accent,#3b82f6);padding-left:8px}
+.tact-fakes{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;width:100%}
+.tact-fakes .btn.tact-fake{font-size:12.5px;padding:6px 10px;flex:1 1 140px;min-height:36px}
+.tact-ht2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+@media (max-width:600px){.tact-ht2{grid-template-columns:1fr}}
+table.tact-ht{width:100%;border-collapse:collapse;font-size:12px}
+table.tact-ht th,table.tact-ht td{padding:2px 4px;text-align:right}
+table.tact-ht th:first-child,table.tact-ht td:first-child{text-align:left}
+table.tact-ht tr+tr td{border-top:1px solid rgba(255,255,255,.08)}
+.tact-htw label{display:block;margin-top:6px}
+body.m-casual #tactBar{display:none!important}
+/*/TACTCSS*/
