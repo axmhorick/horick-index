@@ -1845,7 +1845,7 @@
     if (n) S.news.unshift(won ? `⚔️ ${n} recruit${n > 1 ? 's' : ''} torn between you and ${opp} saw who won the ${r.n}.` : `⚔️ ${n} recruit${n > 1 ? 's' : ''} you're fighting ${opp} for watched you lose the ${r.n}.`);
   }
   const rivTag = (p) => { try { return p.st === 'open' && p.ct && p.ct !== S.team && rivalOf(S.team, p.ct) ? ` · ⚔️ rival battle with ${esc(p.ct)}` : ''; } catch (e) { return ''; } };
-  function advance() { try { deskAuto(); } catch (e) { console.error(e); } if (isCareer() && S.rec && S.phase === 'regular') { STAFFREC = true; try { recAuto(); } catch (e) { console.error(e); } STAFFREC = false; } // finish the current step: sim everything not yet played, then move on
+  function advance() { try { deskAuto(); } catch (e) { console.error(e); } try { posDeleg(); } catch (e) { console.error(e); } if (isCareer() && S.rec && S.phase === 'regular') { STAFFREC = true; try { recAuto(); } catch (e) { console.error(e); } STAFFREC = false; } // finish the current step: sim everything not yet played, then move on
     const games = currentGames(); const mg = games.find((g) => g.a === S.team || g.h === S.team);
     if (mg && !mg.res) { if (isFbs(mg.a) && isFbs(mg.h)) quickSimMine(mg); else { const [a, h] = quickScore(mg); record(mg, a, h); afterMyGame(mg); } } // your FBS games always get a full play-by-play sim (and a box score)
     else if (!mg && S.phase === 'regular') { for (const p of S.roster) if (p.inj > 0) { p.inj--; if (!p.inj) p.injNote = ''; } }
@@ -2037,6 +2037,42 @@
     if (kind === 'visit') scoutMore(p, 25); if (kind === 'offer') scoutMore(p, 5);
     if (p.k >= 70 && !p.krep) { p.krep = 1; scoutMail(p); }
     p.wk[kind] = 1; S.rec.used += COST[kind]; p.mi = Math.min(110, p.mi); tryCommit(p); save(); return '';
+  }
+  // ==== 🧑‍🏫 position coaches recruit for you ====
+  const canDeleg = () => !isCareer() || S.car.role === 'OC' || S.car.role === 'DC';
+  const delegOn = () => !!(S.rec && S.rec.deleg && canDeleg());
+  const coachFor = (g) => { const L = ((S.prog && S.prog.pos) || []).filter((c) => c.grp === g && !c.me).sort((a, b) => (b.rec || 0) - (a.rec || 0)); return L[0] || null; };
+  const delegK = (c) => clamp(0.75 + (((c && c.rec) || 55) - 60) / 80, 0.6, 1.2); // a 60 recruiter = 75% as effective as you, an 88 = 110%
+  function posDeleg() {
+    if (!delegOn() || S.phase !== 'regular' || !S.rec) return;
+    const B = S.rec.board, need = Math.max(0, S.rec.spots - recCommits().length), N = (() => { try { return recNeeds(); } catch (e) { return {}; } })();
+    const mine = (p) => !isCareer() || careerOwnsP(p);
+    const left = () => isCareer() ? myHours() - (S.rec.my || 0) : hours() - S.rec.used;
+    const log = {}, did = (c, g, p, kind, d) => { const k = g; const L = log[k] || (log[k] = { g, n: c ? c.n : 'Graduate assistant', rec: c ? c.rec : 50, acts: 0, best: null }); L.acts++; if (d > 0 && (!L.best || d > L.best.d)) L.best = { n: p.n, pos: p.pos, st: p.stars, d }; };
+    const work = (p, kind) => { const c = coachFor(grpOf(p.pos)), m0 = p.mi, r = recAct(p.id, kind); if (r) return false; // recAct charges your hours and checks the rules
+      const d = p.mi - m0; if (d > 0) p.mi = Math.round(m0 + d * delegK(c)); did(c, grpOf(p.pos), p, kind, p.mi - m0); return true; };
+    const noise = (p) => { const c = coachFor(grpOf(p.pos)); return gauss() * (100 - ((c && c.rec) || 55)) / 6; }; // weaker recruiters misjudge who to chase
+    const val = (p) => p.stars * 6 + (p.mi - p.ci) + ((N[p.pos] && N[p.pos].need > 0) ? 10 : 0) - (p.db && !dbMet(p) ? 18 : 0) + noise(p);
+    // commits first: keep them locked
+    for (const p of B.filter((x) => x.st === 'me' && !x.signed && mine(x) && !isHard(x))) { if (left() < COST.lock) break; work(p, 'lock'); }
+    // offers where you're thin
+    const open = B.filter((p) => p.st === 'open' && !p.full && mine(p) && p.mi - p.ci > -35).map((p) => [p, val(p)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+    for (const p of open) { if (B.filter((x) => x.off && x.st === 'open' && mine(x)).length >= need + 6) break; if (!p.off) work(p, 'offer'); }
+    // then the best offered prospects, spread across the position rooms
+    const focus = B.filter((p) => p.st === 'open' && p.off && !p.full && mine(p)).map((p) => [p, val(p)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]).slice(0, Math.max(6, Math.ceil(need * 0.7)));
+    for (const kind of ['visit', 'nil', 'call']) for (const p of focus) { if (left() < COST[kind]) continue; work(p, kind); }
+    const rows = Object.values(log).sort((a, b) => b.acts - a.acts);
+    S.rec.dlog = { y: S.year, wi: S.wi, rows };
+    if (rows.length) { const b = rows.filter((r) => r.best).sort((a, c) => c.best.d - a.best.d)[0];
+      S.news.unshift(`🧑‍🏫 Your position coaches made ${rows.reduce((t, r) => t + r.acts, 0)} recruiting contacts this week${b ? `. Best: ${b.n} (${PGRP[b.g] ? PGRP[b.g].toLowerCase() : b.g}) moved ${'★'.repeat(b.best.st)} ${b.best.pos} ${b.best.n} +${Math.round(b.best.d)}` : ''}.`); }
+  }
+  function delegUI() {
+    if (!S.rec || !canDeleg() || S.phase !== 'regular') return '';
+    const on = delegOn(), side = isCareer() ? (S.car.role === 'OC' ? Object.keys(PGRP).filter((g) => OFFG.includes(g)) : Object.keys(PGRP).filter((g) => !OFFG.includes(g))) : Object.keys(PGRP), D = S.rec.dlog && S.rec.dlog.y === S.year ? S.rec.dlog : null;
+    const coaches = side.map((g) => { const c = coachFor(g); return `<div class="pl" style="display:flex;justify-content:space-between"><span>${esc(PGRP[g])}: ${c ? esc(c.n) : '<i>vacant</i>'}</span><span class="hint">recruiting ${c ? c.rec : '—'}${D ? (() => { const r = D.rows.find((x) => x.g === g); return r ? ` · ${r.acts} contacts last week` : ''; })() : ''}</span></div>`; }).join('');
+    return `<details class="sec" id="recDeleg"${on ? ' open' : ''}><summary class="h3">🧑‍🏫 Position coaches recruit for you ${on ? '<span class="hint">· on</span>' : ''}</summary>
+      <p class="hint">When you advance, each position coach works the prospects at his position with the hours you didn't use${isCareer() ? ` (your ${S.car.role === 'OC' ? 'offensive' : 'defensive'} positions)` : ''}: keeping commits locked, offering where you're thin, then visits, NIL pitches and calls. A great recruiter gets more out of every contact than you would; a weak one gets less and picks the wrong kids more often. Anything you do yourself first still counts.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0"><button class="btn${on ? '' : ' primary'}" data-deleg="0">🙋 I'll recruit myself</button><button class="btn${on ? ' primary' : ''}" data-deleg="1">🧑‍🏫 Let them recruit</button></div>${coaches}</details>`;
   }
   function recAuto() { // the staff offers the best realistic targets at thin spots, then works whoever is closest to committing
     const B = S.rec.board, need = Math.max(0, S.rec.spots - recCommits().length);
@@ -4428,7 +4464,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px">${GROUPS.map((g) => { const n = NS[g]; const hot = n.need >= 2 || n.lostSt; return `<button data-rpf="${g}" class="${pf === g ? 'on' : ''}" style="text-align:left;padding:6px 8px;border-radius:10px;border:1px solid ${hot ? 'var(--accent)' : 'var(--line)'};background:${pf === g ? 'rgba(62,224,255,.18)' : 'rgba(8,12,22,.6)'};color:var(--fg);font:inherit;font-size:12px;cursor:pointer"><b>${g}</b> ${n.need ? `<span style="color:${n.need >= 2 ? 'var(--bad)' : 'var(--accent)'}">need ${n.need}</span>` : '<span style="color:var(--good)">set</span>'}<br><span class="hint">${n.ret} back${n.com ? ` · ${n.com} commit${n.com > 1 ? 's' : ''}` : ''}${n.lostSt ? ` · losing ${n.lostSt} starter${n.lostSt > 1 ? 's' : ''}` : ''}</span></button>`; }).join('')}</div></details>`;
     const ctl = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0"><select id="recPf" style="flex:1;min-width:120px"><option value="">All positions</option>${GROUPS.map((g) => `<option value="${g}" ${pf === g ? 'selected' : ''}>${g}${NS[g].need ? ' (need ' + NS[g].need + ')' : ''}</option>`).join('')}</select><select id="recSb" style="flex:1;min-width:140px">${[['best', 'Sort: best fit'], ['pos', 'Sort: position'], ['need', 'Sort: biggest need'], ['stars', 'Sort: stars'], ['interest', 'Sort: your lead'], ['near', 'Sort: closest to home']].map(([k, l]) => `<option value="${k}" ${sb === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
     return (isCareer() ? careerRecHint() : '') + `<p class="hint">Most programs sign ${CLASS_LO}-${CLASS_HI} high schoolers a year; your class target is ${S.rec.spots} (a few roster spots stay open for transfers). Each week your staff has ${hours()} recruiting hours (your recruiting coordinator adds or costs hours). Offer a scholarship (needed to commit), call, make an NIL pitch, or bring him in for an official visit at a home game (a win that week helps). Your board comes from your recruiting footprint: mostly your state and the ones around it, wider for bigger programs. Prospects lean toward schools near home, so you start ahead with in-state kids and behind with ones from far away. Recruits commit at 100 interest; rival schools are recruiting them too, and wins and losses move everyone. ${RCLS() ? `Real recruits: the class of ${S.year + 1} On3/Rivals industry top 200, with their real hometowns, high schools, sizes and commitments (a committed recruit leans to that school, but you can flip him).` : ''}</p>${recMsg ? `<p><b>${esc(recMsg)}</b></p>` : ''}
-      ${mine.length ? `<b>🤝 Commits (${mine.length}/${S.rec.spots})</b>${mine.map(row).join('')}` : ''}${isCareer() ? '' : `<button class="btn" id="recAuto" style="width:100%;margin:6px 0">🧑‍💼 Let my staff spend the rest of this week's hours</button>`}${needBox}${pipeUI()}${pwoUI()}<b>🎯 Your board${pf ? ' · ' + pf : ''}</b>${ctl}<div class="h3" style="color:#9fe9ff">📩 Offered (${offd.length})</div>${offd.map(row).join('') || `<p class="hint">${pf ? `No open ${pf} prospects with an offer.` : 'No offers out yet. Tap 📩 Offer on a prospect below: he can only commit once you offer.'}</p>`}<div class="h3">🔎 Not offered yet (${rest.length})</div>${rest.slice(0, 8).map(row).join('') || `<p class="hint">${pf ? `No other open ${pf} prospects.` : 'Everyone left on your board has an offer.'}</p>`}${rest.length > 8 ? `<details style="margin-top:6px"${S.rec.more ? ' open' : ''} id="recMore"><summary class="hint">More prospects (${rest.length - 8})</summary>${rest.slice(8).map(row).join('')}</details>` : ''}
+      ${mine.length ? `<b>🤝 Commits (${mine.length}/${S.rec.spots})</b>${mine.map(row).join('')}` : ''}${isCareer() ? '' : `<button class="btn" id="recAuto" style="width:100%;margin:6px 0">🧑‍💼 Let my staff spend the rest of this week's hours</button>`}${delegUI()}${needBox}${pipeUI()}${pwoUI()}<b>🎯 Your board${pf ? ' · ' + pf : ''}</b>${ctl}<div class="h3" style="color:#9fe9ff">📩 Offered (${offd.length})</div>${offd.map(row).join('') || `<p class="hint">${pf ? `No open ${pf} prospects with an offer.` : 'No offers out yet. Tap 📩 Offer on a prospect below: he can only commit once you offer.'}</p>`}<div class="h3">🔎 Not offered yet (${rest.length})</div>${rest.slice(0, 8).map(row).join('') || `<p class="hint">${pf ? `No other open ${pf} prospects.` : 'Everyone left on your board has an offer.'}</p>`}${rest.length > 8 ? `<details style="margin-top:6px"${S.rec.more ? ' open' : ''} id="recMore"><summary class="hint">More prospects (${rest.length - 8})</summary>${rest.slice(8).map(row).join('')}</details>` : ''}
       ${gone.length ? `<details style="margin-top:6px"><summary class="hint">Committed elsewhere (${gone.length})</summary>${gone.map((p) => `<div class="pl">${'★'.repeat(p.stars)} ${esc(p.pos)} <a class="pf" data-pf="${p.id}">${esc(p.n)}</a><span class="o">${esc(p.ct)}</span></div>`).join('')}</details>` : ''}
       <p class="hint">Offers left: ${60 - S.rec.offers}. Scholarships for this class: ${S.rec.spots}.</p>`;
   }
@@ -4511,6 +4547,7 @@
     on('dynAuto', () => { autoDepth(); save(); render(); openSec('Depth'); });
     const rm = $('recMore'); if (rm) rm.ontoggle = () => { S.rec.more = rm.open; };
     on('recAuto', () => { recAuto(); render(); openSec('Recruiting'); });
+    box.querySelectorAll('[data-deleg]').forEach((b) => b.onclick = () => { S.rec.deleg = b.dataset.deleg === '1'; S.news.unshift(S.rec.deleg ? '🧑‍🏫 Your position coaches are running recruiting at their positions.' : '🙋 You took recruiting back from your position coaches.'); save(); render(); openSec('Recruiting'); });
     box.querySelectorAll('[data-lure]').forEach((b) => b.onclick = () => { lureAct(b.dataset.lure); render(); });
     document.querySelectorAll('#dyn [data-rpf]').forEach((b) => b.onclick = () => { S.rec.pf = S.rec.pf === b.dataset.rpf ? '' : b.dataset.rpf; render(); });
     document.querySelectorAll('#dyn [data-bsplit]').forEach((x) => { x.onchange = () => { S.prog.split = +x.value; S.news.unshift(`🤝 Boosters told: ${Math.round(S.prog.split * 100)}% of this year's donations to facilities, the rest to NIL.`); save(); }; });
