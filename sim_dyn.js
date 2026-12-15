@@ -3488,7 +3488,12 @@
   const btn = document.createElement('button'); btn.id = 'dynBtn'; btn.type = 'button'; btn.textContent = '🏆 Dynasty mode: coach a program season after season';
   setup.parentNode.insertBefore(btn, setup);
   const box = document.createElement('div'); box.className = 'card hidden'; box.id = 'dyn'; setup.parentNode.insertBefore(box, setup.nextSibling);
-  btn.onclick = () => { migrateOld(); if (!S) { const L = slots(); if (L.length === 1) openSlot(L[0].id); } setup.classList.add('hidden'); btn.classList.add('hidden'); box.classList.remove('hidden'); render(); window.scrollTo(0, 0); };
+  const BUSY = 'nni_dyn_busy';
+  const busyOn = (what, id) => { try { localStorage.setItem(BUSY, JSON.stringify({ what, id: id || curId, t: Date.now() })); } catch (e) {} };
+  const busyOff = () => setTimeout(() => { try { localStorage.removeItem(BUSY); } catch (e) {} }, 0); // runs only once the step has finished
+  function busyCheck() { let b = null; try { b = JSON.parse(localStorage.getItem(BUSY) || 'null'); localStorage.removeItem(BUSY); } catch (e) {} if (!b || !b.id) return null;
+    const m = slots().find((x) => x.id === b.id); menuMsg = `⚠️ ${m ? `Your ${m.team} dynasty (${m.year}, ${m.step})` : 'A dynasty'} froze the page last time${b.what === 'advance' ? ' while advancing' : ' while opening'}, so it was not opened. Tap ⬇️ Backup on it and send the file to get it fixed, or tap it to try again.`; showMenu = true; return b.id; }
+  btn.onclick = () => { migrateOld(); const hung = busyCheck(); if (!S && !hung) { const L = slots(); if (L.length === 1) { busyOn('open', L[0].id); openSlot(L[0].id); } } setup.classList.add('hidden'); btn.classList.add('hidden'); box.classList.remove('hidden'); render(); busyOff(); window.scrollTo(0, 0); };
   if (location.hash === '#dynasty') setTimeout(() => btn.click(), 0); // linked straight from the home page
   const backToSingle = () => { box.classList.add('hidden'); setup.classList.remove('hidden'); btn.classList.remove('hidden'); };
 
@@ -3508,7 +3513,7 @@
       <button class="btn primary" id="dynNew" style="width:100%;margin-top:6px">➕ Start a new dynasty</button>
       <label class="btn" style="display:block;width:100%;margin-top:6px;text-align:center;box-sizing:border-box;cursor:pointer">📂 Load a backup file<input type="file" id="dynFile" accept=".json,application/json" style="display:none"></label>
       <button class="btn" id="dynBack" style="margin-top:6px">⬅️ Back to single games</button>`;
-    box.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => { if (b.dataset.open !== curId) { if (S) save(); if (!openSlot(b.dataset.open)) { menuMsg = 'That save could not be read.'; return render(); } } showMenu = false; render(); window.scrollTo(0, 0); });
+    box.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => { if (b.dataset.open !== curId) { if (S) save(); busyOn('open', b.dataset.open); if (!openSlot(b.dataset.open)) { busyOff(); menuMsg = 'That save could not be read.'; return render(); } } showMenu = false; menuMsg = ''; render(); busyOff(); window.scrollTo(0, 0); });
     box.querySelectorAll('[data-bk]').forEach((b) => b.onclick = () => backup(b.dataset.bk));
     box.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '⚠️ Tap again'; b.classList.add('danger'); return; } const x = slots().find((y) => y.id === b.dataset.del); deleteSlot(b.dataset.del); menuMsg = x ? `Deleted the ${x.team} dynasty.` : ''; showMenu = !!S || slots().length > 0; render(); });
     $('dynNew').onclick = () => { if (S) save(); S = null; curId = null; showMenu = false; newMode = true; render(); window.scrollTo(0, 0); };
@@ -4541,7 +4546,7 @@
     on('dynBack', backToSingle);
     on('dynBk', () => backup(curId));
     on('dynReset', () => { if ($('dynReset').dataset.sure) { const t = S.team; deleteSlot(curId); menuMsg = `Deleted the ${t} dynasty.`; render(); } else { $('dynReset').dataset.sure = 1; $('dynReset').textContent = '⚠️ Tap again to delete for good'; } });
-    on('dynAdv', () => { recMsg = ''; advance(); render(); });
+    on('dynAdv', () => { recMsg = ''; busyOn('advance'); advance(); render(); busyOff(); });
     on('dynSim', () => { const g = currentGames().find((x) => x.a === S.team || x.h === S.team); quickSimMine(g); render(); });
     on('dynPlay', () => { const g = currentGames().find((x) => x.a === S.team || x.h === S.team); playMine(g); });
     on('dynAuto', () => { autoDepth(); save(); render(); openSec('Depth'); });
