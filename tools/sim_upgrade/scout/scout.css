@@ -1,0 +1,20 @@
+/*SCOUTCSS*/
+#scoutCard{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)}
+#scoutCard .sc-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+#scoutCard .sc-row select{flex:1 1 180px;width:auto;margin:0}
+#scoutCard .sc-row .btn{flex:1 1 150px}
+.sc-rep{display:grid;gap:8px;margin-top:8px}.sc-rep>div{background:rgba(255,255,255,.04);border-radius:10px;padding:8px 10px;font-size:13.5px}
+.sc-q{margin-top:8px;display:flex;flex-direction:column;gap:7px}
+.sc-meta{display:flex;justify-content:space-between;font-size:12px;opacity:.75}
+.sc-bar{height:4px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden}.sc-bar>div{height:100%;background:var(--accent,#3ee0ff)}
+.sc-qt{font-size:16px;line-height:1.35}
+.sc-opt{text-align:left;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.sc-opt:hover:not([disabled]){border-color:var(--accent,#3ee0ff)}
+.sc-opt.ok{border-color:#35d07f;background:rgba(53,208,127,.15)}.sc-opt.no{border-color:#ff5d6c;background:rgba(255,93,108,.13)}
+.sc-opt[disabled]{cursor:default}
+.sc-why{font-size:13.5px;padding:8px 10px;border-left:3px solid var(--accent,#3ee0ff);background:rgba(255,255,255,.03)}
+.sc-done{margin-top:8px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.sc-grade{font-size:44px;font-weight:800;line-height:1}
+.sc-cats{display:flex;flex-wrap:wrap;gap:5px}
+.sc-miss{font-size:13px;margin:6px 0;padding-left:8px;border-left:2px solid rgba(255,93,108,.6)}
+/*/SCOUTCSS*/
