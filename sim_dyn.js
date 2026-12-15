@@ -747,12 +747,39 @@
     const f = S.car.focus, v = S.car.role === 'POS' ? (f === 'film' ? 0.3 : 0) : (f === 'plan' ? 0.4 + (careerR() - 70) / 40 : 0);
     return carSide() === 'off' ? { off: v + pa.off, def: pa.def } : { off: pa.off, def: v + pa.def };
   }
+  // ---- 🏡 family for assistants: the job is just as hard on the people at home ----
+  const famOn = () => { try { return famK() > 0; } catch (e) { return false; } };
+  function careerLife(mg, res) {
+    const C = S.car; if (!C || !famOn()) return; const F = fam(), k = famK();
+    const load = ({ OC: 1.2, DC: 1.2, ST: 0.85, POS: 0.7 })[C.role] || 0.9; // coordinators live in the building in season
+    let d = -load * k + (C.home ? 2.2 * (F.type === 'solo' ? 1.3 : 1) : 0) + (65 - F.happy) * 0.05;
+    if (res === 'L' && (C.role === 'OC' || C.role === 'DC')) d -= 0.5 * k; // the losses come home with you
+    F.happy = clamp(F.happy + d, 0, 100); if (C.home) C.trust = clamp((C.trust ?? 50) - 0.25, 0, 100);
+    if (F.happy < 25) { C.famLow = (C.famLow || 0) + 1;
+      if (C.famLow === 3) mail({ from: F.type === 'solo' ? 'Home' : F.sp, ic: '🏡', subj: F.type === 'solo' ? 'The kids miss you' : 'We need you home more', body: `${F.type === 'solo' ? 'The sitter called again, and the kids asked if you’re coming to anything this month.' : `${F.sp} sat up waiting again last night.`} Getting home for dinner a couple nights a week (on your Home tab) would help.` });
+      if (C.famLow >= 3 && R() < 0.15) { C.trust = clamp((C.trust ?? 50) - 2, 0, 100); S.news.unshift(`😓 ${S.coach} is stretched thin. Stress at home is showing up at work.`); } }
+    else C.famLow = 0;
+  }
+  function famRep() { if (!famOn()) return 0; const h = fam().happy; return h >= 75 ? 2 : h < 30 ? -3 : 0; } // a steady home life reads well in interviews
+  function careerFamCard() {
+    const C = S.car; if (!C) return ''; const F = fam(); if (!famOn()) return `<div class="hint" style="margin-top:6px">${famLabel(F)}: long weeks don't bother anyone at home, so nobody makes you slow down.</div>`;
+    const h = Math.round(F.happy);
+    return `<div class="hint" style="margin-top:6px">${famLabel(F)}: ${h}/100 ${h >= 70 ? '😊' : h >= 45 ? '😐' : h >= 25 ? '😟' : '😢'}</div>${meter2(h)}
+      <button class="btn${C.home ? ' primary' : ''}" data-chome="1" style="width:100%;margin-top:6px;padding:7px">${C.home ? '🏡 Home for dinner twice a week: on' : '🏡 Get home for dinner twice a week'}</button>
+      <div class="hint">${C.home ? 'Your family recovers each week; your players develop a little slower and you have a little less of the head coach’s ear.' : C.role === 'OC' || C.role === 'DC' ? 'Coordinators live in the building during the season. It wears on the people at home.' : 'Position coaches get a little more breathing room than coordinators, but the season still wears on home.'}</div>`;
+  }
+  document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-chome]'); if (!b || !S || !S.car) return; S.car.home = !S.car.home; S.news.unshift(S.car.home ? `🏡 ${S.coach} is making it home for dinner a couple nights a week.` : `🏈 ${S.coach} is back to sleeping at the office.`); save(); render(); });
+  function careerMoveFam(from, to) { // assistants move more often, for less money: moves land harder than for a head coach
+    if (from === to || !famOn() || !S.prof || !S.prof.st) return; const F = fam(), d = stDist(stOf(to), S.prof.st), f0 = F.happy;
+    F.happy = clamp(F.happy + (d <= 0 ? 10 : d < 350 ? 2 : d < 900 ? -8 : -16) * famK() - (f0 < 35 && d >= 900 ? 6 : 0), 0, 100);
+    if (F.happy < f0 - 8) S.news.unshift(`📦 The move to ${to} is hard on ${famWho(F)}.`); else if (F.happy > f0 + 5) S.news.unshift(`🏡 ${famWho(F) === F.sp ? F.sp + ' is' : 'The kids are'} thrilled to be closer to home.`);
+  }
   function careerWeek(mg, res) {
-    if (!isCareer()) return; careerGameReport(mg, res); careerDrillWeek(); const f = S.car.focus, mine = S.roster.filter((p) => careerOwns(p.pos)), t = (careerR() - 65) / 300;
+    if (!isCareer()) return; try { careerLife(mg, res); } catch (e) { console.error(e); } careerGameReport(mg, res); careerDrillWeek(); const f = S.car.focus, mine = S.roster.filter((p) => careerOwns(p.pos)), t = (careerR() - 65) / 300;
     if (S.rec) S.rec.my = 0;
     for (const p of mine) {
       let ch = 0; if (f === 'tech') ch = 0.1 + t + (S.prof && S.prof.type === 'dev' ? 0.04 : 0); else if (f === 'young' && p.cls <= 2) ch = 0.14 + t;
-      if (ch && R() < ch && p.ovr < (p.pa ?? 99)) { p.ovr++; S.car.dev++; }
+      if (ch && R() < ch * (S.car.home ? 0.8 : 1) && p.ovr < (p.pa ?? 99)) { p.ovr++; S.car.dev++; }
       if (f === 'energy') p.m = clamp((p.m ?? 70) + 2, 5, 100);
     }
     if (f === 'install' && S.tac) { if (carSide() === 'off') S.tac.fo = Math.min(100, S.tac.fo + 8); else S.tac.fd = Math.min(100, S.tac.fd + 8); }
@@ -767,7 +794,7 @@
   const sideRank = (side) => { const L = Object.entries(S.teams).filter(([, T]) => T.w + T.l > 0).map(([n, T]) => [n, (side === 'off' ? T.pf : T.pa) / (T.w + T.l)]).sort((a, b) => side === 'off' ? b[1] - a[1] : a[1] - b[1]); const i = L.findIndex(([n]) => n === S.team); return i < 0 ? null : { rk: i + 1, v: L[i][1], n: L.length }; };
   function careerCard() {
     if (!isCareer()) return ''; const C = S.car;
-    return `<div class="gm" style="margin-bottom:8px"><b>🧗 ${esc(S.coach)}, ${esc(roleTxt())}</b><div class="hint">Working for head coach ${esc(C.hc)} · year ${C.yrs} at ${esc(S.team)} · your staff rating ${careerR()}</div><div class="hint" style="margin:4px 0 2px">⭐ Reputation: ${Math.round(C.rep)}/100 · ${C.rep >= 80 ? 'head coaching material' : C.rep >= 65 ? 'a rising name' : C.rep >= 50 ? 'getting noticed' : 'paying your dues'}</div>${meter2(C.rep)}</div>`;
+    return `<div class="gm" style="margin-bottom:8px"><b>🧗 ${esc(S.coach)}, ${esc(roleTxt())}</b>${careerFamCard()}<div class="hint">Working for head coach ${esc(C.hc)} · year ${C.yrs} at ${esc(S.team)} · your staff rating ${careerR()}</div><div class="hint" style="margin:4px 0 2px">⭐ Reputation: ${Math.round(C.rep)}/100 · ${C.rep >= 80 ? 'head coaching material' : C.rep >= 65 ? 'a rising name' : C.rep >= 50 ? 'getting noticed' : 'paying your dues'}</div>${meter2(C.rep)}</div>`;
   }
   function careerWeekUI() {
     const C = S.car, F = carFocus(), mine = S.roster.filter((p) => careerOwns(p.pos)).sort((a, b) => b.ovr - a.ovr), sr2 = carSide() && carSide() !== 'st' ? sideRank(carSide()) : null;
@@ -900,8 +927,9 @@
       return `<details class="sec" style="margin:0 0 6px"><summary class="hint">🔎 Look at the ${esc(t)} job</summary>${h}</details>`;
     } catch (e) { console.error(e); return ''; }
   }
-  function careerOffers(out) {
-    const C = S.car, rep = C.rep, myP = prestige(), T = Object.keys(S.teams).filter((t) => t !== S.team), out2 = [];
+  function careerOffers(out) { const L = careerOffers0(out); try { if (famOn() && fam().happy < 35 && S.prof && S.prof.st) for (const o of L) if (o.team !== S.team && stDist(stOf(o.team), S.prof.st) >= 900) o.why = (o.why ? o.why + '; ' : '') + `${famWho(fam())} ${fam().type === 'solo' ? 'are' : 'is'} against moving this far`; } catch (e) {} return L; }
+  function careerOffers0(out) {
+    const C = S.car, rep = C.rep + famRep(), myP = prestige(), T = Object.keys(S.teams).filter((t) => t !== S.team), out2 = [];
     const near = (lo, hi, f) => T.filter((t) => { const p = prestigeOf(t); return p >= lo && p <= hi && (!f || f(t)); });
     const take = (L, mk) => { if (L.length) { const t = pickOne(L); if (!out2.some((o) => o.team === t)) out2.push(mk(t)); } };
     const sideK = C.role === 'POS' ? (OFFG.includes(C.grp) ? 'OC' : 'DC') : C.role;
@@ -929,7 +957,7 @@
   const offerTxt = (o) => o.role === 'HC' ? `Head coach at ${o.team}` : o.role === 'POS' ? `${PGRP[o.grp]} coach at ${o.team}` : `${STAFF_ROLES[o.role]} at ${o.team}`;
   function careerMove(o) {
     const C = S.car, from = S.team;
-    if (o.team !== from) takeJob(o.team); // a promotion keeps your school and roster
+    if (o.team !== from) { takeJob(o.team); try { careerMoveFam(from, o.team); } catch (e) {} } // a promotion keeps your school and roster
     if (o.role === 'HC') { C.role = 'HC'; C.grp = null; initContract(); S.news[0] = `🎉 ${S.coach} is the new head coach at ${o.team}. From ${from}'s staff to running a program.`; mail({ from: adFrom(), ic: '🎉', subj: 'Welcome, head coach', body: `You earned this. The program is yours now: recruiting, the staff, the budget and every play call.`, cat: 'ad' }); return; }
     const hc0 = C.hc; C.role = o.role; C.grp = o.role === 'POS' ? o.grp : null; C.hc = o.team === from ? C.hc : (hcOf(o.team) || fakeName()); C.yrs = 0;
     if (C.hc !== hc0) { const bl = (C.bossLog || []).filter((x) => x.n === C.hc).sort((a, c) => (c.tr ?? 50) - (a.tr ?? 50))[0]; C.trust = bl ? Math.max(55, bl.tr ?? 60) : o.why ? 55 : 50; } // trust belongs to a boss C.focus = o.role === 'POS' ? 'tech' : 'plan';
@@ -1982,6 +2010,7 @@
     if (up && TM(up.t)) S.news.unshift(`📈 Experts expect a big jump at ${up.t} under its new head coach.`);
   }
   function newSeason() {
+    try { if (isCareer() && famOn()) { const F = fam(); F.happy = clamp(F.happy + 12, 0, 100); } } catch (e) {} // summer: the family gets you back for a while
     // player development
     for (const p of S.roster) { setupPlayer(p); const gain = (sr('PD') - 70) / 15 + profDev() + philDev(p) + (S.prog ? (S.prog.fac.weight - 3) * 0.25 : 0); /*DEVREAL*/ p.ovr = devOvr(p, gain); if (p.rsYr && p.cls > 1 && p.injYr !== S.year) { p.rsYr = 0; p.rs = false; } /* undo old upperclass auto-redshirts */ if (p.rsYr) p.rsYr = 0; else if (p.fresh) p.fresh = 0; else if (p.cls < 4) p.cls++; p.gp = 0; p.susp = 0; p.tamper = 0; p.m = clamp(Math.round((p.m ?? 70) * 0.6 + 70 * 0.4), 5, 100); p.inj = 0; p.injNote = ''; p.tr = false; }
     philTrain();
