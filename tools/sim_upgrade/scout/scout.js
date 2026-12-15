@@ -223,6 +223,26 @@ const NNISCOUT = (() => {
   };
   const boot = () => { if ($('setup')) home(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 50)); else setTimeout(boot, 50);
-  return { build, report, best, aced };
+  // a pop-up quiz (Dynasty weekly prep): done(score, total) when closed
+  function modal(t, n, done, intro) {
+    const qs = build(t, n); let i = 0, s = 0, ans = null; const w = document.createElement('div'); w.className = 'sc-modal'; document.body.appendChild(w);
+    const draw = () => {
+      const q = qs[i];
+      if (!q) { const f = s / qs.length, sc = load(), pr = sc[t]; if (!pr || f > pr.s / pr.n) { sc[t] = { s, n: qs.length, at: Date.now() }; store(sc); }
+        w.innerHTML = `<div class="sc-mbox"><div class="sc-done"><div class="sc-grade">${grade(f)}</div><b>${s}/${qs.length} on ${esc(t)}</b><div class="hint">${esc(intro && intro.done ? intro.done(s, qs.length) : '')}</div><button class="btn primary" data-mx="1" style="width:100%">✅ Back to the office</button></div></div>`; return; }
+      w.innerHTML = `<div class="sc-mbox"><div class="sc-q"><div class="sc-meta"><span>${esc(intro && intro.title || 'Scouting quiz')} · ${esc(q.cat)}</span><span>${i + 1}/${qs.length} · ${s} right</span></div><div class="sc-bar"><div style="width:${100 * i / qs.length}%"></div></div>
+        <b class="sc-qt">${esc(q.q)}</b>${q.opts.map((o, k) => `<button class="sc-opt${ans != null ? (k === q.a ? ' ok' : k === ans ? ' no' : '') : ''}" data-mo="${k}" ${ans != null ? 'disabled' : ''}>${esc(o)}</button>`).join('')}
+        ${ans != null ? `<div class="sc-why">${ans === q.a ? '✅ Right.' : '❌ Not quite.'} ${esc(q.why)}</div><button class="btn primary" data-mn="1" style="width:100%">${i + 1 < qs.length ? 'Next ➡️' : 'Finish'}</button>` : '<button class="btn" data-mx="0" style="width:100%;opacity:.7">✕ Skip the rest</button>'}</div></div>`;
+    };
+    w.addEventListener('click', (e) => {
+      const o = e.target.closest('[data-mo]'), nx = e.target.closest('[data-mn]'), x = e.target.closest('[data-mx]');
+      if (o && ans == null) { ans = +o.dataset.mo; if (ans === qs[i].a) s++; draw(); }
+      else if (nx) { i++; ans = null; draw(); }
+      else if (x) { if (x.dataset.mx === '0') i = qs.length; if (i < qs.length) { draw(); return; } w.remove(); try { done && done(s, qs.length); } catch (err) { console.error(err); } }
+      else if (e.target === w) { /* stay open */ }
+    });
+    draw(); return w;
+  }
+  return { build, report, best, aced, modal };
 })();
 /*/SCOUT*/
