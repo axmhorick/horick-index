@@ -174,6 +174,46 @@
     const pr = realPreset(S.team); S.realHC = { n: S.coach, team: S.team }; Object.assign(phil(), pr.ph);
     S.news.unshift(`📋 ${S.coach} keeps doing it his way: ${pr.txt}.`);
   }
+  // ---- 🔎 game-week prep: a film quiz on this week's opponent; your score sets a small game-plan edge ----
+  const prepOpp = () => { const mg = currentGames().find((g) => g.a === S.team || g.h === S.team); if (!mg || mg.res) return null; const o = mg.h === S.team ? mg.a : mg.h; return D.teams[o] && isFbs(o) ? o : null; };
+  const prepKey = (o) => `${S.year}|${S.phase}|${S.wi}|${S.post && S.post.rounds ? S.post.rounds.length : 0}|${o}`;
+  function prepAdj() { const o = S && S.prep && S.phase !== 'offseason' ? prepOpp() : null; if (!o || S.prep.k !== prepKey(o)) return 0; return clamp((S.prep.s / S.prep.n - 0.5) * 2, 0, 1); }
+  function prepCard() {
+    if (typeof NNISCOUT !== 'object' || !NNISCOUT.modal || isCareer() && !['OC', 'DC'].includes(S.car.role)) return ''; const o = prepOpp(); if (!o) return '';
+    const P = S.prep && S.prep.k === prepKey(o) ? S.prep : null, b = NNISCOUT.best(o);
+    return `<div class="dp-card" style="padding:10px 12px"><b>🔎 Game-week prep: ${esc(o)}</b><p class="hint" style="margin:4px 0">${P ? `✅ Your staff scored ${P.s}/${P.n} on ${esc(o)}'s film: <b>+${prepAdj().toFixed(1)}</b> game-plan edge for this game.` : `Study ${esc(o)}'s scheme and tendencies in an 8-question film quiz. Your score sets your staff's game-plan edge for this game (up to +1 point). Based on this season's film${S.year > Y.year ? ' and charting' : ''}.`}${b ? ` Best ever on ${esc(o)}: ${b.s}/${b.n}.` : ''}</p>${P ? '' : `<button class="btn primary" data-prepq="${esc(o)}" style="width:100%">🧠 Take the prep quiz</button>`}</div>`;
+  }
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('[data-prepq]'); if (!b || !S || typeof NNISCOUT !== 'object') return; const o = b.dataset.prepq, k = prepKey(o);
+    NNISCOUT.modal(o, 8, (sc, n) => { S.prep = { k, s: sc, n }; S.news.unshift(`🔎 Film study on ${o}: ${sc}/${n}. ${prepAdj() > 0 ? `+${prepAdj().toFixed(1)} game-plan edge this week.` : 'No edge from it this week.'}`); save(); render(); },
+      { title: `Game-week prep: ${o}`, done: (sc, n) => { const f = clamp((sc / n - 0.5) * 2, 0, 1); return f > 0 ? `Your staff takes a +${f.toFixed(1)} game-plan edge into the ${o} game.` : 'Not enough to build an edge this week. Watch more film next time.'; } });
+  });
+  // ---- 🪞 season self-scout: what opponents see on your film (filled in by the games you call) ----
+  function ssCard() {
+    const X = S.ss; if (!X || !Object.keys(X.o || {}).length) return `<details class="sec"><summary>🪞 Self-scout: what opponents see on your film</summary><p class="hint">Call games yourself and this fills in: how often you run in each situation, how often you blitz or play two-deep, and where you've become predictable. Opponents' staffs study it: if you run 70%+ in a situation, they'll be waiting for it.</p></details>`;
+    const BKL = { e: '1st & 10 / 2nd & medium', l: '2nd & long', s: 'Short yardage', m: '3rd & medium', L: '3rd & long', rz: 'Red zone' };
+    const row = (b, n, p, lab, flag) => `<div class="ss-row"><span>${BKL[b]} <span class="hint">${n} plays</span></span><span>${Math.round(p * 100)}% ${lab}${flag ? ' 🚨' : ''}</span><div class="ss-bar"><i style="width:${Math.round(p * 100)}%;background:${flag ? '#ff6b6b' : 'var(--accent)'}"></i></div></div>`;
+    const O = Object.keys(BKL).filter((b) => X.o[b] && X.o[b].n).map((b) => { const x = X.o[b], p = x.r / x.n; return row(b, x.n, p, 'run', x.n >= 15 && (p >= 0.68 || p <= 0.32)); }).join('');
+    const Dd = Object.keys(BKL).filter((b) => X.d[b] && X.d[b].n).map((b) => { const x = X.d[b], p = x.bl / x.n; return row(b, x.n, p, 'blitz', x.n >= 15 && p >= 0.45); }).join('');
+    const flags = Object.keys(BKL).filter((b) => X.o[b] && X.o[b].n >= 15 && (X.o[b].r / X.o[b].n >= 0.68 || X.o[b].r / X.o[b].n <= 0.32));
+    return `<details class="sec" open><summary>🪞 Self-scout: what opponents see on your film</summary><p class="hint">${flags.length ? `🚨 You're predictable on ${flags.map((b) => BKL[b].toLowerCase()).join(', ')}. Opponents key on it: calling your tendency there costs a little, breaking it catches them guessing.` : 'You’re balanced enough that opponents can’t key on anything yet.'} Last season's film still counts, half as much.</p><div class="h3">Your offense</div>${O || '<p class="hint">—</p>'}<div class="h3">Your defense</div>${Dd || '<p class="hint">—</p>'}</details>`;
+  }
+  // ---- 🌳 coaching tree: assistants who become head coaches, their records and titles ----
+  const treeRole = (x) => (x.grp ? PGRP[x.grp].toLowerCase() + ' coach' : (STAFF_ROLES[x.role] || 'assistant').toLowerCase());
+  function treeSeason(champ) {
+    for (const x of S.tree || []) { if (!x.hc) continue; const T = TM(x.hc); if (!T || hcOf(x.hc) !== x.n) continue; x.rec = x.rec || []; if (x.rec.some((r) => r.y === S.year)) continue;
+      x.rec.push({ y: S.year, t: x.hc, w: T.w, l: T.l, c: champ === x.hc ? 1 : 0 }); if (champ === x.hc) S.news.unshift(`🌳🏆 Your former ${treeRole(x)} ${x.n} wins the national title at ${x.hc}!`); }
+  }
+  function treeFired(t, n) { for (const x of S.tree || []) if (x.hc === t && x.n === n) { x.hc = null; x.job = `let go by ${t}`; x.out = S.year; S.news.unshift(`🌳 Your former ${treeRole(x)} ${n} was let go at ${t}${/\.$/.test(t) ? '' : '.'}`); } }
+  function treeMove(n, to) { for (const x of S.tree || []) if (x.n === n && x.hc) { x.hc = to; x.job = to; S.news.unshift(`🌳 Your former ${treeRole(x)} ${n} moves up to the head job at ${to}${/\.$/.test(to) ? '' : '.'}`); } }
+  function treeUI() {
+    const L = S.tree || []; if (!L.length) return '';
+    const tot = (x) => (x.rec || []).reduce((a, r) => ({ w: a.w + r.w, l: a.l + r.l, c: a.c + r.c }), { w: 0, l: 0, c: 0 });
+    const all = L.map(tot).reduce((a, b) => ({ w: a.w + b.w, l: a.l + b.l, c: a.c + b.c }), { w: 0, l: 0, c: 0 }), hcs = L.filter((x) => (x.rec || []).length || x.hc).length;
+    const rows = L.slice().sort((a, b) => tot(b).w - tot(a).w || (b.hc ? 1 : 0) - (a.hc ? 1 : 0)).map((x) => { const t = tot(x), now = x.hc ? `🧢 Head coach, ${esc(x.hc)}${TM(x.hc) && TM(x.hc).w + TM(x.hc).l ? ' (' + recStr(x.hc) + ' this season)' : ''}` : esc(x.job || '');
+      return `<div class="pl" style="display:block;padding:6px 0"><b>${esc(x.n)}</b> <span class="hint">your ${esc(treeRole(x))} until ${x.y}</span><div class="hint">${now}${(x.rec || []).length ? ` · as a head coach ${t.w}-${t.l} over ${x.rec.length} season${x.rec.length > 1 ? 's' : ''}${t.c ? ` · 🏆×${t.c}` : ''}` : ''}</div></div>`; }).join('');
+    return `<details class="sec" open><summary>🌳 Your coaching tree · ${L.length} branch${L.length > 1 ? 'es' : ''}</summary><p class="hint">${hcs} became head coaches · ${all.w}-${all.l} as head coaches${all.c ? ` · ${all.c} national title${all.c > 1 ? 's' : ''}` : ''}. Good assistants get hired away after winning seasons; former assistants sometimes come home (look for 🌳 on the staff market).</p>${rows}</details>`;
+  }
   function newDynasty(team, coach) {
     nextId = 1;
     const teams = {};
@@ -1657,6 +1697,7 @@
     save();
   }
   function endSeason() {
+    try { treeSeason(S.post && S.post.champion); } catch (e) { console.error(e); }
     const T = TM(S.team), P = S.post, inField = P.field.includes(S.team), champ = P.champion === S.team, conf = P.champs.includes(S.team);
     let result = champ ? '🏆 National champions' : inField ? `Playoff (${P.seed[S.team]} seed)` : P.bowl ? `${P.bowl.label.replace('🏈 ', '')}: ${(P.bowl.res[1] > P.bowl.res[0]) ? 'won' : 'lost'}` : 'No bowl';
     if (inField && !champ) { const lost = P.rounds.find((r) => r.games.some((g) => (g.a === S.team || g.h === S.team) && ((g.h === S.team) ? g.res[1] < g.res[0] : g.res[0] < g.res[1]))); if (lost) result = `Playoff: lost in the ${lost.name.replace('Playoff ', '').toLowerCase()}`; }
@@ -1922,6 +1963,9 @@
     /*PARITY*/ parityYear();
     // your program: the coaching staff level moves with the roster; ratings come from the depth chart
     const me = TM(S.team); const st = myStrength(true); const r0 = st.off - st.def, pull = 0.15 * (me.base - r0) / 2; me.off = st.off + pull; me.def = st.def - pull; { const rr = me.off - me.def, ex = rr > 27 ? (rr - 27) * 0.4 : rr < -24 ? (rr + 24) * 0.4 : 0; me.off -= ex / 2; me.def += ex / 2; } /* diminishing returns at the extremes, for you too */
+    { if (me.b0 == null) me.b0 = me.base; const yrs = clamp((S.year - Y.year) / 8, 0, 1), s2 = (x) => x > 24 ? 24 + (x - 24) * 0.35 : x < -21 ? -21 + (x - 21 * -1) * 0.35 : x, anc = me.b0 + (s2(me.b0) - me.b0) * yrs;
+      let d = me.w >= 13 ? -1.6 : me.w >= 11 ? -0.8 : me.w <= 2 && me.w + me.l ? 0.8 : 0; const rr = me.off - me.def + d, hi = anc + 8; if (rr > hi) d -= (rr - hi) * 0.5; me.off += d / 2; me.def -= d / 2;
+      me.base = clamp(me.base + 0.14 * (me.off - me.def - me.base) + 0.10 * (anc - me.base), anc - 10, anc + 10); } /*BAL2*/
     for (const T of Object.values(S.teams)) { T.w = T.l = T.cw = T.cl = T.pf = T.pa = 0; }
     S.classPts = null; S.boxes = {}; S.boxN = 0; S.lure = null; S.apPrev = null; apCache = null; if (S.contract) { S.contract.yrs = Math.max(0, S.contract.yrs - 1); if (!S.contract.yrs) { S.contract.yrs = 2; S.news.unshift('📝 Your contract ran out; the AD renewed it for two years.'); } } S.year++; S.wi = 0; S.phase = 'regular'; S.post = null; S.offseason = null; S.review = null;
     if (S.prof) { const y0 = S.prof.ageY || S.year - 1; if (S.year > y0) { S.prof.age += S.year - y0; S.prof.ageY = S.year; if (S.prof.age % 10 === 0) S.news.unshift(`🎂 ${S.coach} turns ${S.prof.age}.`); if (S.prof.age >= 67 && !S.prof.retHint) { S.prof.retHint = 1; S.news.unshift(`🎣 At ${S.prof.age}, folks are asking ${S.coach} how much longer he'll coach.`); } } }
@@ -2017,12 +2061,12 @@
   }
   function teamMorale() { const L = S.roster.slice().sort((a, b) => b.ovr - a.ovr).slice(0, 44); return L.length ? L.reduce((t, p) => t + (p.m ?? 70), 0) / L.length : 70; }
   function myHomeGame() { if (S.phase !== 'regular' && !S.post) return null; const g = (currentGames() || []).find((x) => x.a === S.team || x.h === S.team); return g && g.h === S.team && !g.n ? g : null; }
-  function progAdj() { const a = progAdj0(), w = wkAdj() + chemAdj(); return { off: a.off + w, def: a.def - w }; }
+  function progAdj() { const a = progAdj0(), w = wkAdj() + chemAdj() + prepAdj(); return { off: a.off + w, def: a.def - w }; }
   function progAdj0() { // points this week's preparation, staff, morale, fatigue and home crowd add to your team
     if (!S.prog) return { off: 0, def: 0 };
-    const P = S.prog, prep = { full: 1.0, balanced: 0.5, walk: 0 }[P.prac.int] + (P.prac.focus === 'scout' ? 0.6 : P.prac.focus === 'young' ? -0.3 : 0);
+    const P = S.prog, prep = { full: 1.0, balanced: 0.5, walk: 0 }[P.prac.int] + (P.prac.focus === 'scout' ? 0.6 : P.prac.focus === 'young' ? -0.3 : 0) - 0.8; /*BAL1*/ const T0 = TM(S.team), pr0 = clamp(50 + (T0.off - T0.def) * 0.6 + T0.base * 0.5 + T0.w * 1.5 + (P4.has(confOf(S.team)) ? 8 : 0) + clamp((nilOf(S.team) - 20) * 0.3, -6, 9), 15, 100), sl0 = 66 + (pr0 - 50) * 0.35; // what this program's staff normally rates
     const common = (prep + (teamMorale() - 65) / 15 - P.fat / 20 + (myHomeGame() ? (P.fac.stadium - 3) * 0.3 : 0) + bowlPrep() - stPracCost()) / 2;
-    const t = tacAdj(), lp = S.lure && S.lure.now ? 2 : 0; const ca = careerAdj(); return { off: (sr('OC') - 70) / 8 + common + t.off - lp + ca.off, def: -(sr('DC') - 70) / 8 - common + t.def + lp - ca.def }; // an interim coach costs you
+    const t = tacAdj(), lp = S.lure && S.lure.now ? 2 : 0; const ca = careerAdj(); return { off: (sr('OC') - sl0) / 8 + common + t.off - lp + ca.off, def: -(sr('DC') - sl0) / 8 - common + t.def + lp - ca.def }; // an interim coach costs you
   }
   const injMult = () => (!S.prog ? 1 : ({ full: 1.6, balanced: 1, walk: 0.6 })[S.prog.prac.int] * (1 - (sr('SC') - 70) / 100) * (1 - 0.06 * (S.prog.fac.weight - 1)) * (1 + S.prog.fat / 100));
   const starterIds = () => { const d = depth(); return new Set(SLOTS.map((s) => d[s].st).filter(Boolean).map((p) => p.id)); };
@@ -2135,14 +2179,15 @@
     const open = [];
     for (const t of teams) { const I = info(t), T = TM(t); if (!I.n) continue; const pr = prestigeOf(t), expW = 4 + pr / 100 * 6, ten = yr - I.since;
       let pf = (T.w >= expW ? 0.004 : 0.01) + Math.max(0, expW - T.w - 0.5) * 0.06 + (T.w <= 3 ? 0.15 : 0) + (pr >= 75 && T.w <= 7 ? 0.08 : 0); if (ten <= 1) pf *= 0.3; else if (ten === 2) pf *= 0.6;
-      if (R() < Math.min(0.75, pf)) { open.push(t); log.push({ t, k: 'fired', old: I.n, rec: `${T.w}-${T.l}` }); continue; }
+      if (R() < Math.min(0.75, pf)) { open.push(t); log.push({ t, k: 'fired', old: I.n, rec: `${T.w}-${T.l}` }); treeFired(t, I.n); continue; }
       if (ten >= 8 && R() < 0.05) { open.push(t); log.push({ t, k: 'retired', old: I.n, rec: `${T.w}-${T.l}` }); }
     }
     const used = new Set(open), takenN = new Set(Object.values(S.hcx).map((x) => x.n)); let guard = 0;
     while (open.length && guard++ < 80) {
       open.sort((a, b) => prestigeOf(b) - prestigeOf(a)); const o = open.shift(), po = prestigeOf(o);
       const hot = teams.filter((c) => !used.has(c) && prestigeOf(c) < po - 8 && TM(c).w >= 9 && yr - info(c).since >= 1).sort((a, b) => TM(b).w - TM(a).w || prestigeOf(b) - prestigeOf(a));
-      if (hot.length && R() < 0.55) { const c = hot[0], I = info(c); used.add(c); S.hcx[o] = { n: I.n, since: yr + 1, from: c }; takenN.add(I.n); open.push(c); log.push({ t: o, k: 'hired', n: I.n, from: `head coach at ${c}` }); log.push({ t: c, k: 'left', old: I.n, to: o }); continue; }
+      if (hot.length && R() < 0.55) { const c = hot[0], I = info(c); used.add(c); S.hcx[o] = { n: I.n, since: yr + 1, from: c }; takenN.add(I.n); open.push(c); log.push({ t: o, k: 'hired', n: I.n, from: `head coach at ${c}` }); log.push({ t: c, k: 'left', old: I.n, to: o }); treeMove(I.n, o); continue; }
+      { const tc = (S.tree || []).filter((x) => !x.hc && !x.out && !takenN.has(x.n) && yr - x.y >= (x.grp ? 3 : 1) && (x.r || 70) >= 74 && (!x.grp || po < 62)); if (tc.length && R() < 0.08) { const x = pickOne(tc); x.hc = o; x.job = o; takenN.add(x.n); S.hcx[o] = { n: x.n, since: yr + 1, from: 'tree' }; log.push({ t: o, k: 'hired', n: x.n, from: `${treeRole(x)} under ${S.coach}` }); S.news.unshift(`🌳 Your former ${treeRole(x)} ${x.n} is the new head coach at ${o}!`); continue; } }
       const isCo = (x) => /coordinator/i.test(x[1] || '') && / /.test(x[0] || '') && !takenN.has(x[0]);
       const pool = Object.keys(S.teams).filter((t) => t !== o && prestigeOf(t) >= po - 5 && RS[t] && RS[t].st && RS[t].st.some(isCo));
       const src = pool.length ? pickOne(pool) : null, e = src ? RS[src].st.find(isCo) : null;
@@ -2167,7 +2212,7 @@
     for (const [k, c] of Object.entries(S.prog.staff)) {
       if (!c || c.me) continue; c.yrs++; c.r = clamp(c.r + (R() < 0.5 ? 1 : 0), 45, 97);
       const pr = c.r >= 78 ? (c.r - 76) / 40 + (T.w >= 10 ? 0.12 : 0) : 0;
-      if (R() < pr * loyF(c)) { const job = pickOne(Object.keys(S.teams).filter((t) => t !== S.team)); out.push(`${STAFF_ROLES[k]} ${c.n} left to become the head coach at ${job}.`); treeAdd(c.n, k, job, c.r); S.prog.staff[k] = null; continue; }
+      if (R() < pr * loyF(c)) { const mp = prestige(), jl = Object.keys(S.teams).filter((t) => t !== S.team && TM(t) && prestigeOf(t) <= mp - 5 && !(S.hcx && S.hcx[t] && S.hcx[t].since > S.year - 2)), job = pickOne(jl.length ? jl : Object.keys(S.teams).filter((t) => t !== S.team)); out.push(`${STAFF_ROLES[k]} ${c.n} left to become the head coach at ${job}.`); treeAdd(c.n, k, job, c.r); { S.hcx = S.hcx || {}; S.hcx[job] = { n: c.n, since: S.year + 1, from: S.team, tree: 1 }; const x = S.tree.find((q) => q.n === c.n); if (x) x.hc = job; } S.prog.staff[k] = null; continue; }
       const lat = 0.1 + (T.w <= 4 ? 0.12 : 0) + (c.yrs >= 4 ? 0.05 : 0) + (c.r >= 70 && T.w >= 9 ? 0.06 : 0);
       if (R() < lat * loyF(c)) { const up = pickOne(Object.keys(S.teams).filter((t) => t !== S.team && prestigeOf(t) >= prestige() - 10)); const why = c.yrs >= 10 && R() < 0.35 ? `${STAFF_ROLES[k]} ${c.n} retired.` : `${STAFF_ROLES[k]} ${c.n} left for the same job at ${up}.`; out.push(why); S.prog.staff[k] = null; }
     }
@@ -3105,7 +3150,7 @@
     if (S.retired && S.retired.length) h += `<details class="sec"><summary>👕 Retired numbers</summary>${S.retired.map((x) => `<div class="pl">No. ${esc(x.num || '?')} · ${esc(x.pos)} ${esc(x.n)} <span class="hint">${esc(x.t)}, ${x.y} · ${esc(x.why)}</span></div>`).join('')}</details>`;
     if (S.nfl && S.nfl.length) h += `<details class="sec"><summary>🏈 Sent to the NFL (${S.nfl.length})</summary>${S.nfl.slice().reverse().map((x) => `<div class="pl">${x.y}: ${esc(x.pos)} ${esc(x.n)} <span class="hint">${esc(x.from)} · ${rdTxt(x.rd)}, pick ${x.pick}</span><span class="o">${esc(x.team)}</span></div>`).join('')}</details>`;
     if (S.riv && Object.keys(S.riv).length) h += `<details class="sec"><summary>⚔️ Rivalry records</summary>${Object.entries(S.riv).map(([t, x]) => `<div class="pl">${x.e} ${esc(x.n)} vs ${esc(t)}<span class="o">${x.w}-${x.l}</span></div>`).join('')}</details>`;
-    if (S.tree && S.tree.length) h += `<details class="sec"><summary>🌳 Your coaching tree</summary>${S.tree.map((x) => `<div class="pl">${esc(x.n)} <span class="hint">your ${x.grp ? esc(PGRP[x.grp].toLowerCase()) + ' coach' : esc(STAFF_ROLES[x.role].toLowerCase())} until ${x.y}</span><span class="o">${esc(x.job)}${TM(x.job) ? ' ' + recStr(x.job) : ''}</span></div>`).join('')}</details>`;
+    h += treeUI();
     if (S.contract) h += `<details class="sec"><summary>📝 Your contract</summary><div class="pl">Salary<span class="o">${money(S.contract.sal)} a year</span></div><div class="pl">Years left<span class="o">${S.contract.yrs}</span></div><div class="pl">Buyout<span class="o">${money(buyout())}</span></div><p class="hint">Win big and your AD offers extensions; bigger programs call when you're winning (and pay your buyout).</p></details>`;
     return h;
   }
@@ -3845,6 +3890,10 @@
     } catch (e) { console.error(e); }
   }
   function startOffseason() {
+    try { const T = TM(S.team), g5 = !P4.has(confOf(S.team)), w = T ? T.w : 0; let n = w >= 13 ? 2 : w >= 11 ? 1 : 0; if (g5 && w >= 10) n += 1; if (isAcad(S.team)) n = Math.max(0, n - 1);
+      if (n && !(S.poachY === S.year)) { S.poachY = S.year; const pool = S.roster.filter((p) => p.cls <= 3 && !p.inj && p.pos !== 'K' && p.pos !== 'P' && p.ovr >= 70).sort((a, b) => b.ovr - a.ovr).slice(0, 8), out = [];
+        for (let i = 0; i < n && pool.length; i++) { const p = pool.splice(Math.floor(R() * Math.min(4, pool.length)), 1)[0]; S.roster = S.roster.filter((q) => q !== p); out.push(`${p.pos} ${p.n} (${p.ovr})`); }
+        if (out.length) S.news.unshift(`🛫 Winning has a price: ${g5 ? 'power-conference programs' : 'other contenders'} lured ${out.join(', ')} away in the portal.`); } } catch (e) { console.error(e); }
     try { const gone = S.roster.filter((p) => p.portalEarly === S.year); if (gone.length) { S.roster = S.roster.filter((p) => p.portalEarly !== S.year); S.news.unshift(`👋 ${gone.length} player${gone.length > 1 ? 's' : ''} who entered the portal during bowl season ${gone.length > 1 ? 'are' : 'is'} gone: ${gone.slice(0, 4).map((p) => p.n).join(', ')}.`); } } catch (e) { console.error(e); }
     return startOffseason0.apply(this, arguments);
   }
@@ -3858,7 +3907,7 @@
       <div class="dp-row">🧑‍💼 <b>General manager</b>: ${gm ? `${esc(gm.n)} (${gm.r})` : '<i>vacant</i>'}<div class="hint">Runs the transfer portal and NIL negotiations: better odds of landing targets.${gm ? ` <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-gma ${S.gmAuto ? 'checked' : ''}> Let the GM pick portal targets when I don't</label>` : ''}</div></div>
       <p class="hint">Hire both in Program → Staff (they're on the coaching market like any coordinator).</p></details>`;
   }
-  function dynProCards() { let h = ''; for (const f of [projCard, lrCard, rsCard, plannerCard, officeStaffCard]) { try { h += f(); } catch (e) { console.error(e); } } return h; }
+  function dynProCards() { let h = ''; for (const f of [prepCard, projCard, lrCard, rsCard, plannerCard, officeStaffCard]) { try { h += f(); } catch (e) { console.error(e); } } return h; }
   function dynProWeek(mg) { try { lrWeek(mg); } catch (e) { console.error(e); } }
 
   document.addEventListener('click', (ev) => {
@@ -4098,7 +4147,7 @@
     }
     return h + '</div>';
   }
-  function tacticsTab() { return tacticsTab0() + (stCanEdit() ? stPanel() : ''); }
+  function tacticsTab() { return tacticsTab0() + (stCanEdit() ? stPanel() : '') + ssCard(); }
   function tacticsTab0() {
     if (!S.tac) initTac(); const st = starterIds();
     const fitCount = (off) => { const L = S.roster.filter((p) => st.has(p.id) && OFFP.has(p.pos) === off && p.pos !== 'K' && p.pos !== 'P'); const good = L.filter((p) => fitPts(p) >= 0.6).length, bad = L.filter((p) => fitPts(p) <= -0.6).length; return `${good} of ${L.length} starters fit well, ${bad} awkwardly`; };
