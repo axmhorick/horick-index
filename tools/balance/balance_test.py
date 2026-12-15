@@ -15,6 +15,9 @@ Checks (per run, thresholds below):
   top_drift        the average rating of the top 5 teams moves no more than 4 points from season 1
   bottom_drift     the average of the bottom 10 moves no more than 4 points
   roster           the user's roster stays between 85 and 105 players
+  player_ratings   the user's top-22 players' average rises no more than 3 points from season 1 (last 10 seasons'
+                   average), and no season has more than 22 players rated 90+ or 6 rated 95+ (Dec 15: rating inflation;
+                   real elite programs carry ~4-6 future first- or second-rounders and ~15-20 future draft picks)
   save_size        the save stays under 4.5 MB of JSON (browser storage limits)
   errors           no page errors
 """
@@ -22,16 +25,17 @@ import argparse, asyncio, json, os, statistics as st, sys, time
 from playwright.async_api import async_playwright
 
 LIM = dict(top_share=0.30, champ_per_season=1 / 5, user_share=0.35, sd_drift=0.20, top_drift=4.0, bot_drift=4.0,
-           roster=(85, 105), save_mb=4.5, user_win=0.85)
+           roster=(85, 105), save_mb=4.5, user_win=0.85, top22_drift=3.0, n90=22, n95=6)
 STAT_JS = """() => { const S = NNIDynasty.state(); const fbs = Object.entries(S.teams).filter(([n, T]) => T.base > -30);
   const rs = fbs.map(([n, T]) => T.off - T.def).sort((a, b) => b - a); const m = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   const sd = (a) => { const u = m(a); return Math.sqrt(m(a.map((x) => (x - u) ** 2))); };
   return { top5: m(rs.slice(0, 5)), bot10: m(rs.slice(-10)), sd: sd(rs) }; }"""
 SEASON_JS = """() => { const N = NNIDynasty, S = N.state(); let k = 0;
-  while (['regular', 'ccg', 'playoff', 'bowls'].includes(S.phase) && k++ < 80) N.advance();
+  while (['regular', 'ccg', 'playoff', 'bowls'].includes(S.phase) && k++ < 80) { if (N.staffRec) N.staffRec(); N.advance(); } // the staff works the recruiting board every week
   const T = S.teams[S.team]; const champ = (S.review && S.review.champion) || '';
   const top10 = Object.entries(S.teams).sort((a, b) => (b[1].off - b[1].def) - (a[1].off - a[1].def)).slice(0, 10).map((x) => x[0]);
-  const out = { yr: S.year, w: T.w, l: T.l, champ, top10, roster: S.roster.length, save: JSON.stringify(S).length };
+  const top22 = S.roster.map((p) => p.ovr).sort((a, b) => b - a).slice(0, 22);
+  const out = { yr: S.year, w: T.w, l: T.l, champ, top10, roster: S.roster.length, save: JSON.stringify(S).length, t22: top22.reduce((a, b) => a + b, 0) / 22, n90: S.roster.filter((p) => p.ovr >= 90).length, n95: S.roster.filter((p) => p.ovr >= 95).length };
   try { if (S.phase === 'review') N.startOffseason(); if (S.offseason) { N.resolvePortal(); N.resolveRecruiting(); } N.newSeason(); }
   catch (e) { out.err = String(e) + ' @' + S.phase; }
   return out; }"""
@@ -69,6 +73,8 @@ def grade(team, first, rows, errs):
         'user_wins': ((sum(r['w'] for r in rows) / max(1, sum(r['w'] + r['l'] for r in rows))) <= LIM['user_win'],
                       f"user team won {100 * sum(r['w'] for r in rows) / max(1, sum(r['w'] + r['l'] for r in rows)):.0f}% of games"),
         'roster': (all(LIM['roster'][0] <= r['roster'] <= LIM['roster'][1] for r in rows), f"roster {min(r['roster'] for r in rows)}-{max(r['roster'] for r in rows)}"),
+        'player_ratings': (st.mean(r['t22'] for r in last) - rows[0]['t22'] <= LIM['top22_drift'] and max(r['n90'] for r in rows) <= LIM['n90'] and max(r['n95'] for r in rows) <= LIM['n95'],
+                           f"top-22 avg {rows[0]['t22']:.1f} -> {st.mean(r['t22'] for r in last):.1f}; most 90+ in a season {max(r['n90'] for r in rows)}, most 95+ {max(r['n95'] for r in rows)}"),
         'save_size': (max(r['save'] for r in rows) / 1e6 <= LIM['save_mb'], f"largest save {max(r['save'] for r in rows) / 1e6:.2f} MB"),
         'errors': (not errs and n > 0, f"{len(errs)} errors" + (': ' + errs[0] if errs else '')),
     }
