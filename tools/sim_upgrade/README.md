@@ -41,3 +41,4 @@ All are safe to re-run.
 - sim_patch_warm.py: spouses like warmer climates; moves to warmer/colder states change family happiness; job lists show it
 - sim_patch_desk.py: weekly decision desk, recruit dealbreakers, POY campaigns + award payoffs (recruits, draft), breakouts/record chases/senior day/walk-on scholarships, rivalry recruit battles
 - sim_patch_sanjuan.py: San Juan Bowl city fixed (San Juan, PR)
+- sim_patch_playbook.py: call sheet tailored to each offense's system (concept names by situation, bread & butter group, playbook call, opponent's playbook on defense)
