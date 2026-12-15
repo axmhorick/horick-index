@@ -145,7 +145,7 @@
   function migrateOld() { // the single save from before slots existed becomes slot one
     try { const old = localStorage.getItem(KEY); if (!old) return; const st = JSON.parse(old); localStorage.removeItem(KEY); const keep = S; S = st; curId = null; save(); S = keep; curId = null; } catch (e) {}
   }
-  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf(); } if (S.phase === 'regular' && S.fill12 !== S.year) { try { fill12(S.sched, S.wi + 1); markConf(); } catch (e) { console.error(e); } S.fill12 = S.year; } // a season in progress: top up future weeks
+  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; try { fixRealTransfers(); } catch (e) { console.error(e); } if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf(); } if (S.phase === 'regular' && S.fill12 !== S.year) { try { fill12(S.sched, S.wi + 1); markConf(); } catch (e) { console.error(e); } S.fill12 = S.year; } // a season in progress: top up future weeks
     curId = id; nextId = Math.max(1, S.nextId || 0, ...S.roster.map((p) => p.id + 1)); tab = 'home'; view = null; offTab = 'off'; return true; }
   function backup(id) {
     const st = id === curId && S ? S : loadSlot(id); if (!st) return;
@@ -1735,7 +1735,7 @@
     for (const p of keep.slice()) { if (p.cls > 3) continue; const risk = (0.02 + Math.max(0, 60 - (p.m ?? 70)) / 120 + (p.tamper ? 0.25 : 0) + (p.promiseBroken ? 0.3 : 0) + (p.sad === S.year ? 0.25 : 0) + (!starters.has(p.id) && p.ovr >= 70 ? 0.05 : 0)) * (isAcad(S.team) ? 0.35 : 1 - Math.min(0.5, nilOf(S.team) / 100)) * (p.per ? (0.7 + p.per.amb / 30) * (1.25 - p.per.loy / 40) : 1); if (R() < risk) { gone.push({ p, why: p.m < 45 ? 'unhappy: entered the transfer portal' : p.tamper ? 'left for a bigger NIL offer' : 'entered the transfer portal' }); S.roster = S.roster.filter((x) => x !== p); } }
     const don = seasonDonations(); const staffMove = staffCarousel();
     const pr = prestige(), base = teamBaseOvr((rating(S.team) + TM(S.team).base) / 2);
-    const portal = []; for (let i = 0; i < 24; i++) { const g = pickOne(FIELD); const rp = i < 18 ? realTransfer(g) : null; const c = rp ? rp.c : 2 + Math.floor(R() * 2); portal.push(mkPlayer(rp ? rp.n : fakeName(), g, c, clamp(base - 4 + gauss() * 6 + (R() < 0.2 ? 8 : 0), 60, 94), { tr: true, from: rp ? rp.t : '', h: rp ? rp.h : undefined, w: rp ? rp.w : undefined, num: rp ? String(rp.num || '') : undefined, rl: rp ? 1 : 0 })); }
+    const portal = []; for (let i = 0; i < 24; i++) { const g = pickOne(FIELD); const rp = i < 18 ? realTransfer(g) : null; const c = rp ? rp.c : 2 + Math.floor(R() * 2); portal.push(mkPlayer(rp ? rp.n : fakeName(), g, c, rp ? realTransferOvr(rp) : clamp(base - 4 + gauss() * 6 + (R() < 0.2 ? 8 : 0), 60, 94), { tr: true, from: rp ? rp.t : '', trSrc: rp ? { t: rp.t, role: rp.role, c0: rp.cls0 } : undefined, h: rp ? rp.h : undefined, w: rp ? rp.w : undefined, num: rp ? String(rp.num || '') : undefined, rl: rp ? 1 : 0 })); }
     addBids(portal);
     let recruits;
     const R0 = S.rec;
@@ -1747,11 +1747,30 @@
     S.offseason = { step: 'departures', draft: picks, match: [], gone: gone.map(({ p, why }) => ({ n: p.n, pos: p.pos, ovr: p.ovr, cls: clsText(p), why })), portal, recruits, pickedPortal: [], pickedRec: [], signed: [], portalSigned: [], prestige: Math.round(pr), pool: +(budget() - payroll()).toFixed(1), classes: null, don, staff: staffMove, rsd, raises: [], trips: Math.max(1, 3 + Math.round((sr('SD') - 60) / 10)), commits: R0 ? R0.board.filter((p) => p.st === 'me') : [], elsewhere: R0 ? R0.board.filter((p) => p.st === 'other').map((p) => [p.n, p.ct]) : [] };
     S.phase = 'offseason'; S.nextId = nextId; if (isCareer()) careerPlace(); save();
   }
-  function realTransfer(g) { // a real backup from a program near your level (who he is is real; the move is this dynasty's)
-    const order = Object.keys(S.teams).filter((t) => t !== S.team && RR[t]).sort((a, b) => Math.abs(rating(a) - rating(S.team)) - Math.abs(rating(b) - rating(S.team)));
-    const used = S.usedReal || (S.usedReal = []), age = S.year - Y.year;
-    for (let k = 0; k < 6; k++) { const t = pickOne(order.slice(0, 40)); const L = RR[t].filter((p) => p[1] === g && p[6] !== 'S' && p[2] + age >= 1 && p[2] + age <= 3 && !used.includes(p[0]) && !S.roster.some((x) => x.n === p[0])); if (L.length) { const p = pickOne(L); used.push(p[0]); if (used.length > 3000) used.splice(0, 1000); return { n: p[0], c: Math.max(2, p[2] + age), t, h: p[4], w: p[5], num: p[3] }; } }
+  function realTransfer(g) { // a real player from another program (who he is is real; the move is this dynasty's)
+    const used = S.usedReal || (S.usedReal = []), age = S.year - Y.year, me = rating(S.team), r0 = R(), peer = r0 < 0.12, up = !peer && r0 < 0.45;
+    const all = Object.keys(S.teams).filter((t) => t !== S.team && RR[t]);
+    // three kinds: backups from programs near your level; starters/rotation players from programs below you moving up; now and then a starter from a peer program (the big portal names)
+    const order = peer ? all.filter((t) => Math.abs(rating(t) - me) <= 7) : up ? all.filter((t) => rating(t) <= me - 6 && rating(t) >= me - 26) : all.sort((a, b) => Math.abs(rating(a) - me) - Math.abs(rating(b) - me)).slice(0, 40);
+    for (let k = 0; k < 6; k++) { const t = pickOne(order.length ? order : all); const L = RR[t].filter((p) => p[1] === g && (peer ? p[6] === 'S' : up ? ['S', 'R'].includes(p[6]) : p[6] !== 'S') && p[2] + age >= 1 && p[2] + age <= 3 && !used.includes(p[0]) && !S.roster.some((x) => x.n === p[0])); if (L.length) { const p = pickOne(L); used.push(p[0]); if (used.length > 3000) used.splice(0, 1000); return { n: p[0], c: Math.max(2, p[2] + age), cls0: p[2], t, g, h: p[4], w: p[5], num: p[3], role: p[6] || '', bb: p[7] || 0, tier: p[8] || 0 }; } }
     return null;
+  }
+  function realTransferOvr(rp) { // what he really is: his school's level and his real role there, plus the years since
+    const T = TM(rp.t), b = teamBaseOvr(T ? T.off - T.def : (D.teams[rp.t] ? D.teams[rp.t].rating : 0));
+    let o = b + (({ S: 2, R: -1, B: -4 })[rp.role] ?? (-11 + rp.c * 1.5)) + bbBonus(rp.bb) + (rp.tier || 0) * 2.5 + (rp.role ? (rp.c - rp.cls0) * 1.5 : 0) + gauss() * 2 + (R() < 0.15 ? 4 : 0);
+    const pf = pffOf(rp.t, rp.g, rp.num); if (pf) o = pffOvr(pf, o, b, rp.bb);
+    return clamp(Math.round(o), 50, 94);
+  }
+  const ROLE_TXT = { S: 'starter', R: 'rotation player', B: 'backup', '': 'reserve' };
+  function fixRealTransfers() { // once per save: real transfers who arrived badly overrated come back toward their real level
+    if (!S || S.rtFix) return; S.rtFix = 1; const out = [];
+    for (const p of S.roster || []) { const T = p.trInfo; if (!T || !T.real || !T.from || !RR[T.from] || p.trSrc) continue;
+      const r = RR[T.from].find((x) => x[0] === p.n); if (!r) continue; const c = T.cls || p.cls, age = (T.y || S.year) - Y.year;
+      const fair = realTransferOvr({ t: T.from, g: r[1], c, cls0: r[2], num: r[3], role: r[6] || '', bb: r[7] || 0, tier: r[8] || 0 }) + 1;
+      p.trSrc = { t: T.from, role: r[6] || '', c0: r[2] };
+      const over = (T.ovr || p.ovr) - fair; if (over <= 6) continue; const cut = Math.round(over * 0.85);
+      p.ovr = clamp(p.ovr - cut, 50, 99); if (p.pa != null) p.pa = Math.max(p.ovr, p.pa - Math.round(cut * 0.6)); try { fitAttrs(p, p.ovr); } catch (e) {} out.push(`${p.pos} ${p.n} (${p.ovr})`); }
+    if (out.length) S.news.unshift(`🔧 Rating fix: real transfers are now rated from their real role at their old school. Adjusted: ${out.slice(0, 6).join(', ')}${out.length > 6 ? ` and ${out.length - 6} more` : ''}.`);
   }
   function makeBoard(pr, n, fakeOnly) {
     const recruits = [];
@@ -4114,6 +4133,7 @@
   const starRow = (p) => { const x = recStars(p); return x ? `<div class="arow"><span>Recruit rating${x.est ? ' (est.)' : ''}</span><span style="text-align:right"${x.est ? ' title="Estimated: the game has no recruiting history for this real player"' : ''}>${'★'.repeat(x.s)}${'☆'.repeat(Math.max(0, 5 - x.s))}${p.rank ? ` · No. ${p.rank} nationally` : ''}</span></div>` : ''; };
   function recProfileRows(p) { // your player's recruiting profile, kept after he signs
     const r = (k, v) => `<div class="arow"><span>${k}</span><span style="text-align:right">${v}</span></div>`; let h = '';
+    if (p.trSrc && p.trSrc.t) h += r('Before the portal', `${esc(p.trSrc.t)} ${ROLE_TXT[p.trSrc.role] || 'reserve'} (real ${Y.year} roster${p.trSrc.c0 ? ', ' + CLS[p.trSrc.c0] : ''})`);
     if (p.wo) h += r('How he got here', 'Preferred walk-on');
     else if (p.tr) { const T = p.trInfo || {}, from = T.from || p.from || p.follow || 'another program';
       h += r('How he got here', `Transfer from ${from === 'another program' ? from : esc(from)}${T.y ? ` (${T.y + 1} portal)` : ''}`);
@@ -4475,7 +4495,7 @@
       save(); render(); window.scrollTo(0, 0); };
   }
   // testing hook
-  window.NNIDynasty = { state: () => S, race, finalizeAwards, pv, setTab: (t) => { tab = t; view = null; }, setOffTab: (t) => { offTab = t; view = null; }, openProfile: (id) => { view = id; }, talk, mailAct, setScheme, ovrOf, syncAll, know, paStars, fitPts, slotVal, estOvr, answerPress, resolveEvent, resolveRetention, hireCoach, upgrade, lobbyAD, progAdj, teamMorale, budget, payroll, retentionList, mkCoach, advance, newDynasty: (t, c, r) => { newDynasty(t, c); if (r) careerStart(r); markConf(); }, careerMove, careerReview, careerAutoOff, careerOffers, startOffseason, newSeason, resolvePortal, resolveRecruiting, render, quickSimMine, currentGames, endSeasonForTest: () => S.phase, archOf, committee, apOrder, classRanks, battles, lureAct, reviewAct, mailAct2: mailAct };
+  window.NNIDynasty = { state: () => S, race, finalizeAwards, pv, setTab: (t) => { tab = t; view = null; }, setOffTab: (t) => { offTab = t; view = null; }, openProfile: (id) => { view = id; }, talk, mailAct, setScheme, ovrOf, syncAll, know, paStars, fitPts, slotVal, estOvr, answerPress, resolveEvent, resolveRetention, hireCoach, upgrade, lobbyAD, progAdj, teamMorale, budget, payroll, retentionList, mkCoach, advance, fixRT: () => { fixRealTransfers(); return S.news[0]; }, newDynasty: (t, c, r) => { newDynasty(t, c); if (r) careerStart(r); markConf(); }, careerMove, careerReview, careerAutoOff, careerOffers, startOffseason, newSeason, resolvePortal, resolveRecruiting, render, quickSimMine, currentGames, endSeasonForTest: () => S.phase, archOf, committee, apOrder, classRanks, battles, lureAct, reviewAct, mailAct2: mailAct };
 })();
 
 /*/DY*/
