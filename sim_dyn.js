@@ -946,10 +946,14 @@
         <label>State<select id="pfSt">${sts.map((x) => `<option${sel(P.st || 'GA', x)}>${x}</option>`).join('')}</select></label>
         <label>Alma mater<select id="pfAlma"><option value="">A small-college program</option>${teams.map((t) => `<option${sel(P.alma, t)}>${esc(t)}</option>`).join('')}</select></label>
         <label>Playing career<select id="pfLvl">${Object.entries(PROF_LVL).map(([k, l]) => `<option value="${k}"${sel(P.lvl || 'start', k)}>${l}</option>`).join('')}</select></label>
+        <label>Family<select id="pfFam" onchange="var k=this.value;document.getElementById('pfFamHint').textContent=this.selectedOptions[0].title;document.getElementById('pfSpL').style.display=(k==='kids'||k==='couple')?'':'none';document.getElementById('pfKidsL').style.display=(k==='kids'||k==='solo')?'':'none'">${Object.entries(FAM_TYPES).map(([k, [l, d]]) => `<option value="${k}" title="${esc(d)}"${sel(P.fam || ((S && S.cl && S.cl.fam && S.cl.fam.type) || 'kids'), k)}>${l}</option>`).join('')}</select></label>
+        <label id="pfSpL"${['single', 'solo'].includes(P.fam) ? ' style="display:none"' : ''}>Partner's name<input id="pfSp" maxlength="20" value="${esc(P.sp || (S && S.cl && S.cl.fam && S.cl.fam.sp) || 'Jenny')}" ${inp}></label>
+        <label id="pfKidsL"${['single', 'couple'].includes(P.fam) ? ' style="display:none"' : ''}>Kids<select id="pfKids">${[1, 2, 3, 4, 5, 6].map((n) => `<option${sel(P.kids || 2, n)}>${n}</option>`).join('')}</select></label>
+        <p class="hint" id="pfFamHint" style="grid-column:1/3;margin:0">${esc(FAM_TYPES[P.fam || 'kids'][1])}</p>
         <label style="grid-column:1/3">Position you played<select id="pfPos">${Object.entries(PROF_POS).map(([k, l]) => `<option value="${k}"${sel(P.pos || 'LB', k)}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select></label>
       </div><p class="hint" id="pfPerk">${esc(PROF_TYPES[P.type || 'rec'][1])}</p></details>`;
   }
-  function profRead() { const v = (id) => ($(id) ? $(id).value : ''); return { ageY: S.year, age: clamp(+v('pfAge') || 36, 25, 70), city: (v('pfCity') || '').trim().slice(0, 30) || 'Springfield', st: v('pfSt') || 'TX', alma: v('pfAlma'), lvl: v('pfLvl') || 'none', pos: v('pfPos') || 'LB', type: v('pfType') || 'rec' }; }
+  function profRead() { const v = (id) => ($(id) ? $(id).value : ''); return { ageY: S.year, age: clamp(+v('pfAge') || 36, 25, 70), city: (v('pfCity') || '').trim().slice(0, 30) || 'Springfield', st: v('pfSt') || 'TX', alma: v('pfAlma'), lvl: v('pfLvl') || 'none', pos: v('pfPos') || 'LB', type: v('pfType') || 'rec', fam: v('pfFam') || 'kids', sp: (v('pfSp') || '').trim().slice(0, 20), kids: clamp(+v('pfKids') || 0, 0, 6) }; }
   function profSave() {
     if (!$('pfType')) return; const P = profRead(), first = !S.prof; S.prof = P;
     if (first && S.car && S.car.role !== 'HC') { S.car.rep = clamp(S.car.rep + (P.lvl === 'nfl' ? 5 : P.lvl === 'star' ? 3 : 0), 0, 100); careerPlace(); }
@@ -960,7 +964,8 @@
   function profBio() {
     const P = S.prof; if (!P) return '';
     const played = P.lvl === 'none' ? `didn't play college football${P.alma ? ` (went to ${P.alma})` : ''}` : `${P.lvl === 'nfl' ? 'played in the NFL after starring as' : P.lvl === 'star' ? 'was an all-conference' : P.lvl === 'walk' ? 'walked on as' : 'started as'} ${/^[aeiou]/.test(PROF_POS[P.pos]) && P.lvl !== 'star' ? 'an' : 'a'} ${PROF_POS[P.pos]} at ${P.alma || 'a small college'}`;
-    return `${P.age}, from ${P.city}, ${P.st}. He ${played}. ${PROF_TYPES[P.type][0].replace(/^\S+ /, '')}.`;
+    const fm = P.fam === 'single' ? ' Single.' : P.fam === 'solo' ? ` Single parent of ${P.kids || 1}.` : P.fam === 'couple' ? ` Married${P.sp ? ' to ' + P.sp : ''}.` : P.fam === 'kids' ? ` Married${P.sp ? ' to ' + P.sp : ''}, ${P.kids || 1} kid${(P.kids || 1) > 1 ? 's' : ''}.` : '';
+    return `${P.age}, from ${P.city}, ${P.st}. He ${played}. ${PROF_TYPES[P.type][0].replace(/^\S+ /, '')}.${fm}`;
   }
   function profCard() {
     if (!S.prof) return `<details class="sec" style="margin-bottom:8px"><summary>🧢 Create your coach's profile</summary><p class="hint">Where you're from, where you played and what kind of coach you are. Each part helps you somewhere.</p>${profFields().replace(/<details[^>]*><summary>[^<]*<\/summary>/, '').replace(/<\/details>$/, '')}<button class="btn primary" data-profsave="1" style="width:100%">💾 Save profile</button></details>`;
@@ -3390,10 +3395,26 @@
   }
   // ---- family ----
   const SPOUSE = ['Jenny', 'Katie', 'Sarah', 'Megan', 'Lauren', 'Ashley', 'Rachel', 'Amanda', 'Kristin', 'Holly', 'Michael', 'Chris'];
-  function fam() { const C = cl(); if (!C.fam) { const k = Math.floor(R() * 4); C.fam = { sp: pickOne(SPOUSE), kids: k, happy: 72 }; } return C.fam; }
+  const FAM_TYPES = {
+    kids: ['👨‍👩‍👧 Married with kids', 'The family is your anchor: moving near home makes them happier, and long weeks wear on them faster.'],
+    couple: ['💍 Married, no kids', 'Your partner keeps you grounded. The standard family meter.'],
+    single: ['🧳 Single', 'No family meter and moves upset no one, but nobody makes you slow down: burnout catches up sooner.'],
+    solo: ['🧒 Single parent', 'The hardest balance: the meter drops fastest when you overwork, rest helps more, and long moves are tough on the kids.'],
+  };
+  function fam() { const C = cl(), P = S.prof; if (!C.fam) { const k = Math.floor(R() * 4); C.fam = { sp: pickOne(SPOUSE), kids: k, happy: 72, type: k ? 'kids' : 'couple' }; }
+    const F = C.fam; if (!F.type) F.type = F.kids ? 'kids' : 'couple';
+    if (P && P.fam) { F.type = P.fam; if (P.sp) F.sp = P.sp; F.kids = P.fam === 'kids' || P.fam === 'solo' ? clamp(P.kids || 1, 1, 6) : 0; if (P.fam === 'single') F.happy = 100; }
+    return F; }
+  const famK = () => ({ single: 0, couple: 1, kids: 1.35, solo: 1.6 }[fam().type] ?? 1);   // how hard work and moves hit the family
+  const famWho = (F) => (F.type === 'solo' ? 'the kids' : F.sp);
+  function famLabel(F) {
+    const kids = F.kids ? `${F.kids} kid${F.kids > 1 ? 's' : ''}` : '';
+    return F.type === 'single' ? '🧳 Single: just you and the job' : F.type === 'solo' ? `🧒 Single parent of ${kids}` : `🏡 ${esc(F.sp)}${kids ? ' and ' + kids : ''}`;
+  }
   function homeNote(t) {
     const st = S.prof && S.prof.st; if (!st) return ''; const d = stDist(stOf(t), st);
-    return d <= 0 ? '🏡 Home state: the family is thrilled' : d < 350 ? '🏡 A short drive from home' : d < 900 ? '🚗 A long drive from home' : `✈️ Far from home: ${fam().sp} isn't sold on moving`;
+    const F = fam(); if (F.type === 'single') return d <= 0 ? '🏡 Home state' : d < 900 ? '' : '✈️ Far from home (no one to uproot)';
+    return d <= 0 ? '🏡 Home state: the family is thrilled' : d < 350 ? '🏡 A short drive from home' : d < 900 ? '🚗 A long drive from home' : `✈️ Far from home: ${famWho(F)} ${F.type === 'solo' ? 'aren\'t' : 'isn\'t'} sold on moving`;
   }
   // ---- 💼 job market (head coaches): apply, interview, negotiate, counteroffer ----
   const QBANK = [
@@ -3458,7 +3479,7 @@
     takeJob(t); S.contract = { sal: A.final.sal, yrs: A.final.yrs, buyM: A.final.buyM, poolM: A.final.poolM };
     if (S.hcx) S.hcx[t] = { n: S.coach, since: S.year + 1 };
     S.news.unshift(`💵 Your contract at ${t}: ${money(A.final.sal)} a year, ${A.final.yrs} years, ${A.final.buyM <= 0.4 ? 'a low' : A.final.buyM >= 0.85 ? 'a high' : 'a standard'} buyout${A.final.poolM > 1 ? ', and a bigger staff pool' : ''}.`);
-    const d = S.prof && S.prof.st ? stDist(stOf(t), S.prof.st) : 0, F = fam(); F.happy = clamp(F.happy + (d <= 0 ? 10 : d < 350 ? 4 : d < 900 ? -6 : -14), 0, 100);
+    const d = S.prof && S.prof.st ? stDist(stOf(t), S.prof.st) : 0, F = fam(); F.happy = F.type === 'single' ? 100 : clamp(F.happy + (d <= 0 ? 10 : d < 350 ? 4 : d < 900 ? -6 : -14) * famK(), 0, 100);
     return true;
   }
   function takeCounter() {
@@ -3511,14 +3532,14 @@
     if (isCareer() || !S.prog) return; const C = cl(), F = fam(), W = S.wk, P = S.prog;
     if (C.medLeave > 0) C.medLeave--;
     if (C.ncaa.scYr !== S.year) { if (C.ncaa.scYr && C.ncaa.showCause > 0) C.ncaa.showCause--; C.ncaa.scYr = S.year; for (const [t, x] of Object.entries(C.feud)) if (S.year - x.yr >= 4) delete C.feud[t]; }
-    if (W) { F.happy = clamp(F.happy + (W.alloc.rest - 12) * 0.35 - (W.burn > 70 ? 2 : 0), 0, 100); C.burnHi = W.burn >= 88 ? C.burnHi + 1 : 0; }
+    if (W) { const dl = (W.alloc.rest - 12) * 0.35 - (W.burn > 70 ? 2 : 0), k = famK(); F.happy = !k ? 100 : clamp(F.happy + (dl < 0 ? dl * k : dl * (F.type === 'solo' ? 1.3 : 1)), 0, 100); C.burnHi = W.burn >= 88 ? C.burnHi + 1 : 0; }
     if (mg && res) { const opp = mg.h === S.team ? mg.a : mg.h; if (C.feud[opp]) { P.boost = clamp(P.boost + (res === 'W' ? 5 : -5), 0, 100); S.news.unshift(res === 'W' ? `🔥 Grudge match won: ${S.coach}'s boosters loved beating ${opp}.` : `🔥 Lost the grudge match to ${opp}. That one stings with the boosters.`); } }
     for (const h of C.ncaa.hidden.slice()) if (R() < 0.04) { C.ncaa.hidden = C.ncaa.hidden.filter((x) => x !== h); C.ncaa.showCause = 3; S.ad.sec = clamp(S.ad.sec - 25, 0, 100); P.boost = clamp(P.boost - 15, 0, 100); if (S.car) S.car.rep = clamp((S.car.rep || 55) - 15, 0, 100);
       S.news.unshift(`⚖️ The NCAA uncovered the ${h.what} that ${S.team} kept quiet: wins vacated, scholarships cut and a three-year show-cause order for ${S.coach}.`); }
     if (P.event) return;
     if (C.hlCd > 0) C.hlCd--;
-    if (C.burnHi >= 2 && !(C.hlCd > 0)) { C.hlCd = 4; P.event = { type: 'health', txt: `Your doctor says the 100-hour weeks have to stop: blood pressure through the roof, no sleep. Take a week off?`, opts: ['🩺 Take the week off (your coordinators run the next game)', '💊 Push through it'] }; return; }
-    if (F.happy < 25 && !C.famY) { C.famY = S.year; P.event = { type: 'family', txt: `${F.sp} sits you down: ${F.kids ? `the kids haven't seen you in weeks` : `you haven't been home for dinner in a month`}. Something has to give.`, opts: ['🛌 Take Sundays off for the rest of the season', '🏖️ Promise a real vacation after the season', '🏈 The job comes first right now'] }; return; }
+    if (C.burnHi >= (fam().type === 'single' ? 1 : 2) && !(C.hlCd > 0)) { C.hlCd = 4; P.event = { type: 'health', txt: `Your doctor says the 100-hour weeks have to stop: blood pressure through the roof, no sleep. Take a week off?`, opts: ['🩺 Take the week off (your coordinators run the next game)', '💊 Push through it'] }; return; }
+    if (F.happy < 25 && !C.famY) { C.famY = S.year; P.event = { type: 'family', txt: `${F.type === 'solo' ? 'Your oldest calls from the school pickup line' : F.sp + ' sits you down'}: ${F.kids ? `the kids haven't seen you in weeks` : `you haven't been home for dinner in a month`}. Something has to give.`, opts: ['🛌 Take Sundays off for the rest of the season', '🏖️ Promise a real vacation after the season', '🏈 The job comes first right now'] }; return; }
     const nil = (typeof nilOf === 'function' ? nilOf(S.team) : 8);
     if (R() < 0.01 + nil / 1500) { const w = pickOne([['booster', 'a booster paid a recruit\'s family outside the NIL rules'], ['contact', 'a staffer contacted a recruit during a dead period'], ['academic', 'a tutor wrote papers for two of your players']]);
       P.event = { type: 'ncaa', what: w[1], k: w[0], txt: `Your compliance office found out ${w[1]}.`, opts: ['📣 Self-report it to the NCAA', w[0] === 'booster' ? '✂️ Cut ties with the booster' : '🔥 Fire the staffer', '🤐 Keep it quiet'] }; return; }
@@ -3557,7 +3578,7 @@
       <div class="pl">💼 Agent<span class="o">${C.agent ? esc(C.agent.n) + ' (3% of salary)' : 'none'}</span></div>
       <div class="row2" style="margin:4px 0 8px">${C.agent ? '<button class="btn" data-clag="0">👋 Drop your agent</button>' : '<button class="btn" data-clag="1">🤝 Hire an agent</button>'}</div>
       <p class="hint" style="margin-top:0">An agent gets you more interviews and bigger offers (and takes 3%), but he leaks your name: your AD hears about it more often.</p>
-      <div class="pl">🏡 ${esc(F.sp)}${F.kids ? ` and ${F.kids} kid${F.kids > 1 ? 's' : ''}` : ''}${S.prof && S.prof.st ? ` · from ${esc(S.prof.st)}` : ''}<span class="o">${Math.round(F.happy)}/100</span></div>${meter2(F.happy)}
+      <div class="pl">${famLabel(F)}${S.prof && S.prof.st ? ` · from ${esc(S.prof.st)}` : ''}<span class="o">${F.type === 'single' ? '' : Math.round(F.happy) + '/100'}</span></div>${meter2(F.happy)}
       <p class="hint">Family happiness follows your rest hours and how far a job is from home. Let it slide and you'll hear about it.</p>
       ${C.ncaa.showCause > 0 ? `<div class="pl">⚖️ NCAA show-cause order<span class="o">${C.ncaa.showCause} yr${C.ncaa.showCause > 1 ? 's' : ''} left</span></div>` : ''}
       ${feuds.length ? `<div class="h3" style="margin-top:6px">🔥 Feuds</div>${feuds.map(([t, x]) => `<div class="pl">${esc(t)}<span class="hint" style="margin-left:6px">${esc(x.why)} (${x.yr})</span></div>`).join('')}` : ''}
