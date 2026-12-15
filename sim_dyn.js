@@ -147,7 +147,7 @@
   function migrateOld() { // the single save from before slots existed becomes slot one
     try { const old = localStorage.getItem(KEY); if (!old) return; const st = JSON.parse(old); localStorage.removeItem(KEY); const keep = S; S = st; curId = null; save(); S = keep; curId = null; } catch (e) {}
   }
-  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; try { fixRealTransfers(); } catch (e) { console.error(e); } if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf(); } if (S.phase === 'regular' && S.fill12 !== S.year) { try { fill12(S.sched, S.wi + 1); markConf(); } catch (e) { console.error(e); } S.fill12 = S.year; } // a season in progress: top up future weeks
+  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; try { if (S.phase === 'ccg' && !S.post) { S.phase = 'regular'; startCCG(); S.news.unshift('🔧 Fixed: championship week had not been set up. It is ready now.'); } } catch (e) { console.error(e); } try { fixRealTransfers(); } catch (e) { console.error(e); } if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf(); } if (S.phase === 'regular' && S.fill12 !== S.year) { try { fill12(S.sched, S.wi + 1); markConf(); } catch (e) { console.error(e); } S.fill12 = S.year; } // a season in progress: top up future weeks
     curId = id; nextId = Math.max(1, S.nextId || 0, ...S.roster.map((p) => p.id + 1)); tab = 'home'; view = null; offTab = 'off'; return true; }
   function backup(id) {
     const st = id === curId && S ? S : loadSlot(id); if (!st) return;
@@ -1677,6 +1677,7 @@
   }
   function currentGames() { // the games of the current step
     if (S.phase === 'regular') return S.sched[S.wi];
+    if (!S.post && S.phase !== 'regular') return []; /*CCGFIX*/
     if (S.phase === 'ccg') return S.post.ccg;
     if (S.phase === 'playoff' && S.post.an && !S.post.an.res) return [S.post.an]; // Army–Navy week comes first
     if (S.phase === 'playoff') { const r = S.post.rounds[S.post.rounds.length - 1]; const g = r.games.slice(); if (S.post.bowl && !S.post.bowl.res && S.post.rounds.length === 1) g.push(S.post.bowl); return g; }
