@@ -43,3 +43,4 @@ All are safe to re-run.
 - sim_patch_sanjuan.py: San Juan Bowl city fixed (San Juan, PR)
 - sim_patch_playbook.py: call sheet tailored to each offense's system (concept names by situation, bread & butter group, playbook call, opponent's playbook on defense)
 - sim_patch_deleg.py: head coaches and career coordinators can let position coaches recruit (rating-weighted, weekly report)
+- sim_patch_safeload.py: if opening/advancing a dynasty froze the page, the next visit shows the saves menu (backup) instead of reopening it
