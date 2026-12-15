@@ -927,7 +927,7 @@
       return `<details class="sec" style="margin:0 0 6px"><summary class="hint">🔎 Look at the ${esc(t)} job</summary>${h}</details>`;
     } catch (e) { console.error(e); return ''; }
   }
-  function careerOffers(out) { const L = careerOffers0(out); try { if (famOn() && fam().happy < 35 && S.prof && S.prof.st) for (const o of L) if (o.team !== S.team && stDist(stOf(o.team), S.prof.st) >= 900) o.why = (o.why ? o.why + '; ' : '') + `${famWho(fam())} ${fam().type === 'solo' ? 'are' : 'is'} against moving this far`; } catch (e) {} return L; }
+  function careerOffers(out) { const L = careerOffers0(out); try { if (famOn() && fam().happy < 35 && S.prof && S.prof.st) for (const o of L) if (o.team !== S.team && stDist(stOf(o.team), S.prof.st) >= 900) o.fam = `${famWho(fam())} ${fam().type === 'solo' ? 'are' : 'is'} against moving this far`; } catch (e) {} try { if (famOn()) for (const o of L) { const w = warmNote(o.team); if (w) o.fam = (o.fam ? o.fam + ' · ' : '') + w; } } catch (e) {} return L; }
   function careerOffers0(out) {
     const C = S.car, rep = C.rep + famRep(), myP = prestige(), T = Object.keys(S.teams).filter((t) => t !== S.team), out2 = [];
     const near = (lo, hi, f) => T.filter((t) => { const p = prestigeOf(t); return p >= lo && p <= hi && (!f || f(t)); });
@@ -957,12 +957,13 @@
   const offerTxt = (o) => o.role === 'HC' ? `Head coach at ${o.team}` : o.role === 'POS' ? `${PGRP[o.grp]} coach at ${o.team}` : `${STAFF_ROLES[o.role]} at ${o.team}`;
   function careerMove(o) {
     const C = S.car, from = S.team;
-    if (o.team !== from) { takeJob(o.team); try { careerMoveFam(from, o.team); } catch (e) {} } // a promotion keeps your school and roster
-    if (o.role === 'HC') { C.role = 'HC'; C.grp = null; initContract(); S.news[0] = `🎉 ${S.coach} is the new head coach at ${o.team}. From ${from}'s staff to running a program.`; mail({ from: adFrom(), ic: '🎉', subj: 'Welcome, head coach', body: `You earned this. The program is yours now: recruiting, the staff, the budget and every play call.`, cat: 'ad' }); return; }
+    if (o.team !== from) takeJob(o.team);
+    const famFx = () => { if (o.team !== from) try { careerMoveFam(from, o.team); if (famOn()) warmMove(from, o.team); } catch (e) {} }; // a promotion keeps your school and roster
+    if (o.role === 'HC') { C.role = 'HC'; C.grp = null; initContract(); S.news[0] = `🎉 ${S.coach} is the new head coach at ${o.team}. From ${from}'s staff to running a program.`; mail({ from: adFrom(), ic: '🎉', subj: 'Welcome, head coach', body: `You earned this. The program is yours now: recruiting, the staff, the budget and every play call.`, cat: 'ad' }); famFx(); return; }
     const hc0 = C.hc; C.role = o.role; C.grp = o.role === 'POS' ? o.grp : null; C.hc = o.team === from ? C.hc : (hcOf(o.team) || fakeName()); C.yrs = 0;
     if (C.hc !== hc0) { const bl = (C.bossLog || []).filter((x) => x.n === C.hc).sort((a, c) => (c.tr ?? 50) - (a.tr ?? 50))[0]; C.trust = bl ? Math.max(55, bl.tr ?? 60) : o.why ? 55 : 50; } // trust belongs to a boss C.focus = o.role === 'POS' ? 'tech' : 'plan';
     if (o.team === from) S.news.unshift(`⬆️ ${C.hc} promotes ${S.coach} to ${roleTxt()} at ${o.team}${/\.$/.test(o.team) ? '' : '.'}`); else S.news[0] = `✍️ ${S.coach} leaves ${from} to become ${roleTxt()} at ${o.team} under ${C.hc}.`;
-    initContract(); careerPlace(); S.news.unshift(`💵 Your new contract: ${money(S.contract.sal)} a year for ${S.contract.yrs} years.`);
+    initContract(); careerPlace(); famFx(); S.news.unshift(`💵 Your new contract: ${money(S.contract.sal)} a year for ${S.contract.yrs} years.`);
   }
   function renderCareerReview() {
     const rv = S.review, T = S.hist[0], cr = careerReview(), C = S.car;
@@ -970,7 +971,7 @@
       <div class="gm"><b>🧗 Your year as ${esc(roleTxt())}</b>${cr.lines.map((l) => `<div>${esc(l)}</div>`).join('')}<div class="hint" style="margin:6px 0 2px">Reputation: ${cr.rep0} → ${cr.rep}</div>${meter2(cr.rep)}</div>`;
     if (cr.hcNews) h += `<div class="gm"><b>🧢 Head coach news</b><p>${esc(cr.hcNews)}</p></div>`;
     h += careerRetentionUI();
-    h += `<div class="gm"><b>📞 The job market</b>${cr.offers.length ? cr.offers.map((o, i) => `<button class="btn${o.role === 'HC' ? ' primary' : ''}" data-cjob="${i}"${o.fail ? ' disabled' : ''} style="width:100%;margin:4px 0;text-align:left">${o.fail ? '❌' : '✍️'} ${esc(offerTxt(o))}${o.why ? ` <span class="hint">· 🤝 ${esc(o.why)}</span>` : ''}${o.hot ? ` <span class="hint">· 🔥 ${esc(o.hot)}</span>` : ''} · ${money(jobSal(o.team, o.role))} <span class="hint">(${esc(confOf(o.team))}${o.fail ? ', went another direction' : ', interview'})</span></button>${jobLook(o.team, o.role, o.grp)}`).join('') : '<p class="hint">No calls this year. Keep building your name: develop players, win and recruit.</p>'}
+    h += `<div class="gm"><b>📞 The job market</b>${cr.offers.length ? cr.offers.map((o, i) => `<button class="btn${o.role === 'HC' ? ' primary' : ''}" data-cjob="${i}"${o.fail ? ' disabled' : ''} style="width:100%;margin:4px 0;text-align:left">${o.fail ? '❌' : '✍️'} ${esc(offerTxt(o))}${o.why ? ` <span class="hint">· 🤝 ${esc(o.why)}</span>` : ''}${o.hot ? ` <span class="hint">· 🔥 ${esc(o.hot)}</span>` : ''}${o.fam ? ` <span class="hint">· 🏡 ${esc(o.fam)}</span>` : ''} · ${money(jobSal(o.team, o.role))} <span class="hint">(${esc(confOf(o.team))}${o.fail ? ', went another direction' : ', interview'})</span></button>${jobLook(o.team, o.role, o.grp)}`).join('') : '<p class="hint">No calls this year. Keep building your name: develop players, win and recruit.</p>'}
       ${cr.out ? '' : `<button class="btn" id="cStay" style="width:100%;margin-top:6px">🏠 Stay at ${esc(S.team)}</button>`}
       <p class="hint">Every job starts with an interview. Bigger position jobs come first, then coordinator jobs (often at a smaller school), then Group of 5 head coaching jobs, then the Power 4. Take a head coaching job and you run the whole program from then on.</p></div>`;
     if (C.hist.length > 1) h += `<details class="sec"><summary>📜 Your coaching career</summary>${C.hist.map((x) => `<div class="pl"><span>${x.year} · ${esc(x.team)} · ${esc(x.role)}</span><span class="o">${esc(x.rec)} · ⭐${x.rep}</span></div>`).join('')}</details>`;
@@ -3566,10 +3567,18 @@
     const kids = F.kids ? `${F.kids} kid${F.kids > 1 ? 's' : ''}` : '';
     return F.type === 'single' ? '🧳 Single: just you and the job' : F.type === 'solo' ? `🧒 Single parent of ${kids}` : `🏡 ${esc(F.sp)}${kids ? ' and ' + kids : ''}`;
   }
+  // ---- ☀️ climate: spouses tend to want warmer winters ----
+  const WARM_FIX = { HI: 3, AZ: 3, CA: 2.5, NV: 1.5, NM: 1.5, CO: -1.5, UT: -1, WY: -2.5, MT: -2.5, ID: -1.5, OR: 0, WA: -0.5, AK: -3 };
+  function warmOf(st) { if (st in WARM_FIX) return WARM_FIX[st]; const A = ST_LL[st]; return A ? clamp((37 - A[0]) / 3, -2.5, 3) : 0; }
+  const hasSpouse = (F) => F.type === 'couple' || F.type === 'kids';
+  function warmDelta(from, to) { const F = fam(); if (!hasSpouse(F)) return 0; return Math.round((warmOf(stOf(to)) - warmOf(stOf(from))) * 3); }
+  function warmNote(t) { try { const F = fam(); if (!hasSpouse(F) || t === S.team) return ''; const d = warmDelta(S.team, t); return d >= 4 ? `☀️ Warmer winters: ${F.sp} would love it` : d <= -4 ? `❄️ Colder winters: ${F.sp} isn't excited` : ''; } catch (e) { return ''; } }
+  function warmMove(from, to) { const F = fam(), d = warmDelta(from, to); if (!d) return; F.happy = clamp(F.happy + d, 0, 100);
+    if (d >= 5) S.news.unshift(`☀️ ${F.sp} is loving the warmer weather in ${to}.`); else if (d <= -5) S.news.unshift(`❄️ ${F.sp} is not looking forward to the winters at ${to}.`); }
   function homeNote(t) {
     const st = S.prof && S.prof.st; if (!st) return ''; const d = stDist(stOf(t), st);
     const F = fam(); if (F.type === 'single') return d <= 0 ? '🏡 Home state' : d < 900 ? '' : '✈️ Far from home (no one to uproot)';
-    return d <= 0 ? '🏡 Home state: the family is thrilled' : d < 350 ? '🏡 A short drive from home' : d < 900 ? '🚗 A long drive from home' : `✈️ Far from home: ${famWho(F)} ${F.type === 'solo' ? 'aren\'t' : 'isn\'t'} sold on moving`;
+    const wn = warmNote(t); if (d >= 900 && /^☀️/.test(wn)) return `✈️ Far from home, but ${F.sp} would love the warmer winters`; return (d <= 0 ? '🏡 Home state: the family is thrilled' : d < 350 ? '🏡 A short drive from home' : d < 900 ? '🚗 A long drive from home' : `✈️ Far from home: ${famWho(F)} ${F.type === 'solo' ? 'aren\'t' : 'isn\'t'} sold on moving`) + (wn ? ' · ' + wn : '');
   }
   // ---- 💼 job market (head coaches): apply, interview, negotiate, counteroffer ----
   const QBANK = [
@@ -3631,7 +3640,7 @@
   }
   function signWith(t) {
     const A = jm().apps[t]; if (!A || A.st !== 'deal') return false;
-    takeJob(t); S.contract = { sal: A.final.sal, yrs: A.final.yrs, buyM: A.final.buyM, poolM: A.final.poolM };
+    const from0 = S.team; takeJob(t); try { warmMove(from0, t); } catch (e) {} S.contract = { sal: A.final.sal, yrs: A.final.yrs, buyM: A.final.buyM, poolM: A.final.poolM };
     if (S.hcx) S.hcx[t] = { n: S.coach, since: S.year + 1 };
     S.news.unshift(`💵 Your contract at ${t}: ${money(A.final.sal)} a year, ${A.final.yrs} years, ${A.final.buyM <= 0.4 ? 'a low' : A.final.buyM >= 0.85 ? 'a high' : 'a standard'} buyout${A.final.poolM > 1 ? ', and a bigger staff pool' : ''}.`);
     const d = S.prof && S.prof.st ? stDist(stOf(t), S.prof.st) : 0, F = fam(); F.happy = F.type === 'single' ? 100 : clamp(F.happy + (d <= 0 ? 10 : d < 350 ? 4 : d < 900 ? -6 : -14) * famK(), 0, 100);
