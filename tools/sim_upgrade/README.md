@@ -45,3 +45,4 @@ All are safe to re-run.
 - sim_patch_deleg.py: head coaches and career coordinators can let position coaches recruit (rating-weighted, weekly report)
 - sim_patch_safeload.py: if opening/advancing a dynasty froze the page, the next visit shows the saves menu (backup) instead of reopening it
 - sim_patch_ccgfix.py: championship week setup crash (prep edge read S.post before it existed); stuck saves repaired on open
+- sim_patch_realhelmet.py: real recruits and real roster/portal players get a helmet with the visor down instead of a face guessed from name/hometown
