@@ -147,7 +147,7 @@
   function migrateOld() { // the single save from before slots existed becomes slot one
     try { const old = localStorage.getItem(KEY); if (!old) return; const st = JSON.parse(old); localStorage.removeItem(KEY); const keep = S; S = st; curId = null; save(); S = keep; curId = null; } catch (e) {}
   }
-  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; try { fixTakenStaff(); } catch (e) { console.error(e); } try { if (S.phase === 'ccg' && !S.post) { S.phase = 'regular'; startCCG(); S.news.unshift('🔧 Fixed: championship week had not been set up. It is ready now.'); } } catch (e) { console.error(e); } try { fixRealTransfers(); } catch (e) { console.error(e); } if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf(); } if (S.phase === 'regular' && S.fill12 !== S.year) { try { fill12(S.sched, S.wi + 1); markConf(); } catch (e) { console.error(e); } S.fill12 = S.year; } // a season in progress: top up future weeks
+  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; try { hcRecount(); } catch (e) { console.error(e); } try { fixTakenStaff(); } catch (e) { console.error(e); } try { if (S.phase === 'ccg' && !S.post) { S.phase = 'regular'; startCCG(); S.news.unshift('🔧 Fixed: championship week had not been set up. It is ready now.'); } } catch (e) { console.error(e); } try { fixRealTransfers(); } catch (e) { console.error(e); } if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf(); } if (S.phase === 'regular' && S.fill12 !== S.year) { try { fill12(S.sched, S.wi + 1); markConf(); } catch (e) { console.error(e); } S.fill12 = S.year; } // a season in progress: top up future weeks
     curId = id; nextId = Math.max(1, S.nextId || 0, ...S.roster.map((p) => p.id + 1)); tab = 'home'; view = null; offTab = 'off'; return true; }
   function backup(id) {
     const st = id === curId && S ? S : loadSlot(id); if (!st) return;
@@ -1871,8 +1871,8 @@
     const met = S.ad.goals.map((g) => ({ ...g, ok: goalMet(g) }));
     let d = 6 * (T.w - S.ad.goals[0].n); for (const g of met.slice(1)) d += g.ok ? 12 : -8; if (conf) d += 8; if (inField) d += 8; if (champ) d += 25;
     const sec0 = S.ad.sec; S.ad.sec = clamp(Math.round(sec0 + d), 0, 100);
-    try { filmStore(); } catch (e) {} S.hist.unshift({ year: S.year, team: S.team, w: T.w, l: T.l, cw: T.cw, cl: T.cl, rank: rankOf(S.team), result, conf, champion: P.champion, st: (() => { try { return seasonSnap(); } catch (e) { return null; } })() });
-    S.career.w += T.w; S.career.l += T.l; if (champ) S.career.titles++; if (conf) S.career.conf++; if (inField) S.career.playoffs++;
+    try { filmStore(); } catch (e) {} S.hist.unshift({ role: isCareer() ? S.car.role : 'HC', roleTxt: isCareer() ? roleTxt() : '', year: S.year, team: S.team, w: T.w, l: T.l, cw: T.cw, cl: T.cl, rank: rankOf(S.team), result, conf, champion: P.champion, st: (() => { try { return seasonSnap(); } catch (e) { return null; } })() });
+    if (!isCareer()) { S.career.w += T.w; S.career.l += T.l; if (champ) S.career.titles++; if (conf) S.career.conf++; if (inField) S.career.playoffs++; }
     careerRollup();
     S.phase = 'review'; S.review = { met, sec0, sec: S.ad.sec, result, champion: P.champion, fired: S.ad.sec < 15 }; try { leagueCarousel(); } catch (e) { console.error(e); }
     recordBook(); S.draftDec = draftDecisions();
@@ -3915,14 +3915,21 @@
     return false;
   }
   // ---- 🏛️ legacy ----
+  function asstRole(h) { if (h.role) return h.role === 'HC' ? '' : (h.roleTxt || 'assistant'); const c = ((S.car && S.car.hist) || []).find((x) => x.year === h.year && x.team === h.team); return c && !/head coach/i.test(c.role || '') ? c.role : ''; }
+  function isHCSeason(h) { return !asstRole(h); }
+  function hcRecount() { // the career totals at the top count head-coaching seasons only
+    if (!S || !S.hist || !S.career || S.career.hcOnly) return; const H = S.hist.filter(isHCSeason), A = S.hist.filter((h) => !isHCSeason(h));
+    S.career.w = H.reduce((a, h) => a + (h.w || 0), 0); S.career.l = H.reduce((a, h) => a + (h.l || 0), 0); S.career.titles = H.filter((h) => /National champions/.test(h.result || '')).length; S.career.conf = H.filter((h) => h.conf).length;
+    S.career.playoffs = Math.max(0, (S.career.playoffs || 0) - A.filter((h) => /playoff|CFP|quarterfinal|semifinal|National/i.test(h.result || '')).length); S.career.hcOnly = 1;
+  }
   function legacy() {
-    const H = S.hist || [], w = H.reduce((a, h) => a + h.w, 0), l = H.reduce((a, h) => a + h.l, 0), titles = H.filter((h) => /National champions/.test(h.result || '')).length;
+    const H = (S.hist || []).filter(isHCSeason), w = H.reduce((a, h) => a + h.w, 0), l = H.reduce((a, h) => a + h.l, 0), titles = H.filter((h) => /National champions/.test(h.result || '')).length;
     const tree = (S.tree || []).filter((x) => /head coach/i.test(String(x.job || '')) || x.hc).length || (S.tree || []).length;
     const by = {}; for (const h of H) by[h.team] = (by[h.team] || 0) + 1;
     const pct = w + l ? w / (w + l) : 0, hof = (H.length >= 10 && pct >= 0.6) || titles >= 2;
     return { seasons: H.length, w, l, pct, titles, tree, by, hof };
   }
-  function legacyWeek() { const C = cl(), L = legacy(), H = (S.hist || []).filter((h) => h.team === S.team), wins = H.reduce((a, h) => a + h.w, 0), t = H.filter((h) => /National champions/.test(h.result || '')).length;
+  function legacyWeek() { const C = cl(), L = legacy(), H = (S.hist || []).filter((h) => h.team === S.team && isHCSeason(h)), wins = H.reduce((a, h) => a + h.w, 0), t = H.filter((h) => /National champions/.test(h.result || '')).length;
     if (!C.legacy.field && H.length >= 10 && (t >= 1 || wins >= 100)) { C.legacy.field = S.team; S.news.unshift(`🏟️ ${S.team} names its field after ${S.coach}.`); } }
   function coachLifeCard() {
     if (isCareer()) return '';
@@ -4564,8 +4571,8 @@
   }
   function histUI() {
     if (!S.hist.length) return '<p class="hint">Your first season is underway.</p>';
-    return `<p><b>Career:</b> ${S.career.w}-${S.career.l} · ${S.career.titles} national title${S.career.titles === 1 ? '' : 's'} · ${S.career.conf} conference title${S.career.conf === 1 ? '' : 's'} · ${S.career.playoffs} playoff trip${S.career.playoffs === 1 ? '' : 's'}</p>
-      <table><tr><th>Year</th><th>Team</th><th>Rec</th><th>Final</th><th>Postseason</th></tr>${S.hist.map((x) => `<tr><td>${x.year}</td><td>${esc(x.team)}</td><td>${x.w}-${x.l}</td><td>${x.rank <= 25 ? '#' + x.rank : '—'}</td><td>${esc(x.result)}${x.conf ? ' · 🏅 conf champs' : ''}</td></tr>`).join('')}</table>`;
+    return `<p><b>${(S.hist || []).some((h) => !isHCSeason(h)) ? 'As head coach' : 'Career'}:</b> ${S.career.w}-${S.career.l} · ${S.career.titles} national title${S.career.titles === 1 ? '' : 's'} · ${S.career.conf} conference title${S.career.conf === 1 ? '' : 's'} · ${S.career.playoffs} playoff trip${S.career.playoffs === 1 ? '' : 's'}</p>
+      <table><tr><th>Year</th><th>Team</th><th>Rec</th><th>Final</th><th>Postseason</th></tr>${S.hist.map((x) => `<tr><td>${x.year}</td><td>${esc(x.team)}${asstRole(x) ? ` <span class="hint">(${esc(asstRole(x))})</span>` : ''}</td><td>${x.w}-${x.l}</td><td>${x.rank <= 25 ? '#' + x.rank : '—'}</td><td>${esc(x.result)}${x.conf ? ' · 🏅 conf champs' : ''}</td></tr>`).join('')}</table>`;
   }
   function wire() {
     wireFM();
