@@ -147,7 +147,7 @@
   function migrateOld() { // the single save from before slots existed becomes slot one
     try { const old = localStorage.getItem(KEY); if (!old) return; const st = JSON.parse(old); localStorage.removeItem(KEY); const keep = S; S = st; curId = null; save(); S = keep; curId = null; } catch (e) {}
   }
-  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; try { if (S.phase === 'ccg' && !S.post) { S.phase = 'regular'; startCCG(); S.news.unshift('🔧 Fixed: championship week had not been set up. It is ready now.'); } } catch (e) { console.error(e); } try { fixRealTransfers(); } catch (e) { console.error(e); } if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf(); } if (S.phase === 'regular' && S.fill12 !== S.year) { try { fill12(S.sched, S.wi + 1); markConf(); } catch (e) { console.error(e); } S.fill12 = S.year; } // a season in progress: top up future weeks
+  function openSlot(id) { const st = loadSlot(id); if (!st) return false; S = st; try { fixTakenStaff(); } catch (e) { console.error(e); } try { if (S.phase === 'ccg' && !S.post) { S.phase = 'regular'; startCCG(); S.news.unshift('🔧 Fixed: championship week had not been set up. It is ready now.'); } } catch (e) { console.error(e); } try { fixRealTransfers(); } catch (e) { console.error(e); } if (S.year > Y.year && S.phase === 'regular' && S.schedV !== 2 && !S.sched.some((wk) => wk.some((g) => g.res))) { S.sched = SCHED.season(S.year); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf(); } if (S.phase === 'regular' && S.fill12 !== S.year) { try { fill12(S.sched, S.wi + 1); markConf(); } catch (e) { console.error(e); } S.fill12 = S.year; } // a season in progress: top up future weeks
     curId = id; nextId = Math.max(1, S.nextId || 0, ...S.roster.map((p) => p.id + 1)); tab = 'home'; view = null; offTab = 'off'; return true; }
   function backup(id) {
     const st = id === curId && S ? S : loadSlot(id); if (!st) return;
@@ -3069,8 +3069,21 @@
     const r = Math.round(clamp(base + gauss() * 7, 45, 95)), rec = Math.round(clamp(base + gauss() * 9, 40, 97));
     return { id: cid(), grp: g, n: e ? e[0] : fakeName(), title: e ? e[1] : PGRP[g], r, rec, sal: +(0.2 + Math.pow(Math.max(0, r - 50), 2) / 2600).toFixed(2), yrs: 0, real: e ? 1 : 0, from: e ? team : '' };
   }
+  function takenNames() { // head coaches in this dynasty (and you) can't be hired as assistants
+    const T = new Set(); if (!S) return T; if (S.coach) T.add(S.coach);
+    for (const t of Object.keys(S.hcx || {})) { const h = S.hcx[t] && S.hcx[t].n; if (h && t !== S.team) T.add(h); }
+    for (const x of S.tree || []) if (x.hc) T.add(x.n);
+    return T;
+  }
+  function fixTakenStaff() { // a head coach elsewhere can't also be on your staff
+    if (!S.prog || !S.prog.staff) return; const TK = takenNames(), base = staffLvl(S.team);
+    for (const k of Object.keys(S.prog.staff)) { const c = S.prog.staff[k]; if (!c || c.me || !TK.has(c.n)) continue; const n = c.n, nc = mkCoach(k, c.r - 2); alumize(nc, S.team, k); S.prog.staff[k] = nc;
+      S.news.unshift(`🔧 Fixed: ${n} is the head coach at ${Object.keys(S.hcx || {}).find((t) => S.hcx[t] && S.hcx[t].n === n) || 'another school'}, so he couldn't also be your ${STAFF_ROLES[k].toLowerCase()}. ${nc.n} has the job.`); }
+    if (S.prog.pos) for (const c of S.prog.pos.slice()) { if (c.me || !TK.has(c.n)) continue; const i = S.prog.pos.indexOf(c), nc = alumize(mkPosCoach(c.grp, base - 4), S.team, c.grp) || mkPosCoach(c.grp, base - 4); S.prog.pos[i] = nc; S.news.unshift(`🔧 Fixed: ${c.n} is a head coach now, so ${nc.n} coaches ${PGRP[c.grp].toLowerCase()} instead.`); }
+    if (S.offseason && S.offseason.staff && S.offseason.staff.market) S.offseason.staff.market = S.offseason.staff.market.filter((c) => !TK.has(c.n));
+  }
   function realStaffFor(team) { // the staff you inherit: real names wherever we have them
-    const L = (RS[team] && RS[team].st) || [], base = staffLvl(team), has = (k) => L.find((s) => s[2].includes(k));
+    const TK = takenNames(), L = ((RS[team] && RS[team].st) || []).filter((s) => !TK.has(s[0])), base = staffLvl(team), has = (k) => L.find((s) => s[2].includes(k));
     const roles = {}, used = new Set();
     for (const [k, e] of [['OC', has('OC') || has('COC')], ['DC', has('DC') || has('CDC')], ['RC', has('RC') || has('AHC')], ['SC', has('SC')], ['ST', has('ST')]]) if (e && !used.has(e[0])) { used.add(e[0]); roles[k] = realCoach(k, team, base + (k === 'OC' || k === 'DC' ? 3 : 0), e); }
     const pos = [];
@@ -3085,7 +3098,7 @@
   const posRec = (g) => { const L = ((S.prog && S.prog.pos) || []).filter((c) => c.grp === g); return L.length ? Math.max(...L.map((c) => c.rec)) : 55; };
   const posCost = () => ((S.prog && S.prog.pos) || []).reduce((t, c) => t + c.sal, 0);
   function marketReal(key, n) { // real assistants elsewhere who would take the job
-    const mine = new Set([...Object.values(S.prog.staff).filter(Boolean).map((c) => c.n), ...S.prog.pos.map((c) => c.n)]), out = [];
+    const mine = new Set([...Object.values(S.prog.staff).filter(Boolean).map((c) => c.n), ...S.prog.pos.map((c) => c.n), ...takenNames()]), out = [];
     const teams = Object.keys(RS).filter((t) => t !== S.team && S.teams[t]);
     for (let k = 0; k < 40 && out.length < n; k++) { const t = pickOne(teams), e = (RS[t].st || []).find((s) => s[2].includes(key) && !mine.has(s[0]) && !out.some((o) => o[1][0] === s[0])); if (e) out.push([t, e]); }
     return out;
@@ -3341,7 +3354,7 @@
   // ---- coaching tree ----
   function treeAdd(n, role, job, r, grp) { S.tree = S.tree || []; if (!S.tree.some((x) => x.n === n)) S.tree.push({ n, role, job, r, grp: grp || '', y: S.year }); }
   function treeMarket(market) { // former assistants sometimes want to come home
-    for (const x of (S.tree || [])) { if (S.year - x.y < 2 || R() > 0.3) continue; const c = x.grp ? mkPosCoach(x.grp, x.r + 2) : mkCoach(x.role, x.r + 2); c.n = x.n; c.sal = +(c.sal * 0.85).toFixed(2); c.title = `🌳 your former ${x.grp ? PGRP[x.grp].toLowerCase() + ' coach' : STAFF_ROLES[x.role].toLowerCase()}, now at ${x.job}`; c.real = 0; c.tree = 1; market.unshift(c); }
+    for (const x of (S.tree || [])) { if (x.hc || S.year - x.y < 2 || R() > 0.3) continue; const c = x.grp ? mkPosCoach(x.grp, x.r + 2) : mkCoach(x.role, x.r + 2); c.n = x.n; c.sal = +(c.sal * 0.85).toFixed(2); c.title = `🌳 your former ${x.grp ? PGRP[x.grp].toLowerCase() + ' coach' : STAFF_ROLES[x.role].toLowerCase()}, now at ${x.job}`; c.real = 0; c.tree = 1; market.unshift(c); }
   }
   // ---- record book, retired numbers, NFL alumni ----
   const RB_KEYS = { py: 'Passing yards', ptd: 'Passing TDs', ry: 'Rushing yards', rtd: 'Rushing TDs', recy: 'Receiving yards', rectd: 'Receiving TDs', tk: 'Tackles', sk: 'Sacks', dint: 'Interceptions', fgm: 'Field goals' };
