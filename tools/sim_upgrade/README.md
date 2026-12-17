@@ -47,3 +47,4 @@ All are safe to re-run.
 - sim_patch_ccgfix.py: championship week setup crash (prep edge read S.post before it existed); stuck saves repaired on open
 - sim_patch_realhelmet.py: real recruits and real roster/portal players get a helmet with the visor down instead of a face guessed from name/hometown
 - sim_patch_taken.py: coaches who are head coaches elsewhere in the dynasty are left off inherited staffs, the hiring market and coaching-tree homecomings; old saves fixed once
+- sim_patch_hcrec.py: legacy and career totals count only head-coach seasons; assistant seasons marked in history; old saves recounted once
