@@ -49,3 +49,4 @@ All are safe to re-run.
 - sim_patch_taken.py: coaches who are head coaches elsewhere in the dynasty are left off inherited staffs, the hiring market and coaching-tree homecomings; old saves fixed once
 - sim_patch_hcrec.py: legacy and career totals count only head-coach seasons; assistant seasons marked in history; old saves recounted once
 - sim_patch_office2.py + office2/ (Dec 18): Dynasty Home as a coach's office: wall board (week, schedule, standings, Top 25, news), desk objects for the other tabs, to-do strip, folded drawers, and a game-day dock pinned to the bottom of every Dynasty tab
+- sim_patch_office3.py + office3/ (Dec 18): the office drawn (wall, jersey, brass plate, whiteboard, clock, pennant with title years, wall TV, walnut desk with drawn objects); needs office2 first
