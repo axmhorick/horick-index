@@ -38,6 +38,7 @@ Seniors and graduates can't actually be bought next year; their price is what th
 <h2>Teams: what the roster would cost on the open market</h2><div class="card wrap"><table id="tt"><thead><tr><th class="l">Team</th><th>Market value</th><th>Win value</th><th>WAR</th><th class="l">Most valuable</th></tr></thead><tbody></tbody></table></div>
 <div class="card"><b>Position weights</b><div class="grid" id="wts" style="margin-top:10px"></div><p class="mut" style="margin:8px 0 0;font-size:13px">Points per game for a full-time player one standard deviation (10 grade points) better. Fit from this season's games and blended with prior weights.</p></div>
 <script>
+(() => { // scoped: the password wrapper already declares S, V, D, N, K and u globally
 const D = __DATA__;
 const $ = (s) => document.querySelector(s), fmt = (n) => '$' + (n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : Math.round(n / 1e3) + 'K');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -58,6 +59,7 @@ document.querySelectorAll('#pt th').forEach((th) => th.onclick = () => { const k
 ['#q', '#pos', '#team'].forEach((s) => $(s).oninput = draw); draw();
 const best = {}; for (const p of P) if (!best[p.team] || p.mkt > best[p.team].mkt) best[p.team] = p;
 $('#tt tbody').innerHTML = Object.entries(D.teams).sort((a, b) => b[1].mkt - a[1].mkt).map(([t, v]) => `<tr><td class="l">${esc(t)}</td><td><b>${fmt(v.mkt)}</b></td><td>${fmt(v.win)}</td><td>${v.war.toFixed(1)}</td><td class="l">${best[t] ? esc((best[t].name || '#' + best[t].num) + ' (' + best[t].pos + ', ' + fmt(best[t].mkt) + ')') : ''}</td></tr>`).join('');
+})();
 </script></main></body></html>
 '''
 js = json.dumps(D, separators=(',', ':')).replace('</', '<\\/')
