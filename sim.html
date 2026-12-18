@@ -555,6 +555,50 @@ body:not(.hub-hidden) #hubToggle{display:none}
 .bc-tag{display:inline-block;min-width:38px;text-align:center;border-radius:5px;padding:1px 5px;font:700 12px Oswald,sans-serif;color:#fff;text-shadow:0 1px 1px #000;margin-right:4px}
 /*/BC-CSS*/
 </style>
+<style>/*OFFICE3*/
+.o3{position:relative;border-radius:16px;overflow:hidden;margin:0 0 10px;background:#1a120b;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 12px 30px rgba(0,0,0,.55)}
+.o3-room{position:relative;padding:14px 12px 18px;background:
+  radial-gradient(ellipse 38% 60% at 18% -8%,rgba(255,222,170,.34),transparent 70%),
+  radial-gradient(ellipse 38% 60% at 82% -8%,rgba(255,222,170,.30),transparent 70%),
+  radial-gradient(ellipse 70% 50% at 50% 115%,rgba(0,0,0,.55),transparent 70%),
+  repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 2px,rgba(255,255,255,.035) 2px 3px,transparent 3px 58px),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.018) 0 1px,transparent 1px 7px),
+  linear-gradient(180deg,#7a5234 0%,#61402a 45%,#4a301e 100%);border-top:7px solid #2c1d12;box-shadow:inset 0 3px 0 #8a6545}
+.o3-head{position:relative;display:flex;align-items:center;gap:10px;margin:0 0 12px;min-height:84px}
+.o3-jer{flex:0 0 74px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))}
+.o3-mid{flex:1;min-width:0}
+.o3-plate{display:inline-block;max-width:100%;padding:6px 12px 7px;border-radius:4px;background:linear-gradient(180deg,#f3d98d,#c99a3c 55%,#9c7024);box-shadow:inset 0 1px 0 #fff5cf,inset 0 -2px 0 rgba(0,0,0,.25),0 5px 10px rgba(0,0,0,.5);color:#3a2708}
+.o3-plate b{display:block;font:800 22px/1.05 Oswald,Impact,sans-serif;letter-spacing:.05em;text-transform:uppercase;text-shadow:0 1px 0 rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o3-plate span{display:block;font:600 11px/1.3 Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o3-sub{margin-top:6px;font-size:11.5px;color:#efdcc0;text-shadow:0 1px 2px #000}
+.o3-wb{flex:0 0 150px;display:flex;flex-direction:column;padding:6px 9px;background:linear-gradient(135deg,#fdfdfb,#e6e8ea);border:4px solid #b7bcc4;border-radius:3px;box-shadow:0 6px 10px rgba(0,0,0,.45);font:700 11.5px/1.35 'Marker Felt','Comic Sans MS','Segoe Print',cursive;transform:rotate(-1.2deg)}
+.o3-wb b{font-size:10px;letter-spacing:.12em;color:#c0392b;border-bottom:1px dashed #9aa3ad;margin-bottom:2px}
+.o3-wb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o3-clk{flex:0 0 52px;filter:drop-shadow(0 5px 6px rgba(0,0,0,.55))}
+.o3-pen{flex:0 0 86px;margin-top:-12px;filter:drop-shadow(0 8px 8px rgba(0,0,0,.55));transform-origin:50% 0;animation:o3sway 6s ease-in-out infinite}
+@keyframes o3sway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+.o3-tv{position:relative;padding:9px;border-radius:12px;background:linear-gradient(180deg,#26282d,#0c0d10);box-shadow:0 0 0 1px #000,0 22px 34px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12)}
+.o3-glow{position:absolute;left:0;right:0;top:110px;bottom:14px;background:var(--tc);filter:blur(26px);opacity:.6;pointer-events:none}
+.o3-tv::after{content:'';position:absolute;left:50%;bottom:-6px;width:70px;height:5px;transform:translateX(-50%);border-radius:0 0 4px 4px;background:#0b0c0e}
+.o3-scr{position:relative;border-radius:4px;overflow:hidden;background:radial-gradient(ellipse at 50% 0,#17202c,#0a0e14 70%);color:#e8ecf2}
+.o3-scr::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.07),rgba(255,255,255,0) 32%)}
+.o3-scr .of2-pane{max-height:330px}
+.o3-desk{position:relative;background:#2a1a0e}
+.o3-top{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 4px;padding:14px 10px 8px;background:
+  radial-gradient(ellipse 45% 70% at 15% 0,rgba(255,214,150,.22),transparent 70%),
+  repeating-linear-gradient(176deg,rgba(0,0,0,.07) 0 2px,transparent 2px 9px,rgba(255,255,255,.03) 9px 10px,transparent 10px 17px),
+  linear-gradient(180deg,#8a5c3a,#6b4428 60%,#5b3920);clip-path:polygon(3% 0,97% 0,100% 100%,0 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.18)}
+.o3-edge{height:13px;background:linear-gradient(180deg,#4a2e19,#2a190c);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 6px 10px rgba(0,0,0,.5)}
+.o3-obj{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 2px 6px;border:0;border-radius:10px;background:none;cursor:pointer;color:#f6ead6;transition:transform .15s,background .15s}
+.o3-obj svg{width:56px;height:56px;filter:drop-shadow(0 2px 1px rgba(0,0,0,.35))}
+.o3-obj b{font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;text-shadow:0 1px 2px #000;opacity:.92}
+.o3-obj:hover,.o3-obj:focus-visible{transform:translateY(-3px);background:rgba(255,230,180,.08)}
+.o3-obj i{position:absolute;top:0;right:calc(50% - 34px);background:#ff3b30;color:#fff;font:700 11px Inter,sans-serif;border-radius:999px;padding:1px 6px;font-style:normal;box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.o3-obj.ring svg{animation:ofRing 1.4s ease-in-out infinite}
+.o3-led{fill:#3b0d0b}.o3-led.on{fill:#ff3b30;animation:o3blink 1s steps(2) infinite}@keyframes o3blink{50%{fill:#5a1310}}
+@media (max-width:620px){.o3-jer,.o3-wb,.o3-clk{display:none}.o3-pen{flex-basis:74px}.o3-plate b{font-size:20px}}
+@media (min-width:621px){.o3-top{grid-template-columns:repeat(var(--n,9),1fr);padding:16px 18px 8px}.o3-obj svg{width:60px;height:60px}}
+</style>
 <style>/*OFFICE2*/
 .of2{border-radius:14px;overflow:hidden;margin:0 0 10px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 8px 24px rgba(0,0,0,.45);background:#2a1d13}
 .of2-wall{padding:12px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 2px,transparent 2px 64px),linear-gradient(180deg,#6b4a30,#4b3220 70%,#3d2919)}
@@ -5986,7 +6030,7 @@ const NNIFILM = (() => {
 try { window.NNISAVE.ready.then(() => { try { if (window.NNIDynasty && window.NNIDynasty.render && document.querySelector(".savebar, #dynNew")) window.NNIDynasty.render(); } catch (e) {} }); } catch (e) {}</script>
 <!--DYNSPLIT--><script>/*DYNLOAD*/
 (function () {
-  const SRC = 'sim_dyn.js?v=e0a21b765c';
+  const SRC = 'sim_dyn.js?v=2d309a2b34';
   let loading = null;
   const label = '🏆 Dynasty mode: coach a program season after season';
   function stub() {
