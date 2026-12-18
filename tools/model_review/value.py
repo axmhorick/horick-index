@@ -12,7 +12,7 @@
    the level of a backup or an available transfer).
 4. Wins above replacement = PAR x games played x 0.025 (win probability per point of margin; margins have an SD of
    about 16 points, so one point is worth about 2.5% of a win at an even spread).
-5. Dollars: $ per win from the rev-share cap ($20.5M): the cap divided by the average total WAR of the top-30
+5. Dollars: $ per win from the rev-share cap ($21.3M for 2026-27): the cap divided by the average total WAR of the top-30
    rosters (the programs that spend to the cap). Value at rev-share prices, not a market quote.
 Also "next man up": the gap to the player who'd replace him on his own team (his team's next-best regular at the
 position), which is what losing him costs that team.
@@ -31,7 +31,7 @@ k = sum(DATA[g] * n for g, n in LINEUP.items()) / sum(OLD[g] * n for g, n in LIN
 SIDE_K = {'O': 1.25, 'D': 1.63}
 OFFG = {'QB', 'RB', 'WR', 'TE', 'OT', 'IOL'}
 W = {g: round(float(np.sqrt(DATA[g] * OLD[g] * k)) * SIDE_K['O' if g in OFFG else 'D'], 2) for g in OLD}
-Z_REPL, WIN_PER_PT, CAP = -0.8, 0.025, 20.5e6
+Z_REPL, WIN_PER_PT, CAP = -0.8, 0.025, 21.3e6
 # team snaps per game and games
 tsn = collections.Counter(); tgames = collections.defaultdict(set)
 for p in D:
