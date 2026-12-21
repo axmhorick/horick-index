@@ -53,3 +53,5 @@ All are safe to re-run.
 - sim_patch_bcast.py + bcast/ (Dec 21): broadcast package modeled on EA CFB 27's dynasty screens (header bar, original badges, matchup hero, checklist + Advance to, Coach tab with XP/perks, ESPN desk, lineup cards, Stats & Records, cap sheet + raises, win-prob + why); needs office3
 - sim_patch_sorts.py (Dec 21): HS board gets rating/potential/rank/interest/scouted/name sorts + reverse; offseason portal gets position filter, sort menu and reverse
 - sim_patch_gv.py (+ gv/): game-day visuals: momentum meter, live win-prob sparkline + timeouts, big-moment banners with phone buzz, play drawings on call buttons (Dec 21)
+- sim_patch_dui.py (+ dui/): Dynasty visuals: news ticker, formation depth chart (tap to swap), recruiting heat map, player cards, program arc graph, color legend (Dec 21)
+- sim_patch_life.py (+ life/): College GameDay, Heisman watch, committee Tuesday reveal, spring game, draft season (combine/pro day/draft night), media days, 105-man fall camp count (Dec 21)
