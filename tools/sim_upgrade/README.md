@@ -51,3 +51,4 @@ All are safe to re-run.
 - sim_patch_office2.py + office2/ (Dec 18): Dynasty Home as a coach's office: wall board (week, schedule, standings, Top 25, news), desk objects for the other tabs, to-do strip, folded drawers, and a game-day dock pinned to the bottom of every Dynasty tab
 - sim_patch_office3.py + office3/ (Dec 18): the office drawn (wall, jersey, brass plate, whiteboard, clock, pennant with title years, wall TV, walnut desk with drawn objects); needs office2 first
 - sim_patch_bcast.py + bcast/ (Dec 21): broadcast package modeled on EA CFB 27's dynasty screens (header bar, original badges, matchup hero, checklist + Advance to, Coach tab with XP/perks, ESPN desk, lineup cards, Stats & Records, cap sheet + raises, win-prob + why); needs office3
+- sim_patch_sorts.py (Dec 21): HS board gets rating/potential/rank/interest/scouted/name sorts + reverse; offseason portal gets position filter, sort menu and reverse
