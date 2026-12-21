@@ -52,3 +52,4 @@ All are safe to re-run.
 - sim_patch_office3.py + office3/ (Dec 18): the office drawn (wall, jersey, brass plate, whiteboard, clock, pennant with title years, wall TV, walnut desk with drawn objects); needs office2 first
 - sim_patch_bcast.py + bcast/ (Dec 21): broadcast package modeled on EA CFB 27's dynasty screens (header bar, original badges, matchup hero, checklist + Advance to, Coach tab with XP/perks, ESPN desk, lineup cards, Stats & Records, cap sheet + raises, win-prob + why); needs office3
 - sim_patch_sorts.py (Dec 21): HS board gets rating/potential/rank/interest/scouted/name sorts + reverse; offseason portal gets position filter, sort menu and reverse
+- sim_patch_gv.py (+ gv/): game-day visuals: momentum meter, live win-prob sparkline + timeouts, big-moment banners with phone buzz, play drawings on call buttons (Dec 21)
