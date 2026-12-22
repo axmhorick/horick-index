@@ -2202,6 +2202,7 @@
     if (S.contract && S.car && S.car.role !== 'HC') { const m = jobSal(); if (m > S.contract.sal) { S.contract.sal = m; S.news.unshift(`💵 Your salary goes up to ${money(m)} a year.`); } if (S.prog) careerPlace(); }
     S.sched = S.year > Y.year ? SCHED.season(S.year) : buildSeason(false); fill12(S.sched, 0); S.fill12 = S.year; S.schedV = 2; markConf();
     { const B = budget(), pr = payroll(); if (S.prog && pr > B * 0.95) { const k = B * 0.95 / pr; for (const p of S.roster) p.pay = +((p.pay || 0) * k).toFixed(2); S.news.unshift('💵 Payroll was over budget: every deal was restructured to fit.'); } }
+    { const f = capFill(0.95); if (f) S.news.unshift(`💵 New year, money spent: ${f.n ? f.n + ' raise' + (f.n === 1 ? '' : 's') + ' and ' : ''}retention deals worth ${money(f.spent)} bring payroll to ${money(payroll())} of your ${money(budget())} budget.`); }
     if (S.prog) { S.prog.fat = 10; S.prog.lobbied = false; S.prog.press = null; S.prog.event = null; academicsCheck(); }
     syncAll(); if (!S.tac) initTac(); autoDepth(); S.inbox = S.inbox || []; battles('Fall camp'); S.base = rosterAvgs(); bossNewSeason(); careerNewSeason(); pwoNewSeason(); setGoals(); initRec(); initAw(); S.nextId = nextId; seasonMail();
     S.news.unshift(`📅 The ${S.year} season begins. Preseason rank: ${rankOf(S.team) <= 25 ? '#' + rankOf(S.team) : 'unranked'}.`);
@@ -2277,9 +2278,19 @@
   const hours = () => Math.round(90 + (sr('RC') - 70)) + profHours() + wkHours();
   function mkCoach(role, r) { r = Math.round(clamp(r, 45, 97)); return { role, n: fakeName(), r, sal: staffSal(r), yrs: 0 }; }
   function setupPlayer(p) { if (p.m == null) p.m = 70 + Math.round(gauss() * 8); if (p.gpa == null) p.gpa = +clamp(2.9 + gauss() * 0.4, 1.7, 4).toFixed(2); if (p.gp == null) p.gp = 0; if (p.pay == null) p.pay = 0; }
+
+  function capFill(tgt) { // put unspent budget to work: raises to the most underpaid, then retention bonuses
+    if (!S || !S.prog || isAcad(S.team)) return null; const B = budget(); let room = +(B * tgt - payroll()).toFixed(2); if (room <= 0.05) return null;
+    let n = 0, spent = 0;
+    const L = S.roster.filter((p) => !p.wo && value(p) > (p.pay || 0) + 0.01).sort((a, b) => (value(b) - (b.pay || 0)) - (value(a) - (a.pay || 0)));
+    for (const p of L) { if (room <= 0.02) break; const add = Math.min(room, value(p) - (p.pay || 0)); p.pay = +((p.pay || 0) + add).toFixed(2); room -= add; spent += add; n++; p.m = clamp((p.m ?? 70) + 3, 5, 100); }
+    if (room > 0.1) { const T = S.roster.filter((p) => !p.wo && value(p) >= 0.02), tv = T.reduce((t, p) => t + value(p), 0) || 1, R0 = room;
+      for (const p of T) { const add = Math.min(R0 * value(p) / tv, value(p) * 3 - (p.pay || 0)); if (add > 0.005) { p.pay = +((p.pay || 0) + add).toFixed(2); spent += add; room -= add; } } }
+    return spent > 0.05 ? { n, spent: +spent.toFixed(2) } : null;
+  }
   function scalePay() { // first-year contracts: about 85% of the budget, split by market value
     const tot = S.roster.reduce((t, p) => t + value(p), 0), k = tot ? budget() * 0.85 / tot : 0;
-    for (const p of S.roster) p.pay = +(value(p) * Math.min(1.1, k)).toFixed(2);
+    for (const p of S.roster) p.pay = +(value(p) * Math.min(3, k)).toFixed(2);
   }
   function initProg() {
     const pr = prestige(), lvl = clamp(Math.round(1 + pr / 25), 1, 5), base = 62 + (pr - 50) * 0.35;
@@ -4629,15 +4640,16 @@
     const B = budget(), rc = revCap(), P = payroll(), room = B - P, pct = Math.min(100, P / Math.max(B, 0.1) * 100);
     const L = S.roster.filter((p) => (p.pay || 0) > 0 || p.ovr >= 78).map((p) => ({ p, v: value(p), pay: p.pay || 0 })).sort((a, b) => b.pay - a.pay);
     const asks = S.roster.filter((q) => q.ovr >= 80 && value(q) > 1.5 * (q.pay || 0) + 0.05 && !(S.raiseNo && S.raiseNo[q.id] === S.year)).sort((a, b) => value(b) - value(a)).slice(0, 4);
-    const tag = (x) => x.pay > x.v * 1.35 ? '<i class="bc-ov">Overpaid</i>' : x.v > x.pay * 1.5 ? '<i class="bc-un">Bargain</i>' : '';
+    const prem = Math.max(1, B * 0.95 / Math.max(0.1, S.roster.filter((q) => !q.wo).reduce((t, q) => t + value(q), 0))), tag = (x) => x.pay > x.v * prem * 1.35 ? '<i class="bc-ov">Overpaid</i>' : x.v * prem > x.pay * 1.5 ? '<i class="bc-un">Bargain</i>' : '';
     return `<div class="bc-card"><div class="bc-cht"><b>CAP SHEET</b><span>Rev-share cap ${money(rc)} · your budget ${money(B)}</span></div>
-      <div class="bc-capm"><u><em style="width:${pct}%;background:${room < 0 ? '#e74c3c' : '#2ecc71'}"></em></u><div><span>Payroll <b>${money(P)}</b></span><span>${room >= 0 ? 'Room' : 'Over by'} <b>${money(Math.abs(room))}</b></span></div></div>
+      <div class="bc-capm"><u><em style="width:${pct}%;background:${room < 0 ? '#e74c3c' : '#2ecc71'}"></em></u><div><span>Payroll <b>${money(P)}</b></span><span>${room >= 0 ? 'Room' : 'Over by'} <b>${money(Math.abs(room))}</b></span></div></div>${room > B * 0.06 ? `<div class="bc-ask"><div><b>💵 ${money(room)} unspent</b> <span class="hint">Programs spend close to their cap. Raises go to your most underpaid players first, then retention deals for your best; 5% stays open for raise requests. (This also happens on its own every new season.)</span></div><div><button class="btn" data-bcfill="1">Spend the rest</button></div></div>` : ''}
       ${asks.length ? `<div class="h3">💬 Raise requests</div>${asks.map((q) => `<div class="bc-ask"><div><b>${esc(q.n)}</b> <span class="hint">${esc(q.pos)} · ${q.ovr} OVR · paid ${money(q.pay || 0)}, worth ${money(value(q))}</span></div><div><button class="btn" data-bcraise="${q.id}">Pay ${money(value(q))}</button><button class="btn" data-bcnoraise="${q.id}">Not now</button></div></div>`).join('')}<p class="hint">Underpaid stars lose a little morale every week until you pay them or tell them no (a no costs morale once, and unhappy players are likelier to hit the portal).</p>` : ''}
       <details class="sec"><summary>💰 Top of the payroll: pay vs market value</summary><table class="bc-rt"><tr><th>Player</th><th>Pos</th><th>OVR</th><th>Pay</th><th>Market</th><th></th></tr>${L.slice(0, 15).map((x) => `<tr><td>${esc(x.p.n)}</td><td>${esc(x.p.pos)}</td><td>${x.p.ovr}</td><td>${money(x.pay)}</td><td>${money(x.v)}</td><td>${tag(x)}</td></tr>`).join('')}</table></details></div>`;
   }
   document.addEventListener('click', (ev) => {
     if (!S || !ev.target.closest) return;
-    const b = ev.target.closest('[data-cxbuy],[data-bclt],[data-bcraise],[data-bcnoraise],#bcAdvGo,[data-bcdock]'); if (!b) return;
+    const b = ev.target.closest('[data-cxbuy],[data-bclt],[data-bcraise],[data-bcnoraise],#bcAdvGo,[data-bcdock],[data-bcfill]'); if (!b) return;
+    if (b.dataset.bcfill) { const f = capFill(0.95); S.news.unshift(f ? `💵 Money spent: ${f.n ? f.n + ' raise' + (f.n === 1 ? '' : 's') + ' and ' : ''}retention deals worth ${money(f.spent)}. Payroll ${money(payroll())} of ${money(budget())}.` : '💵 Nothing left to spend.'); save(); render(); return; }
     if (b.id === 'bcAdvGo') { const v = (document.getElementById('bcAdvTo') || {}).value || 'wk'; if (v === 'wk') { recMsg = ''; busyOn('advance'); advance(); render(); busyOff(); } else bcAdvance(v); return; }
     if (b.dataset.bcdock) { const d = document.querySelector('.of-dock'); if (d) { d.scrollIntoView({ behavior: 'smooth', block: 'end' }); d.classList.add('bc-flash'); setTimeout(() => d.classList.remove('bc-flash'), 1200); } return; }
     if (b.dataset.bclt) { BC_LT = b.dataset.bclt; render(); return; }
