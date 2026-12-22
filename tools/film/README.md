@@ -3,3 +3,9 @@
 Rebuild after a new PFF feed: `python3 build_film.py out` → `python3 make_page.py out/film.html 0` →
 `PASS=… SALT=… node enc_games.js out/games private/film` → `PASS=… SALT=… node encrypt_page.js out/film.html private/film.html "Film Room (private)"`.
 Same salt as private/index.html so one unlock covers both. PFF data is licensed: never commit the plain JSON or HTML.
+
+## Rooms (Dec 22)
+🎞 Games (one game) · ✂️ Cut-ups (a team's whole season in one reel) · 🔎 Scout (next opponent from the open picks, or 🪞 self-scout) with a tendency table and a 10-play 🧠 tendency test · ⭐ Clips (saved lists with coaching notes, this device only).
+Filter bar: situation (down & distance, red zone, goal line, 2-minute, backed up, 4th-quarter lead/trail), personnel, formation, coverage (incl. blitzes, disguised shells). Position focus (QB, O-line, receivers, TEs, backs, D-line, LBs, corners, safeties) sets the camera, rings the position and swaps the quiz for that room's questions.
+Tendency-test scores are saved in localStorage `nniFilmTend`; the private sim's Dynasty game plan counts 6+/10 in the last 10 days as film study (up to +0.25).
+build_film.py now also writes personnel (pe), formation group (fg), screen (scr) and timeouts (tmo/tmd). make_page.py fills __NEXT__ from /home/claude/inj22/picks.csv (open games).

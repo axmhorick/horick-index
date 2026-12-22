@@ -577,7 +577,9 @@ const NNILEARN = (() => {
     const pk = `${S.year}|${S.phase}|${S.wi}|${S.post && S.post.rounds ? S.post.rounds.length : 0}|${opp}`;
     if (!(S.prep && S.prep.k === pk)) { const sc = 4 + Math.floor(Math.random() * 3); S.prep = { k: pk, s: sc, n: 8, staff: 1 }; (S.news || []).unshift(`🤖 Your staff prepped for ${opp}: ${sc}/8 on the film quiz and a call sheet with ${sheetScore(G, tn)} counter${sheetScore(G, tn) === 1 ? '' : 's'}.`); }
   }
-  function dynAdj(S, opp) { try { ensureAuto(S, opp); if (!S || !opp || !S.gw || S.gw.k !== gwKey(S, opp)) return 0; const tn = tendencies(opp); if (!tn) return 0; return Math.min(0.5, 0.1 * sheetScore(S.gw, tn)); } catch (e) { return 0; } }
+  // 🎞️ Film Room tendency test on this opponent (private site, same device): 6+/10 in the last 10 days = film study
+  function filmAdj(opp) { const T = LS.get('nniFilmTend', {})[opp]; if (!T || T.n < 10 || T.s < 6 || Date.now() - (T.at || 0) > 10 * 864e5) return 0; return Math.min(0.25, (T.s / T.n - 0.4) * 0.5); }
+  function dynAdj(S, opp) { try { ensureAuto(S, opp); if (!S || !opp || !S.gw || S.gw.k !== gwKey(S, opp)) return 0; const tn = tendencies(opp); if (!tn) return 0; return Math.min(0.5, 0.1 * sheetScore(S.gw, tn)) + filmAdj(opp); } catch (e) { return 0; } }
   const pct = (x) => Math.round(x * 100) + '%';
   function gwCard(S, opp) {
     if (!S || !opp || !A || !E) return ''; const tn = tendencies(opp); if (!tn) return '';
@@ -592,7 +594,7 @@ const NNILEARN = (() => {
       <p class="hint" style="margin:4px 0">Tendencies by situation, ${src}. Build a call sheet that counters them and split practice time. Counters on the sheet add up to <b>+0.5</b> on top of the prep quiz.</p>
       <details class="sec" open><summary>🔎 Scouting report</summary><table class="l3-tbl"><tr><th>Situation</th><th>Run</th><th>Go-to</th><th>Coverage</th><th>Blitz</th></tr>${rows}</table>
       <div class="gw-clips"><button class="btn" data-gwclip="run" data-opp="${esc(opp)}">▶ Their go-to run</button><button class="btn" data-gwclip="pass" data-opp="${esc(opp)}">▶ Their go-to pass</button><button class="btn" data-gwclip="d3" data-opp="${esc(opp)}">▶ Their 3rd-down coverage</button></div>
-      ${PRIV() ? '<p class="hint">🎞️ <a href="film.html">Watch their real snaps in the Film Room</a>.</p>' : ''}</details>
+      ${PRIV() ? `<p class="hint">🎞️ <a href="film.html">Watch their real snaps in the Film Room</a> (🔎 Scout → ${esc(opp)} → 🧠 Tendency test). ${filmAdj(opp) > 0 ? `✅ Your tendency test counts: +${filmAdj(opp).toFixed(2)}.` : '6 of 10 on their tendency test adds up to +0.25.'}</p>` : ''}</details>
       <details class="sec" open><summary>🗒️ Call sheet · ${used}/${cap} installed · ${sc} counter${sc === 1 ? '' : 's'} (+${adj.toFixed(1)})</summary><div class="gw-sheet">${SLOTS.map(opt).join('')}</div><p class="hint">✅ = the call that best counters what they do there. In the game, calling a sheet play in its situation gets the practice reps: +3% yards.</p></details>
       <details class="sec"><summary>🏋️ Practice split</summary>
         ${[['film', '🎞️ Film study', `Assignment ${asg}: fewer busted coverages and blown reads`], ['inst', '🧩 Install', `${cap} calls on the sheet`], ['cond', '🫁 Conditioning', 'Fresher in the 4th quarter']].map(([k, l, d]) => `<label class="gw-rng"><span>${l} <b>${sp[k]}%</b></span><input type="range" min="0" max="100" step="1" value="${sp[k]}" data-gwr="${k}"><i>${d}</i></label>`).join('')}

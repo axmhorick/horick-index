@@ -156,6 +156,9 @@ for fn in FEEDS:
             ms=r['pff_MOFOCSHOWN'], mp=r['pff_MOFOCPLAYED'], stn=r['pff_STUNT'] == '1', pk=r['pff_DEF_PACKAGE'], mug=r['pff_MUG_LOOK'], pc=r['pff_PASSCOVERAGE'],
             box=int(num((r['pff_BOXPLAYERS'] or '').split(';')[0]) or 0),
             prs=[short(m) for m in re.findall(r'(\w+ D\d+) >', r['pff_PRESS'] or '')],
+            pe=(r.get('pff_OFFPERSONNELBASIC') or '').replace(' (*)', '').replace('Unknown', ''), fg=r.get('pff_OFFFORMATIONGROUP') or '',
+            scr=r.get('pff_SCREEN') == '1', tmo=int(num(r.get('pff_OFF_TIMEOUTS_REMAINING')) or 0) if r.get('pff_OFF_TIMEOUTS_REMAINING') else None,
+            tmd=int(num(r.get('pff_DEF_TIMEOUTS_REMAINING')) or 0) if r.get('pff_DEF_TIMEOUTS_REMAINING') else None,
         )
         if r['pff_RUNPASS'] == 'P':
             P.update(qb=short(qb), tg=short(tgt), pd=pd, pw=pw, pr=r['pff_PASSRESULT'], yac=num(r['pff_YARDSAFTERCATCH']),
