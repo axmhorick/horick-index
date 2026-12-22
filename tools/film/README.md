@@ -9,3 +9,6 @@ Same salt as private/index.html so one unlock covers both. PFF data is licensed:
 Filter bar: situation (down & distance, red zone, goal line, 2-minute, backed up, 4th-quarter lead/trail), personnel, formation, coverage (incl. blitzes, disguised shells). Position focus (QB, O-line, receivers, TEs, backs, D-line, LBs, corners, safeties) sets the camera, rings the position and swaps the quiz for that room's questions.
 Tendency-test scores are saved in localStorage `nniFilmTend`; the private sim's Dynasty game plan counts 6+/10 in the last 10 days as film study (up to +0.25).
 build_film.py now also writes personnel (pe), formation group (fg), screen (scr) and timeouts (tmo/tmd). make_page.py fills __NEXT__ from /home/claude/inj22/picks.csv (open games).
+
+## 🎯 Live scout (Dec 22)
+Fifth room. Tap personnel, formation (2x2, trips, bunch, empty, 2x1, heavy), QB alignment, down, distance and field zone; the panel shows the team's tendencies from that look (offense: play type, run concepts and direction, targeted routes, time to throw; defense: coverage, blitz, rushers, rotation, box). If the exact look has fewer than 8 snaps it drops field zone, then QB alignment, formation and distance, and says which. ▶ plays the matching snaps.
