@@ -1,0 +1,3 @@
+const fs=require('fs'),C=require('./clockread.js');C.load(fs.readFileSync('w.b64','utf8'));const b=fs.readFileSync(process.argv[2]);let o=0,n=0,ok=0,bad=0,nul=0;const by={},ex=[];const t0=Date.now();
+while(o<b.length){const l=b[o],s=b.readUInt16LE(o+1),w=b.readUInt16LE(o+3),h=b.readUInt16LE(o+5);o+=7;const t=b.slice(o,o+l).toString();o+=l;const d=b.slice(o,o+w*h);o+=w*h;n++;const r=C.read({w,h,d}),k=h<18?'<18px':h<28?'18-28':'28+';by[k]=by[k]||[0,0,0];if(!r){nul++;by[k][2]++;if(ex.length<14&&Math.random()<.2)ex.push(t+'→none h'+h)}else if(r.sec===s){ok++;by[k][0]++}else{bad++;by[k][1]++;if(ex.length<30)ex.push(t+'→'+r.sec+' c'+r.c.toFixed(2)+' h'+h)}}
+console.log({n,right:ok/n,wrong:bad/n,none:nul/n,ms:(Date.now()-t0)/n});console.log(by);console.log(ex.join(' | '));
