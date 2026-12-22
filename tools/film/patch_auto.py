@@ -4,12 +4,14 @@ import os, re, sys
 p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 C = next(d for d in ['/home/claude/clock', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'clock')] if os.path.exists(d + '/clockread.js'))
 A = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto.js'), encoding='utf-8').read()
-BODY = '/*AUTO*/\n' + re.sub(r"\nif \(typeof module.*\n?", '\n', open(C + '/clockread.js', encoding='utf-8').read()) + "CLOCKR.load('" + open(C + '/w.b64').read().strip() + "');\n" + A + '/*/AUTO*/'
+BODY = '/*AUTO*/\n' + re.sub(r"\nif \(typeof module.*\n?", '\n', open(C + '/clockread.js', encoding='utf-8').read()) + "CLOCKR.load('" + open(C + '/w.b64').read().strip() + "');\n" + A + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rec.js'), encoding='utf-8').read() + '/*/AUTO*/'
 CSS = """/*AUTOCSS*/
 body.autosync .side, body.autosync .stage, body.autosync .bar, body.autosync .info { display:none !important; } body.vidon .app { grid-template-rows:minmax(0,1fr); } body.autosync .app { grid-template-columns:minmax(0,1fr); } body.autosync .vid { border:0; }
 body.autosync .vid .fr { height:min(74vh, 56.25vw); min-height:0; aspect-ratio:auto; width:min(100%, calc(74vh * 16 / 9)); margin:0 auto; }
 .abox { position:relative; display:inline-block; max-width:100%; cursor:crosshair; touch-action:none; user-select:none; } .abox canvas { display:block; position:static; width:auto; height:auto; max-width:100%; max-height:86vh; border-radius:8px; } .abox i { position:absolute; border:2px solid #ffcf4a; background:rgba(255,207,74,.18); pointer-events:none; }
 .apb { height:8px; border-radius:8px; background:rgba(130,160,230,.2); overflow:hidden; } .apb i { display:block; height:100%; background:#35d07f; }
+#rstrip { display:none; height:26px; flex:none; background:#444; width:min(100%, calc(74vh * 16 / 9)); margin:0 auto; } body.scan #rstrip { display:flex; } #rstrip i { flex:1; background:#444; }
+.rol { margin:0; padding-left:20px; display:grid; gap:5px; } .vid label.btn, .vid label.snap { display:inline-block; }
 /*/AUTOCSS*/"""
 if '/*AUTO*/' in s:
     s = re.sub(r'/\*AUTO\*/.*?/\*/AUTO\*/', lambda m: BODY, s, flags=re.S); s = re.sub(r'/\*AUTOCSS\*/.*?/\*/AUTOCSS\*/', lambda m: CSS, s, flags=re.S)
