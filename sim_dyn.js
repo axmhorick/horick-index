@@ -4371,7 +4371,7 @@
   };
   const CX_COST = [1, 1, 2, 2];
   function cx() { if (!S.cx) S.cx = { xp: 0, lvl: 1, pts: 1, own: {}, log: [], sy: 0 }; return S.cx; }
-  const cxNeed = (l) => 300 + 120 * l;
+  const cxNeed = (l) => Math.round(400 * Math.pow(l, 1.5));   // Dec 21: was 300 + 120 x level; levels are a career grind now
   const cxHas = (a, i) => !!(S && S.cx && S.cx.own[a + i]);
   function cxAdd(n, why) {
     const C = cx(); n = Math.round(n); if (!n) return; C.xp += n; C.log.unshift(`+${n} XP · ${why}`); C.log.length = Math.min(C.log.length, 12);
@@ -4379,18 +4379,18 @@
   }
   function cxGame(gm) {
     if (!gm || !gm.res) return; const home = gm.h === S.team, my = home ? gm.res[1] : gm.res[0], th = home ? gm.res[0] : gm.res[1], opp = home ? gm.a : gm.h, rk = rankOf(opp);
-    const w = my > th; let x = w ? 150 : 45, why = w ? `win over ${opp}` : `loss to ${opp}`;
-    if (w && rk <= 10) { x += 200; why += ' (top 10)'; } else if (w && rk <= 25) { x += 100; why += ' (ranked)'; }
-    if (w && rivalOf(S.team, opp)) { x += 75; why += ', rivalry'; }
-    if (w && gm.label) { x += 150; why += ', ' + gm.label.replace(/^\W+/, ''); }
+    const w = my > th; let x = w ? 60 : 15, why = w ? `win over ${opp}` : `loss to ${opp}`;
+    if (w && rk <= 10) { x += 90; why += ' (top 10)'; } else if (w && rk <= 25) { x += 45; why += ' (ranked)'; }
+    if (w && rivalOf(S.team, opp)) { x += 35; why += ', rivalry'; }
+    if (w && gm.label) { x += 75; why += ', ' + gm.label.replace(/^\W+/, ''); }
     cxAdd(x, why);
   }
   function cxSeason() {
     const C = cx(); if (C.sy === S.year) return; C.sy = S.year;
-    let n = 0; for (const g of (S.ad && S.ad.goals) || []) { try { if (goalMet(g)) { n++; cxAdd(300, 'AD goal: ' + g.t); } } catch (e) { } }
-    const P = S.post || {}; if ((P.champs || []).includes(S.team)) cxAdd(600, 'conference title');
-    if ((P.field || []).includes(S.team)) cxAdd(400, 'made the playoff');
-    try { const c = S.rec && S.rec.board ? S.rec.board.filter((p) => p.st === 'me').length : 0; if (c) cxAdd(c * 12, `${c} signees`); } catch (e) { }
+    let n = 0; for (const g of (S.ad && S.ad.goals) || []) { try { if (goalMet(g)) { n++; cxAdd(120, 'AD goal: ' + g.t); } } catch (e) { } }
+    const P = S.post || {}; if ((P.champs || []).includes(S.team)) cxAdd(250, 'conference title');
+    if ((P.field || []).includes(S.team)) cxAdd(200, 'made the playoff');
+    try { const c = S.rec && S.rec.board ? S.rec.board.filter((p) => p.st === 'me').length : 0; if (c) cxAdd(c * 4, `${c} signees`); } catch (e) { }
   }
   const cxHours = () => (cxHas('rec', 0) ? 6 : 0) + (cxHas('rec', 2) ? 6 : 0);
   const cxDev = () => (cxHas('mot', 2) ? 0.35 : 0);
@@ -5552,7 +5552,7 @@
       save(); render(); window.scrollTo(0, 0); };
   }
   // testing hook
-  window.NNIDynasty = { state: () => S, race, finalizeAwards, pv, setTab: (t) => { tab = t; view = null; }, setOffTab: (t) => { offTab = t; view = null; }, openProfile: (id) => { view = id; }, talk, mailAct, setScheme, ovrOf, syncAll, know, paStars, fitPts, slotVal, estOvr, answerPress, resolveEvent, resolveRetention, hireCoach, upgrade, lobbyAD, progAdj, teamMorale, budget, payroll, retentionList, mkCoach, advance, fixRT: () => { fixRealTransfers(); return S.news[0]; }, staffRec: () => { if (S && S.rec && S.phase === 'regular') { STAFFREC = true; try { recAuto(); } catch (e) { console.error(e); } STAFFREC = false; } }, newDynasty: (t, c, r) => { newDynasty(t, c); if (r) careerStart(r); markConf(); }, careerMove, careerReview, careerAutoOff, careerOffers, startOffseason, newSeason, resolvePortal, resolveRecruiting, render, quickSimMine, currentGames, endSeasonForTest: () => S.phase, archOf, committee, apOrder, classRanks, battles, lureAct, reviewAct, mailAct2: mailAct };
+  window.NNIDynasty = { curTab: () => (view != null ? 'profile' : tab), state: () => S, race, finalizeAwards, pv, setTab: (t) => { tab = t; view = null; }, setOffTab: (t) => { offTab = t; view = null; }, openProfile: (id) => { view = id; }, talk, mailAct, setScheme, ovrOf, syncAll, know, paStars, fitPts, slotVal, estOvr, answerPress, resolveEvent, resolveRetention, hireCoach, upgrade, lobbyAD, progAdj, teamMorale, budget, payroll, retentionList, mkCoach, advance, fixRT: () => { fixRealTransfers(); return S.news[0]; }, staffRec: () => { if (S && S.rec && S.phase === 'regular') { STAFFREC = true; try { recAuto(); } catch (e) { console.error(e); } STAFFREC = false; } }, newDynasty: (t, c, r) => { newDynasty(t, c); if (r) careerStart(r); markConf(); }, careerMove, careerReview, careerAutoOff, careerOffers, startOffseason, newSeason, resolvePortal, resolveRecruiting, render, quickSimMine, currentGames, endSeasonForTest: () => S.phase, archOf, committee, apOrder, classRanks, battles, lureAct, reviewAct, mailAct2: mailAct };
 })();
 
 /*/DY*/

@@ -6190,7 +6190,7 @@ const NNIFILM = (() => {
 try { window.NNISAVE.ready.then(() => { try { if (window.NNIDynasty && window.NNIDynasty.render && document.querySelector(".savebar, #dynNew")) window.NNIDynasty.render(); } catch (e) {} }); } catch (e) {}</script>
 <!--DYNSPLIT--><script>/*DYNLOAD*/
 (function () {
-  const SRC = 'sim_dyn.js?v=42e8a48e82';
+  const SRC = 'sim_dyn.js?v=eb422ff12d';
   let loading = null;
   const label = '🏆 Dynasty mode: coach a program season after season';
   function stub() {
@@ -6221,6 +6221,88 @@ try { window.NNISAVE.ready.then(() => { try { if (window.NNIDynasty && window.NN
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script><!--/DYNSPLIT-->
+<script>/*CZ*/ // Collapsible Dynasty sections (Dec 21): every card header collapses (remembered per tab), every <details> remembers
+// how you left it, and each tab gets Collapse all / Expand all. Works on top of whatever the tab renders.
+(() => {
+  const KEY = 'nniCz', box = () => document.getElementById('dyn');
+  let M = {}; try { M = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { M = {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { } };
+  const tabOf = () => { try { return (window.NNIDynasty && NNIDynasty.curTab && NNIDynasty.curTab()) || 'x'; } catch (e) { return 'x'; } };
+  const norm = (t) => (t || '').replace(/[\d$%,.·↗↘→]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const headOf = (el) => {
+    if (el.classList.contains('bc-card')) return el.querySelector(':scope > .bc-cht') || null;
+    if (el.classList.contains('bc-act')) return el.querySelector(':scope > .bc-at2') || null;
+    if (el.classList.contains('gm')) { const f = el.firstElementChild; return f && f.tagName === 'B' ? f : null; }
+    return null;
+  };
+  let busy = false;
+  function enhance() {
+    const B = box(); if (!B || busy) return; busy = true;
+    try {
+      const T = tabOf(), cards = [...B.querySelectorAll('div.bc-card, div.gm, div.bc-act')];
+      let n = 0;
+      for (const el of cards) {
+        const h = headOf(el); if (!h) continue; n++;
+        if (!el.dataset.cz) {
+          el.dataset.cz = T + '|' + norm(h.textContent); h.classList.add('cz-h'); h.title = 'Tap to collapse or expand';
+        }
+        el.classList.toggle('cz-shut', M[el.dataset.cz] === 0);
+      }
+      for (const d of B.querySelectorAll('details')) {
+        if (d.classList.contains('mail') || d.dataset.czd) continue;
+        const s = d.querySelector(':scope > summary'); if (!s) continue; n++;
+        d.dataset.czd = T + '|d|' + norm(s.textContent);
+        const v = M[d.dataset.czd]; if (v === 0 && d.open) d.open = false; else if (v === 1 && !d.open) d.open = true;
+      }
+      let bar = B.querySelector('.cz-bar');
+      if (n >= 2 && !bar) {
+        const first = B.querySelector('[data-cz], details[data-czd]');
+        bar = document.createElement('div'); bar.className = 'cz-bar';
+        bar.innerHTML = '<button type="button" data-czall="0">⊟ Collapse all</button><button type="button" data-czall="1">⊞ Expand all</button>';
+        let at = first; while (at && at.parentElement && at.parentElement !== B && at.parentElement.children.length === 1) at = at.parentElement;
+        if (at && at.parentElement && at.parentElement.classList.contains('bc-grid')) at = at.parentElement;
+        if (at && at.parentElement) at.parentElement.insertBefore(bar, at); else B.prepend(bar);
+      }
+    } finally { busy = false; }
+  }
+  document.addEventListener('click', (ev) => {
+    const B = box(); if (!B || !B.contains(ev.target)) return;
+    const all = ev.target.closest('[data-czall]');
+    if (all) {
+      const v = +all.dataset.czall;
+      B.querySelectorAll('[data-cz]').forEach((el) => { M[el.dataset.cz] = v; el.classList.toggle('cz-shut', !v); });
+      B.querySelectorAll('details[data-czd]').forEach((d) => { M[d.dataset.czd] = v; d.open = !!v; });
+      save(); return;
+    }
+    const h = ev.target.closest('.cz-h');
+    if (h && !ev.target.closest('button, a, select, input, [data-tab], [data-oft]')) {
+      const el = h.parentElement; const shut = !el.classList.contains('cz-shut');
+      el.classList.toggle('cz-shut', shut); M[el.dataset.cz] = shut ? 0 : 1; save(); return;
+    }
+    const s = ev.target.closest('summary');
+    if (s && s.parentElement.dataset.czd) { const d = s.parentElement; setTimeout(() => { M[d.dataset.czd] = d.open ? 1 : 0; save(); }, 0); }
+  }, true);
+  let q = 0;
+  const kick = () => { if (q) return; q = requestAnimationFrame(() => { q = 0; enhance(); }); };
+  const start = () => { const B = box(); if (!B) return setTimeout(start, 400); new MutationObserver(kick).observe(B, { childList: true, subtree: true }); kick(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  window.NNICZ = { enhance, reset: () => { M = {}; save(); enhance(); } };
+})();
+</script>
+<style>/*CZCSS*/
+.cz-h{cursor:pointer;user-select:none;position:relative;padding-right:22px!important}
+.cz-h::after{content:'▾';position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.6;transition:transform .15s}
+.cz-shut > .cz-h::after{transform:translateY(-50%) rotate(-90deg)}
+.cz-shut > :not(.cz-h){display:none!important}
+.gm.cz-shut > .cz-h{display:block}
+.cz-shut{padding-bottom:inherit}
+.cz-bar{display:flex;justify-content:flex-end;gap:6px;margin:6px 0 8px}
+.cz-bar button{font:600 12px inherit;padding:4px 10px;border-radius:999px;border:1px solid rgba(127,140,170,.35);background:transparent;color:inherit;cursor:pointer;opacity:.85}
+.cz-bar button:hover{opacity:1}
+.bc-card.cz-shut,.gm.cz-shut{align-self:start}
+.cz-shut > .cz-h{margin-bottom:0!important}
+.bc-card.cz-shut,.bc-act.cz-shut{padding-bottom:10px!important}
+</style>
 <style>/*GVCSS*/
 .gv-strip{margin:8px 0 4px;padding:8px 10px;border-radius:12px;background:rgba(127,140,170,.10);border:1px solid rgba(127,140,170,.22);font-size:12px}
 .gv-row{display:flex;justify-content:space-between;align-items:center;gap:6px}
