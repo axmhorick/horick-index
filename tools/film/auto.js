@@ -30,7 +30,8 @@ const pageRect = () => $('vfr').getBoundingClientRect();
 function asGrab(box) { // box: fractions of the player; null = the whole player
   const v = AS.vid, r = pageRect(), sx = v.videoWidth / innerWidth, sy = v.videoHeight / innerHeight, b = box || { x: 0, y: 0, w: 1, h: 1 }, w = Math.max(4, Math.round(r.width * b.w * sx)), h = Math.max(4, Math.round(r.height * b.h * sy)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }).drawImage(v, (r.left + r.width * b.x) * sx, (r.top + r.height * b.y) * sy, w, h, 0, 0, w, h); return c;
 }
-function asRead() { const c = asGrab(AS.box), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, g = new Uint8Array(c.width * c.height); for (let i = 0; i < g.length; i++) g[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114; const r = CLOCKR.read({ w: c.width, h: c.height, d: g }); return r && r.c > 0.6 && r.sec <= 900 ? r.sec : null; }
+function asGray(box) { const c = asGrab(box), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, g = new Uint8Array(c.width * c.height); for (let i = 0; i < g.length; i++) g[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114; return { w: c.width, h: c.height, d: g }; }
+function asRead(box) { const im = asGray(box || AS.box), r = CLOCKR.read(im); return r && r.c > 0.6 && r.sec <= 900 ? r.sec : null; }
 async function asSeek(t) { // jump, wait until the picture is moving again (an ad just makes this wait)
   VID.P.seekTo(t, true); if (VID.P.getPlayerState() !== 1) VID.P.playVideo(); const t0 = performance.now(); let ad = false;
   while (!AS.stop) { await wait(50); const n = vnow(); if (VID.P.getPlayerState() === 1 && n > t + 0.12 && n < t + 6) break; const el = performance.now() - t0; if (el > 9000 && !ad) { ad = true; AS.msg = 'Waiting for the video (an ad may be playing)…'; asUi(); } if (el > 9000 && Math.floor(el / 5000) !== Math.floor((el - 50) / 5000)) { VID.P.seekTo(t, true); VID.P.playVideo(); } if (el > 150000) throw new Error('The video stopped responding.'); }
@@ -38,14 +39,27 @@ async function asSeek(t) { // jump, wait until the picture is moving again (an a
 }
 AS.lag = 180;
 async function asClock(t) { await asSeek(t); for (let k = 0; k < 3 && !AS.stop; k++) { const at = vnow() - AS.lag / 1000 * 0.6, c = asRead(); asClock.at = at; if (c != null) { AS.last = c; return c; } await wait(170); } return null; }
-async function asStart() {
-  if (!VID.ready || AS.on) return; if (VID.P.getPlaybackRate && VID.P.getPlaybackRate() !== 1) VID.P.setPlaybackRate(1); Object.assign(AS, { on: true, step: 'share', stop: false, msg: '', pct: 0, box: null, found: 0 }); VID.sync = false; VID.clip = null; PLAYING = false; document.body.classList.add('autosync'); asUi();
+async function asStart(go) { // go: started by a paste or click, so the browser's share prompt can open right away
+  if (AS.on) return; if (VID.ready && VID.P.getPlaybackRate && VID.P.getPlaybackRate() !== 1) VID.P.setPlaybackRate(1); Object.assign(AS, { on: true, step: 'share', stop: false, msg: '', pct: 0, box: null, found: 0 }); VID.sync = false; VID.clip = null; PLAYING = false; document.body.classList.add('autosync'); asUi(); if (go) return asShare();
+}
+// paste → share → everything else on its own: wait for the player, find the clock, sync
+async function asFind() {
+  AS.step = 'find'; AS.msg = ''; asUi(); for (let k = 0; k < 160 && !AS.stop && !(VID.ready && VID.P && VID.P.getDuration && VID.P.getDuration() > 0) && !VID.err; k++) { await wait(125); if (VID.ready && VID.P && VID.P.getPlayerState() !== 1 && k % 24 === 8) { if (VID.P.mute) VID.P.mute(); VID.P.playVideo(); } }
+  if (!AS.on) return; if (VID.err || !VID.ready || !(VID.P.getDuration() > 0)) { const m = VID.err; asEnd(m ? '' : 'The video didn’t load.'); if (m) { VID.err = m; vui(); } return; }
+  if (VID.P.mute) VID.P.mute(); const D = VID.P.getDuration(), seen = [], pause = () => wait(0);
+  try { for (const f of [0.1, 0.17, 0.27, 0.36, 0.43, 0.6, 0.68, 0.76, 0.84, 0.22, 0.32, 0.72, 0.13, 0.9]) {
+    AS.tries = (AS.tries || 0) + 1; asUi(); await asSeek(D * f); if (AS.stop) return; const t0 = vnow(), fr = asGray(null), L = await CLOCKR.locate(fr, pause); if (AS.stop) return; const B = L.map((o) => ({ sec: o.sec, box: { x: o.x / fr.w, y: o.y / fr.h, w: o.w / fr.w, h: o.h / fr.h } }));
+    if (vnow() - t0 < 2.4) await wait(2400); for (const o of B) { const v = asRead(o.box), dt = vnow() - t0; if (v == null) continue; const drop = o.sec - v;
+      if (drop >= 1 && drop <= dt + 1.5) { AS.box = o.box; return asRun(); } // it ticked down with the video: that's the game clock
+      if (drop === 0) { const p = seen.find((q) => q.f !== f && q.v !== v && Math.abs(q.box.x + q.box.w - o.box.x - o.box.w) < 0.012 && Math.abs(q.box.y - o.box.y) < 0.012); if (p) { AS.box = o.box; return asRun(); } seen.push({ f, v, box: o.box }); } } }
+  } catch (e) { asEnd(e.message); return; }
+  AS.step = 'box'; AS.msg = 'I couldn’t find the clock on my own, so show me once.'; asUi(true);
 }
 async function asShare() {
-  try { AS.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include' }); } catch (e) { AS.msg = 'The tab wasn’t shared. Tap Share this tab again and allow it.'; asUi(); return; }
+  try { AS.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include' }); } catch (e) { AS.msg = e && e.name === 'NotAllowedError' ? 'The tab wasn’t shared. Tap Share this tab and allow it.' : ''; asUi(); return; }
   AS.vid = document.createElement('video'); AS.vid.muted = true; AS.vid.srcObject = AS.stream; await AS.vid.play(); AS.stream.getVideoTracks()[0].addEventListener('ended', () => { if (AS.on && AS.step !== 'done') asEnd('Sharing stopped, so auto-sync stopped too.'); });
-  await wait(400); const ar = AS.vid.videoWidth / AS.vid.videoHeight / (innerWidth / innerHeight); if (ar < 0.94 || ar > 1.06) { AS.stream.getTracks().forEach((t) => t.stop()); AS.msg = 'That looks like a different tab or a window. Pick this tab in the list.'; asUi(); return; }
-  AS.step = 'box'; AS.msg = ''; if (VID.P.mute) VID.P.mute(); const D = VID.P.getDuration() || 0; asUi(); try { await asSeek(D * 0.12); } catch (e) {} asUi(true);
+  AS.tries = 0; await wait(400); const ar = AS.vid.videoWidth / AS.vid.videoHeight / (innerWidth / innerHeight); if (ar < 0.94 || ar > 1.06) { AS.stream.getTracks().forEach((t) => t.stop()); AS.msg = 'That looks like a different tab or a window. Pick this tab in the list.'; asUi(); return; }
+  return asFind();
 }
 function asEnd(msg) { AS.stop = true; AS.on = false; AS.shot = null; if (AS.stream) AS.stream.getTracks().forEach((t) => t.stop()); AS.stream = null; document.body.classList.remove('autosync'); if (VID.P) { VID.P.pauseVideo(); if (VID.P.unMute) VID.P.unMute(); } VID.err = ''; resize(); NEED = 40; vui(); if (msg) $('vbx').insertAdjacentHTML('afterbegin', `<div class="st">${esc(msg)}</div>`); }
 async function asRun() {
@@ -58,6 +72,7 @@ function asUi(redraw) {
   const z = $('vbx'); if (AS.step === 'run' && z.querySelector('.apb')) { z.querySelector('.apb i').style.width = Math.round(AS.pct * 100) + '%'; z.querySelector('.asl').textContent = `${AS.what || ''} · ${Math.round(AS.pct * 100)}%${AS.left ? ' · about ' + Math.max(1, Math.round(AS.left / 60)) + ' min left' : ''}${AS.last != null ? ' · last read ' + mmss(AS.last) : ''}`; z.querySelector('.asm').textContent = AS.msg; return; } if (AS.step === 'box' && z.querySelector('.abox') && !redraw) return;
   const stop = '<button class="btn" data-as="stop">Cancel</button>', m = AS.msg ? `<div class="err">${esc(AS.msg)}</div>` : '';
   if (AS.step === 'share') z.innerHTML = `<div><b>🤖 Auto-sync.</b> The page reads the game clock off the video to find every snap. Your browser will ask to share this tab. Nothing is recorded or sent anywhere; only the snap times are saved.</div>${m}<div class="vr"><button class="snap" style="flex:0 1 260px" data-as="share">Share this tab</button>${stop}</div>`;
+  else if (AS.step === 'find') z.innerHTML = `<div><b>🤖 Auto-sync.</b> Looking for the game clock on the scoreboard${AS.tries > 1 ? ` (spot ${AS.tries})` : ''}… Keep this tab in front.</div>${m}<div class="vr">${stop}</div>`;
   else if (AS.step === 'box') { z.innerHTML = `<div><b>Drag a tight box around the game clock</b> (just the numbers, like 12:41; not the quarter or play clock). If the scoreboard isn’t showing, skip ahead.</div>${m}<div class="asr st"></div><div class="vr"><button class="snap" style="flex:0 1 220px;display:none" data-as="go">Start auto-sync</button><button class="btn" data-as="more">Skip ahead 40s</button>${stop}</div><div class="abox"></div>`; if (redraw && AS.vid) { asBox(z.querySelector('.abox')); z.querySelector('.abox').scrollIntoView({ block: 'end' }); } }
   else if (AS.step === 'run') z.innerHTML = `<div><b>Auto-syncing.</b> Keep this tab in front and don’t scroll. The video will jump around.</div><div class="apb"><i style="width:0"></i></div><div class="asl st"></div><div class="asm err"></div><div class="vr"><button class="btn" data-as="fin">Stop and keep what’s found</button></div>`;
 }

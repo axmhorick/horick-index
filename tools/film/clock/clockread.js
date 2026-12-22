@@ -27,14 +27,25 @@ const CLOCKR = (() => {
     const D = digits(S), { dots, dh, y0, y1 } = S; let best = null;
     const gaps = []; for (let i = -1; i < D.length - 1; i++) { const a = i < 0 ? D[0].x0 - dh * 0.6 : D[i].x1, b = D[i + 1].x0, H = dots.filter((q) => (q.x0 + q.x1) / 2 > a - 1 && (q.x0 + q.x1) / 2 < b + 1); const up = H.some((q) => (q.y0 + q.y1) / 2 < y0 + (y1 - y0) * 0.6), dn = H.some((q) => (q.y0 + q.y1) / 2 > y0 + (y1 - y0) * 0.62); gaps.push({ i, colon: up && dn, dot: dn && !up }); }
     const run = (a, b) => { let v = 0, c = 1; for (let k = a; k <= b; k++) { if (!D[k] || D[k].d > 9) return null; v = v * 10 + D[k].d; c = Math.min(c, D[k].c); if (k > a && D[k].x0 - D[k - 1].x1 > dh * 0.55) return null; } return [v, c]; };
-    const put = (sec, c) => { if (c > 0.55 && (!best || c > best.c)) best = { sec, c }; };
+    const put = (sec, c, a, b, full) => { if (c > 0.55 && (!best || c > best.c)) best = { sec, c, full: !!full, x0: D[a].x0, x1: D[b].x1, y0, y1, dh }; };
     for (const { i, colon, dot } of gaps) {
-      if (colon) { const R = run(i + 1, i + 2); if (!R || R[0] > 59) continue; if (i < 0) { put(R[0], R[1] * 0.9); continue; } const two = i >= 1 ? run(i - 1, i) : null, one = run(i, i); if (two && D[i - 1].d === 1 && two[0] <= 15 && (two[0] < 15 || !R[0])) put(two[0] * 60 + R[0], Math.min(two[1], R[1])); else if (one) put(one[0] * 60 + R[0], Math.min(one[1], R[1])); }
-      else if (dot && i >= 0) { const L2 = i >= 1 ? run(i - 1, i) : run(i, i), T = run(i + 1, i + 1); if (L2 && T && L2[0] < 60) put(L2[0], Math.min(L2[1], T[1]) * 0.9); }
+      if (colon) { const R = run(i + 1, i + 2); if (!R || R[0] > 59) continue; if (i < 0) { put(R[0], R[1] * 0.9, i + 1, i + 2); continue; } const two = i >= 1 ? run(i - 1, i) : null, one = run(i, i); if (two && D[i - 1].d === 1 && two[0] <= 15 && (two[0] < 15 || !R[0])) put(two[0] * 60 + R[0], Math.min(two[1], R[1]), i - 1, i + 2, 1); else if (one) put(one[0] * 60 + R[0], Math.min(one[1], R[1]), i, i + 2, 1); }
+      else if (dot && i >= 0) { const L2 = i >= 1 ? run(i - 1, i) : run(i, i), T = run(i + 1, i + 1); if (L2 && T && L2[0] < 60) put(L2[0], Math.min(L2[1], T[1]) * 0.9, i, i + 1); }
     }
     return best;
   }
-  function read(im) { let b = null; for (const cut of [0, 0.66, 0.8]) { for (const br of [true, false]) { const S = segment(im, br, cut); if (!S) continue; const r = parse(S); if (r && (!b || r.c > b.c)) b = r; } if (b) return b; } return b; }
-  return { load, read, segment, digits, glyph, get ready() { return !!N; } };
+  function read(im, quick) { let b = null; for (const cut of quick ? [0] : [0, 0.66, 0.8]) { for (const br of [true, false]) { const S = segment(im, br, cut); if (!S) continue; const r = parse(S); if (r && (!b || r.c > b.c)) b = r; } if (b) return b; } return b; }
+  // find clock-looking text anywhere in the scoreboard areas of a frame → [{ sec, votes, x, y, w, h }] in frame pixels, best first
+  async function locate(fr, pause) {
+    const H = [], W = fr.w, zone = [[0.5, 1], [0, 0.24]]; let n = 0;
+    for (const f of [0.046, 0.062, 0.084]) { const h = Math.round(fr.h * f), w = Math.min(W, h * 5), sy = Math.max(2, Math.round(h * 0.2)), sx = Math.max(4, Math.round(h * 1.05)); if (h < 12) continue;
+      for (const [a, b] of zone) for (let y = Math.round(fr.h * a); y + h <= fr.h * b; y += sy) for (let x = 0; x + w <= W; x += sx) {
+        let lo = 255, hi = 0; for (let j = 2; j < h; j += 4) for (let i = 1; i < w; i += 3) { const v = fr.d[(y + j) * W + x + i]; if (v < lo) lo = v; if (v > hi) hi = v; } if (hi - lo < 70) continue;
+        if (pause && ++n % 60 === 0) await pause(); const c = new Uint8Array(w * h); for (let j = 0; j < h; j++) c.set(fr.d.subarray((y + j) * W + x, (y + j) * W + x + w), j * w);
+        const r = read({ w, h, d: c }, true); if (!r || !r.full || r.c < 0.8 || r.sec > 900) continue; const k = h / HH; H.push({ sec: r.sec, x0: x + r.x0 * k, x1: x + r.x1 * k, y0: y + r.y0 * k, y1: y + r.y1 * k, dh: r.dh * k }); } }
+    const out = []; for (const a of H) { const o = out.find((q) => q.sec === a.sec && Math.abs(q.x1 - a.x1) < a.dh * 0.5 && Math.abs(q.y0 - a.y0) < a.dh * 0.4); if (o) o.votes++; else out.push(Object.assign({ votes: 1 }, a)); }
+    return out.sort((a, b) => b.votes - a.votes).slice(0, 8).map((o) => { const l = o.sec < 600 ? 0.95 : 0.3, x = Math.max(0, o.x0 - o.dh * l), y = Math.max(0, o.y0 - o.dh * 0.32); return { sec: o.sec, votes: o.votes, x, y, w: Math.min(W, o.x1 + o.dh * (o.sec < 600 ? 0.95 : 0.32)) - x, h: Math.min(fr.h, o.y1 + o.dh * 0.32) - y }; });
+  }
+  return { load, read, locate, segment, digits, glyph, get ready() { return !!N; } };
 })();
 if (typeof module !== 'undefined') module.exports = CLOCKR;
