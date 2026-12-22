@@ -6465,6 +6465,7 @@ try { window.NNISAVE.ready.then(() => { try { if (window.NNIDynasty && window.NN
   function banner(g, e) {
     const c = classify(e); if (!c) return;
     const idx = (g.log || []).indexOf(e); if (idx === lastBan) return; lastBan = idx;
+    if (pref('scene', true) && window.NNIBIG && NNIBIG.moment(g, e, c)) { if (pref('buzz', true) && navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (err) {} return; }
     if (!pref('ban', true)) return;
     const T = g[c.who] || {}, col = T.color || '#1e407c', fg = lum(col) > 0.62 ? '#111' : '#fff';
     const old = document.querySelector('.gv-ban'); if (old) old.remove();
@@ -6524,7 +6525,7 @@ try { window.NNISAVE.ready.then(() => { try { if (window.NNIDynasty && window.NN
   function toggles() {
     if ($('gvOpts')) return; const st = $('gvStrip'); if (!st) return;
     const d = document.createElement('details'); d.id = 'gvOpts'; d.className = 'gv-opts';
-    d.innerHTML = `<summary>🎬 Visuals</summary><label><input type="checkbox" data-gvp="ban" ${pref('ban', true) ? 'checked' : ''}> Big-moment banners</label><label><input type="checkbox" data-gvp="buzz" ${pref('buzz', true) ? 'checked' : ''}> Phone buzz on big plays</label><label><input type="checkbox" data-gvp="art" ${pref('art', true) ? 'checked' : ''}> Play drawings on the call buttons</label>`;
+    d.innerHTML = `<summary>🎬 Visuals</summary><label><input type="checkbox" data-gvp="scene" ${pref('scene', true) ? 'checked' : ''}> Full-screen scenes on touchdowns, turnovers and wins</label><label><input type="checkbox" data-gvp="ban" ${pref('ban', true) ? 'checked' : ''}> Big-moment banners</label><label><input type="checkbox" data-gvp="buzz" ${pref('buzz', true) ? 'checked' : ''}> Phone buzz on big plays</label><label><input type="checkbox" data-gvp="art" ${pref('art', true) ? 'checked' : ''}> Play drawings on the call buttons</label>`;
     d.addEventListener('change', (ev) => { const i = ev.target.closest('[data-gvp]'); if (!i) return; setPref(i.dataset.gvp, i.checked); if (i.dataset.gvp === 'art') { if (i.checked) decorate(); else document.querySelectorAll('#calls .gv-art').forEach((x) => x.remove()); } });
     st.appendChild(d);
   }
@@ -6808,7 +6809,7 @@ const NNILEARN = (() => {
       else if (m === 'qb' && S.qb >= 0) { let [qx, qy] = pos(S, S.qb, t); if (S.car >= 0 && S.car !== S.qb && t > T0 + 0.25) { const [cx, cy] = pos(S, S.car, t); qx = lerp(qx, cx - 6, 0.6); qy = lerp(qy, cy, 0.6); } setCam([qx - 0.6, 2.25, qy], [qx + 24, 0.9, lerp(qy, 26.67, 0.12)]); cam.focal = Math.min(W, H * 1.4) * 0.5; }
       else if (m === 'safety' && S.deep >= 0) { const [sx, sy] = pos(S, S.deep, t); setCam([sx + 1.2, 2.4, sy], [Math.min(sx - 8, b[0]), 1.3, lerp(sy, b[1], 0.6)]); cam.focal = Math.min(W, H * 1.4) * 0.7; }
       else if (m === 'sky') { const fx = clamp(F[0] + 4, 10, 110); setCam([fx, por ? 70 : 58, 26.67 + 6], [fx, 0, 26.67]); cam.focal = Math.min(W * 1.05, H * 1.9); }
-      else { const c = [F[0] + 6, 0, F[1]], O = V.orbit; setCam([c[0] + Math.cos(O.yaw) * Math.cos(O.pitch) * O.dist, Math.sin(O.pitch) * O.dist, c[2] + Math.sin(O.yaw) * Math.cos(O.pitch) * O.dist], c); }
+      else { const O = V.orbit, c = [F[0] + (O.dx == null ? 6 : O.dx), O.h || 0, F[1]]; setCam([c[0] + Math.cos(O.yaw) * Math.cos(O.pitch) * O.dist, Math.sin(O.pitch) * O.dist, c[2] + Math.sin(O.yaw) * Math.cos(O.pitch) * O.dist], c); }
     }
     V.draw = function () {
       const S = V.S; if (!S) return; if (!W) resize();
@@ -7315,6 +7316,118 @@ const NNILEARN = (() => {
 })();
 window.NNILEARN = NNILEARN;
 /*/LEARN*/
+</script>
+<style>/*BIGCSS*/
+.big{position:fixed;inset:0;z-index:10050;background:#05080f;overflow:hidden;cursor:pointer;opacity:0;transition:opacity .2s;font-family:Oswald,"Arial Narrow",Impact,sans-serif;color:#fff}
+.big.in{opacity:1}.big.out{opacity:0;transition:opacity .35s}
+.big canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.big.flat .big-3d{display:none}.big.flat{background:radial-gradient(90% 55% at 50% 20%,color-mix(in srgb,var(--c) 70%,#fff 6%),transparent),linear-gradient(180deg,#0a1222,#04070d)}
+.big-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,6,12,.82),rgba(3,6,12,0) 34%)}
+.big-wipe{position:absolute;inset:-2% -30%;background:repeating-linear-gradient(105deg,rgba(255,255,255,.06) 0 26px,transparent 26px 64px),linear-gradient(105deg,var(--d),var(--c) 45%,var(--d));transform:translateX(-130%) skewX(-12deg);transition:transform .32s cubic-bezier(.2,.8,.3,1);border-right:14px solid #fff}
+.big.in .big-wipe{transform:translateX(0) skewX(-12deg)}.big.go .big-wipe{transform:translateX(135%) skewX(-12deg);transition:transform .42s cubic-bezier(.6,0,.8,.4)}
+.big-ttl{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);text-align:center;text-transform:uppercase;transition:top .5s cubic-bezier(.3,.9,.3,1);padding:0 10px}
+.big-ttl span{display:block;font-weight:600;font-size:clamp(17px,4.6vw,34px);letter-spacing:.2em;color:var(--ink);opacity:.95}
+.big-ttl b{display:inline-block;white-space:nowrap;font-weight:700;font-size:calc(clamp(50px,16.5vw,190px) * var(--k,1));line-height:.98;letter-spacing:.005em;color:var(--ink);text-shadow:0 6px 0 rgba(0,0,0,.28),0 16px 40px rgba(0,0,0,.45);transform:scale(2.2);opacity:0;transition:transform .34s cubic-bezier(.2,1.5,.4,1) .2s,opacity .12s .2s,font-size .5s}
+.big.in .big-ttl b{transform:scale(1);opacity:1}
+.big.go .big-ttl{top:calc(env(safe-area-inset-top) + 74px)}.big.go .big-ttl b{font-size:calc(clamp(38px,12vw,96px) * var(--k,1))}.big.go .big-ttl span,.big.go .big-ttl b{color:#fff}
+.big-low{position:absolute;left:50%;bottom:clamp(96px,18vh,190px);width:min(92vw,760px);transform:translate(-50%,40px);opacity:0;transition:transform .4s .15s,opacity .3s .15s;text-align:center}
+.big.go .big-low{transform:translate(-50%,0);opacity:1}
+.big-low p{margin:0 auto 10px;display:inline-block;max-width:100%;padding:8px 14px;border-radius:8px;background:rgba(5,9,18,.86);border-left:5px solid var(--c);font:600 clamp(14px,3.8vw,19px)/1.35 Inter,system-ui,sans-serif;text-align:left}
+.big-low p:empty{display:none}
+.big-sc{display:flex;justify-content:center;gap:4px}.big-sc span{display:flex;align-items:stretch;border-radius:7px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.big-sc i{font-style:normal;font-weight:700;font-size:21px;padding:6px 12px;background:var(--t);color:var(--i)}.big-sc b{font-weight:700;font-size:25px;line-height:1;padding:8px 13px;background:#0b1222;color:#dfe6f5}.big-sc .w b{background:#ffcf4a;color:#14181f}
+.big-x{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:3;border:1px solid rgba(255,255,255,.35);background:rgba(5,9,18,.7);color:#fff;border-radius:999px;padding:7px 13px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer}
+.big.still *,.big.still{transition:none!important}.big.still .big-wipe{display:none}
+</style>
+<script>/*BIG*/
+// 🎆 The No Name Index: big-moment scenes for the Game Sim and Dynasty games (Dec 22, 2026).
+// Touchdowns, turnovers, safeties and blocked kicks (and your wins) take over the screen for a few seconds: a team-color
+// title, the play again in slow motion from field level, the crowd, camera flashes and confetti. Tap to skip.
+// Uses the 3D renderer from the learning module (NNILEARN.makeViewer). Turn it off under 🎬 Visuals.
+window.NNIBIG = (() => {
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const other = (s) => (s === 'home' ? 'away' : 'home'), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const rgb = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); const n = parseInt(m ? m[1] : '334466', 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+  const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+  const lum = (c) => { const [r, g, b] = rgb(c); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+  const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  const on = () => { try { return localStorage.getItem('nniGv_scene') !== '0'; } catch (e) { return true; } };
+  const ab = (t) => (window.NNIBC && NNIBC.abbr ? NNIBC.abbr(t.name) : typeof NNIBC !== 'undefined' ? NNIBC.abbr(t.name) : t.name);
+  const strip = (t) => { const d = document.createElement('div'); d.innerHTML = String(t || ''); return d.textContent.replace(/\s+·\s.*$/, '').replace(/\s*(TOUCHDOWN|SAFETY)!?\s*$/, '').trim(); };
+  let CUR = null;
+  function stop() { const C = CUR; if (!C) return; CUR = null; clearTimeout(C.t1); clearTimeout(C.t2); if (C.V) C.V.pause(); C.el.classList.add('out'); removeEventListener('keydown', C.key, true); setTimeout(() => C.el.remove(), 350); }
+
+  // the crowd (rows of fans, arms up when it's their play), camera flashes and confetti, on one canvas over the replay
+  function fx(cv, o) {
+    const dpr = Math.min(1.5, devicePixelRatio || 1), W = innerWidth, H = innerHeight, x = cv.getContext('2d'); cv.width = W * dpr; cv.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let seed = 5; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const fans = [], sz = clamp(W / 24, 15, 34), top = H - clamp(H * 0.15, 80, 150);
+    for (let row = 0; row < 4; row++) { const s = sz * (0.62 + row * 0.17), y = top + row * (H - top) / 3.4; for (let i = -1; i < W / (s * 1.12) + 1; i++) fans.push({ x: i * s * 1.12 + r() * s * 0.5, y, s, p: r() * 6.28, up: r() < (o.happy ? 0.72 : 0.08), v: 0.8 + r() * 0.5, c: r() < 0.72 ? o.fan : r() < 0.5 ? '#e9ecf4' : mix(o.fan, '#000000', 0.45), row, skin: ['#c98f66', '#8a5a3c', '#e8bd98', '#5f3d28'][Math.floor(r() * 4)] }); }
+    const conf = o.confetti ? Array.from({ length: Math.round(clamp(W / 4, 90, 220)) }, () => ({ x: r() * W, y: -r() * H * 1.1 - 20, vx: (r() - 0.5) * 60, vy: 130 + r() * 170, a: r() * 6.28, w: 5 + r() * 6, h: 8 + r() * 8, c: [o.col, o.col, '#ffffff', '#ffd34d', mix(o.col, '#ffffff', 0.4)][Math.floor(r() * 5)], s: 2 + r() * 6 })) : [];
+    let t0 = 0, last = 0;
+    return function step(ts) {
+      if (!CUR || CUR.cv !== cv) return; if (!t0) t0 = last = ts; const t = (ts - t0) / 1000, dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+      x.clearRect(0, 0, W, H);
+      const sh = x.createLinearGradient(0, top - 90, 0, H); sh.addColorStop(0, 'rgba(3,6,12,0)'); sh.addColorStop(0.55, 'rgba(3,6,12,.75)'); sh.addColorStop(1, 'rgba(3,6,12,.96)'); x.fillStyle = sh; x.fillRect(0, top - 90, W, H - top + 90);
+      if (o.happy) for (let i = 0; i < 3; i++) if (Math.random() < 0.16) { const fxx = Math.random() * W, fy = top - 20 + Math.random() * 60, g = x.createRadialGradient(fxx, fy, 0, fxx, fy, 46); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.2, 'rgba(230,240,255,.45)'); g.addColorStop(1, 'rgba(230,240,255,0)'); x.fillStyle = g; x.fillRect(fxx - 46, fy - 46, 92, 92); }
+      for (const f of fans) { const j = o.happy ? Math.abs(Math.sin(t * 6.2 * f.v + f.p)) * f.s * 0.42 : Math.sin(t * 1.2 + f.p) * f.s * 0.03, y = f.y - j, s = f.s;
+        x.globalAlpha = 0.62 + f.row * 0.12; x.lineCap = 'round';
+        if (f.up) { const w = Math.sin(t * 9 * f.v + f.p) * s * 0.12; x.strokeStyle = f.c; x.lineWidth = s * 0.24; x.beginPath(); x.moveTo(f.x - s * 0.36, y + s * 0.62); x.lineTo(f.x - s * 0.5 + w, y - s * 0.12); x.moveTo(f.x + s * 0.36, y + s * 0.62); x.lineTo(f.x + s * 0.5 + w, y - s * 0.12); x.stroke(); x.fillStyle = f.skin; x.beginPath(); x.arc(f.x - s * 0.52 + w, y - s * 0.24, s * 0.12, 0, 7); x.arc(f.x + s * 0.52 + w, y - s * 0.24, s * 0.12, 0, 7); x.fill(); }
+        x.fillStyle = f.c; x.beginPath(); x.moveTo(f.x - s * 0.52, y + s * 2.6); x.lineTo(f.x - s * 0.5, y + s * 0.75); x.quadraticCurveTo(f.x - s * 0.46, y + s * 0.42, f.x, y + s * 0.42); x.quadraticCurveTo(f.x + s * 0.46, y + s * 0.42, f.x + s * 0.5, y + s * 0.75); x.lineTo(f.x + s * 0.52, y + s * 2.6); x.fill();
+        x.fillStyle = f.skin; x.beginPath(); x.arc(f.x, y + s * 0.16, s * 0.27, 0, 7); x.fill(); x.fillStyle = mix(f.c, '#000000', 0.25); x.beginPath(); x.arc(f.x, y + s * 0.1, s * 0.28, Math.PI, 0); x.fill(); }
+      x.globalAlpha = 1;
+      if (t > 0.35) for (const c of conf) { c.x += (c.vx + Math.sin(t * 2 + c.a) * 40) * dt; c.y += c.vy * dt; c.a += c.s * dt; if (c.y > H + 20 && t < 4.5) { c.y = -20; c.x = Math.random() * W; } x.save(); x.translate(c.x, c.y); x.rotate(c.a); x.scale(1, Math.cos(c.a * 1.7)); x.fillStyle = c.c; x.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); x.restore(); }
+      requestAnimationFrame(step);
+    };
+  }
+
+  // o: { g, e (the play to show), who, big, line, sub, win }
+  function show(o) {
+    stop(); const { g, who } = o, T = g[who], col = T.color || '#1e407c', still = calm();
+    const paint = lum(col) < 0.1 ? mix(col, '#3a5f9e', 0.28) : col, ink = lum(col) > 0.62 ? '#10131a' : '#fff';
+    const el = document.createElement('div'); el.className = 'big' + (still ? ' still' : '') + (o.win ? ' win' : ''); el.setAttribute('role', 'status');
+    el.style.setProperty('--c', paint); el.style.setProperty('--d', mix(paint, '#000000', 0.45)); el.style.setProperty('--ink', ink);
+    el.innerHTML = `<canvas class="big-3d" aria-hidden="true"></canvas><div class="big-shade"></div><canvas class="big-fx" aria-hidden="true"></canvas><div class="big-wipe"></div>
+      <div class="big-ttl"><span>${esc(T.name)}</span><b>${esc(o.big)}</b></div>
+      <div class="big-low"><p>${esc(o.line)}</p><div class="big-sc">${['away', 'home'].map((s) => `<span style="--t:${esc(g[s].color || '#345')};--i:${lum(g[s].color) > 0.62 ? '#111' : '#fff'}" class="${s === who && ['td', 'safety', 'win'].includes(o.k) ? 'w' : ''}"><i>${esc(ab(g[s]))}</i><b>${g.score[s]}</b></span>`).join('')}</div></div><button class="big-x" type="button">Tap to skip</button>`;
+    document.body.appendChild(el);
+    { const b = el.querySelector('.big-ttl b'), w = b.offsetWidth; if (w > innerWidth - 28) el.style.setProperty('--k', ((innerWidth - 28) / w).toFixed(3)); }
+    const C = CUR = { el, cv: el.querySelector('.big-fx') }; C.key = (ev) => { if (['Escape', 'Enter', ' '].includes(ev.key)) { ev.preventDefault(); ev.stopPropagation(); stop(); } }; addEventListener('keydown', C.key, true);
+    el.addEventListener('click', (ev) => { ev.stopPropagation(); stop(); });
+    // the home stands are home fans: they go wild for the home team and sit quietly when the visitors do it
+    const happy = o.win ? true : who === 'home' || !!g.neutral;
+    let S = null, dur = 2500; const L = window.NNILEARN;
+    if (o.e && L && L.makeViewer) try { const e = o.e.res === 'penalty' && o.e.pres ? Object.assign({}, o.e, { res: o.e.pres }) : o.e; S = e.offKey && !/^ko_|^pat_|^two_|punt|field_goal/.test(e.offKey) ? L.sceneFrom(g, e) : null; } catch (err) { S = null; }
+    if (S) {
+      const V = C.V = L.makeViewer(el.querySelector('.big-3d')), DUR = 4.4, from = DUR * 0.24, rate = 0.8, run = S.tEnd * DUR + 0.5 - from, flip = o.k === 'int' || o.k === 'fum';
+      const por = innerWidth < 620; V.orbit.dx = 0; V.orbit.h = 1; V.mode = 'orbit'; V.labels = 1; V.rate = rate; V.resize(); V.set(S);
+      // field level: start beside the pocket, swing around to meet the ball carrier (or look over the defense on a takeaway)
+      const cam = (c) => { const f = clamp((c - from) / run, 0, 1), q = f * f * (3 - 2 * f); V.orbit.yaw = flip ? 2.5 - q * 1.35 : 1.15 - q * 0.85; V.orbit.pitch = 0.3 - q * 0.13; V.orbit.dist = por ? 17 - q * 9 : 22 - q * 10; };
+      cam(from); V.onTick = cam; V.seek(from); C.t1 = setTimeout(() => { if (CUR === C) V.play(from); }, still ? 100 : 950); dur = (still ? 0 : 950) + run / rate * 1000 + 900;
+    } else el.classList.add('flat');
+    if (!still) requestAnimationFrame(fx(C.cv, { col, fan: happy && !o.win ? g[g.neutral ? who : 'home'].color || '#445' : o.win ? col : g.home.color || '#445', happy, confetti: o.win || o.k === 'td' }));
+    requestAnimationFrame(() => el.classList.add('in')); setTimeout(() => el.classList.add('go'), still ? 0 : 950);
+    C.t2 = setTimeout(() => { if (CUR === C) stop(); }, dur + (o.win ? 1200 : 0)); return true;
+  }
+  // the play-by-play line with the players' names (what the page shows under the field), else the plain result
+  function told(e) {
+    const d = document.getElementById('last'), t = d ? d.textContent.replace(/\s+/g, ' ') : '', i = t.indexOf('#'); let x = i >= 0 ? t.slice(i) : strip(e.text);
+    x = x.replace(/\s*(TOUCHDOWN|SAFETY)!*.*$/, '').replace(/\s+·\s.*$/, '').trim(); if (x.length > 120) x = x.slice(0, 117).replace(/\s\S*$/, '') + '…'; return x || strip(e.text);
+  }
+  function star(g, e) { try { const R = e.offRole.split('~'), q = g[e.side].roster[R[0]], pl = R[1] === 'b' && q.b ? q.b : q; return pl && pl.n ? pl.n + ', ' : ''; } catch (err) { return ''; } }
+  const NAME = { td: 'Touchdown', int: 'Intercepted', fum: 'Takeaway', safety: 'Safety' };
+  // called by the banner code with what kind of play it was; false = let the small banner handle it
+  function moment(g, e, c) {
+    if (!on() || !c || g.over || !['td', 'int', 'fum', 'saf', 'safety', 'blk', 'block'].includes(c.k)) return false;
+    return show({ g, e, who: c.who, k: c.k, big: String(c.big || NAME[c.k] || '').replace(/!+$/, ''), line: c.k === 'td' ? told(e).replace(/,?\s*(and is |is )?(brought down|tackled|stopped|dragged down|wrapped up)\b.*$/i, '') : told(e) });
+  }
+  addEventListener('nni:after', (ev) => { const { g, entry, me } = ev.detail || {}; if (!g || !g.over || g._bigWin || !on()) return; g._bigWin = 1; if (g.score.home === g.score.away) return;
+    const who = g.score.home > g.score.away ? 'home' : 'away'; if ((me === 'home' || me === 'away') && me !== who) return;   // no party for the other team
+    let e = null; try { const L = window.NNILEARN.swings(g, who).filter((x) => x.sw > 0).sort((a, b) => b.sw - a.sw); e = L[0] && L[0].e; } catch (err) {}
+    setTimeout(() => { if (!document.getElementById('game').classList.contains('hidden') || window.NNIDynasty) show({ g, e, who, k: 'win', win: true, big: me === who ? 'Victory' : 'Final', line: e ? 'Play of the game: ' + star(g, e) + strip(e.text) : '' }); }, 350); });
+  return { moment, show, stop };
+})();
+/*/BIG*/
 </script>
 </body>
 </html>

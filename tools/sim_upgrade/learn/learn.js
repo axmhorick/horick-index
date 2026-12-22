@@ -203,7 +203,7 @@ const NNILEARN = (() => {
       else if (m === 'qb' && S.qb >= 0) { let [qx, qy] = pos(S, S.qb, t); if (S.car >= 0 && S.car !== S.qb && t > T0 + 0.25) { const [cx, cy] = pos(S, S.car, t); qx = lerp(qx, cx - 6, 0.6); qy = lerp(qy, cy, 0.6); } setCam([qx - 0.6, 2.25, qy], [qx + 24, 0.9, lerp(qy, 26.67, 0.12)]); cam.focal = Math.min(W, H * 1.4) * 0.5; }
       else if (m === 'safety' && S.deep >= 0) { const [sx, sy] = pos(S, S.deep, t); setCam([sx + 1.2, 2.4, sy], [Math.min(sx - 8, b[0]), 1.3, lerp(sy, b[1], 0.6)]); cam.focal = Math.min(W, H * 1.4) * 0.7; }
       else if (m === 'sky') { const fx = clamp(F[0] + 4, 10, 110); setCam([fx, por ? 70 : 58, 26.67 + 6], [fx, 0, 26.67]); cam.focal = Math.min(W * 1.05, H * 1.9); }
-      else { const c = [F[0] + 6, 0, F[1]], O = V.orbit; setCam([c[0] + Math.cos(O.yaw) * Math.cos(O.pitch) * O.dist, Math.sin(O.pitch) * O.dist, c[2] + Math.sin(O.yaw) * Math.cos(O.pitch) * O.dist], c); }
+      else { const O = V.orbit, c = [F[0] + (O.dx == null ? 6 : O.dx), O.h || 0, F[1]]; setCam([c[0] + Math.cos(O.yaw) * Math.cos(O.pitch) * O.dist, Math.sin(O.pitch) * O.dist, c[2] + Math.sin(O.yaw) * Math.cos(O.pitch) * O.dist], c); }
     }
     V.draw = function () {
       const S = V.S; if (!S) return; if (!W) resize();
