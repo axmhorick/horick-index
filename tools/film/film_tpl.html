@@ -113,6 +113,7 @@ canvas { position:absolute; inset:0; width:100%; height:100%; display:block; tou
       <span class="tm" id="tm">0.0s</span>
       <select id="speed" aria-label="Speed"><option value="0.35">0.35×</option><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select>
       <button class="btn" id="trails" title="Show routes and paths">Routes</button>
+      <button class="btn" id="spoilb" title="Hide each play's result until you've watched it to the end">🙈 No spoilers</button>
       <button class="btn" id="labels" title="Labels: numbers, positions, names">#</button>
       <button class="btn" id="shellb" title="Coverage overlay: zones, man matchups, rushers and blitzers">🛡 Shell</button>
       <button class="btn" id="quizb" title="Guess the throw: the play freezes when the QB lets it go; tap the receiver you think he's throwing to">🎯 Guess the throw</button>
@@ -536,8 +537,8 @@ function drawTrails(st, t) {
   ctx.globalAlpha = 0.9;
   for (const q of st.pl) {
     if (q.side !== 'O') continue; const code = st.routes[q.num]; if (!code || isBlock(code)) continue;
-    const P0 = st.path.get(q); const col = q === st.target ? '#ffcf4a' : 'rgba(150,230,255,.75)';
-    for (let i = 2; i < P0.length; i++) { if (P0[i - 1][0] > st.tEnd) break; lineGround([P0[i - 1][1], P0[i - 1][2]], [P0[i][1], P0[i][2]], q === st.target ? 0.32 : 0.2, col, 0.06); }
+    const P0 = st.path.get(q), hot = q === st.target && !(spoilHidden() && t < (st.tThrow || 0)); const col = hot ? '#ffcf4a' : 'rgba(150,230,255,.75)';
+    for (let i = 2; i < P0.length; i++) { if (P0[i - 1][0] > st.tEnd) break; lineGround([P0[i - 1][1], P0[i - 1][2]], [P0[i][1], P0[i][2]], hot ? 0.32 : 0.2, col, 0.06); }
   }
   if (st.carrier && !st.isPass) { const P0 = st.path.get(st.carrier); for (let i = 2; i < P0.length; i++) lineGround([P0[i - 1][1], P0[i - 1][2]], [P0[i][1], P0[i][2]], 0.3, '#ffcf4a', 0.06); }
   ctx.globalAlpha = 1;
@@ -641,6 +642,7 @@ function loop(ts) {
     else if (QUIZ.on && MODE === 'O' && ST.isPass && ST.tThrow && ST.target && !QUIZ.done && T >= ST.tThrow - 0.05) { T = ST.tThrow - 0.05; startQuiz(); }
     if (T >= ST.T) { T = ST.T; PLAYING = false; setPlayBtn(); if (AUTO) setTimeout(() => nextPlay(1), 900); }
   }
+  if (ST && CUR != null && NOSPOIL && T >= (ST.tEnd || ST.T) - 0.05 && !(QUIZ.on && !QUIZ.done)) watched();
   LAST = ts; draw(); requestAnimationFrame(loop);
 }
 let AUTO = false;
@@ -750,6 +752,13 @@ function passes(P) {
     default: return true;
   }
 }
+function rowHtml(G, P, i) {
+  const sp = NOSPOIL && !WATCHED.has(wkey(i));
+  const tags = sp ? '' : (P.td ? '<span class="tag td">TD</span>' : '') + (P.to || P.it ? '<span class="tag to">TO</span>' : '') + ((P.epa || 0) >= 1.8 && !P.td ? '<span class="tag big">BIG</span>' : '') +
+    (MODE === 'D' && !(QUIZ.on) ? (P.sk ? '<span class="tag td">SACK</span>' : '') + (P.bl ? '<span class="tag to" style="background:#ff7a1a">BLITZ</span>' : '') + (covFam(P) ? `<span class="tag big" style="background:#2f5aa8;color:#fff">${COVNAME[covFam(P)]}</span>` : '') : '');
+  const call = [P.rp === 'P' ? 'Pass' : 'Run', P.f].filter(Boolean).join(' · ');
+  return `<div class="pl${CUR === i ? ' on' : ''}" data-i="${i}"><span class="s">${situation(G, P)}</span><span class="e ${((P.epa || 0) >= 0) === (MODE === 'O') ? 'pos' : 'neg'}">${sp ? '' : P.epa != null ? (P.epa > 0 ? '+' : '') + P.epa.toFixed(2) : ''}</span><span class="d">${tags}${sp ? `<span style="color:#8e9ab8">${call} · ▶ watch for the result</span>` : describe(G, P)}</span></div>`;
+}
 function renderList() {
   if (!GAME) return;
   const G = GAME, TEAM = $('team').value; LIST = G.plays.map((P, i) => [P, i]).filter(([P]) => (G.teams[G.codes.indexOf(P.o)] === TEAM) === (MODE === 'O') && passes(P));
@@ -758,9 +767,7 @@ function renderList() {
     const off = G.teams[G.codes.indexOf(P.o)];
     const key = off + '|' + P.dr;
     if (key !== drive) { drive = key; html += `<div class="dh">${MODE === 'D' ? TEAM + ' defense vs ' + off : off + ' possession'} · Q${P.q} ${P.c}</div>`; }
-    const tags = (P.td ? '<span class="tag td">TD</span>' : '') + (P.to || P.it ? '<span class="tag to">TO</span>' : '') + ((P.epa || 0) >= 1.8 && !P.td ? '<span class="tag big">BIG</span>' : '') +
-      (MODE === 'D' && !(QUIZ.on) ? (P.sk ? '<span class="tag td">SACK</span>' : '') + (P.bl ? '<span class="tag to" style="background:#ff7a1a">BLITZ</span>' : '') + (covFam(P) ? `<span class="tag big" style="background:#2f5aa8;color:#fff">${COVNAME[covFam(P)]}</span>` : '') : '');
-    html += `<div class="pl${CUR === i ? ' on' : ''}" data-i="${i}"><span class="s">${situation(G, P)}</span><span class="e ${((P.epa || 0) >= 0) === (MODE === 'O') ? 'pos' : 'neg'}">${P.epa != null ? (P.epa > 0 ? '+' : '') + P.epa.toFixed(2) : ''}</span><span class="d">${tags}${describe(G, P)}</span></div>`;
+    html += rowHtml(G, P, i);
   }
   $('plays').innerHTML = html || '<p style="color:#8e9ab8;padding:10px">No plays match.</p>';
 }
@@ -803,16 +810,30 @@ function selectPlay(i, autoplay) {
   $('info').innerHTML = `<div><h3>The play</h3><div class="desc">${describe(G, P)}</div><div style="color:#8e9ab8;margin-top:4px">${extra.join(' · ')}</div></div><div><h3>Who won the rep (PFF play grades)</h3>${grh}</div><div class="note">Rebuilt from PFF's charting (alignments, splits, techniques, routes, throw depth and width, time to throw, run concept, tackler), not from player-tracking data, so paths between those charted points are approximate. The offense always attacks left to right. Data is licensed: private site only.${ST.genericRoutes ? ' <b>Routes weren’t charted for this game:</b> receivers other than the target run generic routes (the target, the catch spot and the result are real).' : ''}</div>`;
   PLAYING = !!autoplay; setPlayBtn(); hideForQuiz();
 }
+// 🙈 no spoilers (Dec 22): a play's result (description, grades, EPA, result tags) stays hidden until it has played to the end
+let NOSPOIL = (() => { try { return localStorage.getItem('filmSpoil') !== '0'; } catch (e) { return true; } })();
+const WATCHED = new Set(); const wkey = (i) => (GAME ? GAME.id : '') + ':' + i;
+function spoilHidden() { return NOSPOIL && ST && CUR != null && !WATCHED.has(wkey(CUR)); }
+function hideSpoil() {
+  if (!spoilHidden() || hidden()) return;
+  const G = GAME, P = ST.P;
+  $('info').innerHTML = `<div><h3>🙈 Result hidden</h3><div class="desc">Watch it to the end and the result, the grades and who won the rep show up here.</div></div>`;
+}
+function watched() {
+  if (CUR == null || WATCHED.has(wkey(CUR))) return; WATCHED.add(wkey(CUR));
+  if (!hidden() && ST && ST.full) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; }
+  const el = $('plays').querySelector(`.pl[data-i="${CUR}"]`); if (el && GAME) el.outerHTML = rowHtml(GAME, GAME.plays[CUR], CUR);
+}
 function hidden() { return QUIZ.on && MODE === 'D' && !QUIZ.revealed; }
 function hideForQuiz() {
   QUIZ.revealed = false; if (!ST) return;
   ST.full = [$('sit').innerHTML, $('info').innerHTML];
-  if (!hidden()) return;
+  if (!hidden()) { hideSpoil(); return; }
   const G = GAME, P = ST.P;
   $('sit').innerHTML = `<b>${ST.offTeam} ball · ${situation(G, P)}</b><div class="k">${[P.sh === 'S' ? 'Shotgun' : P.sh === 'P' ? 'Pistol' : 'Under center', P.f, P.mo ? 'motion' : ''].filter(Boolean).join(' · ')}</div>`;
   $('info').innerHTML = `<div><h3>🧠 Read the D</h3><div class="desc">The play freezes at the snap. Call the coverage, the rush and the shell (or, on runs, where it's going). The full breakdown shows up once you've answered.</div></div>`;
 }
-function reveal() { QUIZ.revealed = true; if (ST && ST.full) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; } }
+function reveal() { QUIZ.revealed = true; if (ST && ST.full) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; hideSpoil(); } }
 function nextPlay(d) { if (!LIST.length) return; const k = LIST.findIndex(([, i]) => i === CUR); const n = LIST[clamp(k + d, 0, LIST.length - 1)]; if (n && n[1] !== CUR) selectPlay(n[1], true); else AUTO = false; }
 async function openGame(id, playIdx) {
   $('sit').innerHTML = '<b>Loading game…</b>';
@@ -828,6 +849,8 @@ $('play').onclick = () => { if (!ST) return; if (T >= ST.T) { T = 0; QUIZ.done =
 $('prev').onclick = () => nextPlay(-1); $('next').onclick = () => nextPlay(1);
 $('scrub').oninput = (e) => { if (!ST) return; PLAYING = false; setPlayBtn(); T = e.target.value / 1000 * ST.T; };
 $('speed').onchange = (e) => { SPEED = +e.target.value; };
+$('spoilb').classList.toggle('on', NOSPOIL);
+$('spoilb').onclick = (e) => { NOSPOIL = !NOSPOIL; try { localStorage.setItem('filmSpoil', NOSPOIL ? '1' : '0'); } catch (er) {} e.target.classList.toggle('on', NOSPOIL); renderList(); if (ST && ST.full) { if (!hidden()) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; } hideSpoil(); } };
 $('trails').onclick = (e) => { SHOW_TRAILS = !SHOW_TRAILS; e.target.classList.toggle('on', SHOW_TRAILS); };
 $('labels').onclick = (e) => { LABELS = (LABELS + 1) % 4; e.target.textContent = ['Off', '#', 'Pos', 'Names'][LABELS]; e.target.classList.toggle('on', LABELS > 1); };
 $('quizb').onclick = (e) => { QUIZ.on = !QUIZ.on; e.target.classList.toggle('on', QUIZ.on); if (MODE === 'D') { renderList(); if (QUIZ.on && ST) { if (ST.full) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; } hideForQuiz(); } else reveal(); } if (QUIZ.on && ST && T > (MODE === 'D' ? SNAP - 0.1 : (ST.tThrow || 0))) { T = 0; QUIZ.done = false; } };
