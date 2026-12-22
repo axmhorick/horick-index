@@ -318,7 +318,9 @@ const NNILEARN = (() => {
   const BOFF = { inside_run: ['11', 'pistol', 'iz'], outside_run: ['11', 'pistol', 'oz'], qb_sneak: ['13', 'jumbo', 'sneak'], screen: ['11', 'doubles', 'screen_rb'], short_pass: ['11', 'doubles', 'slant'], medium_pass: ['11', 'doubles', 'dagger'], deep_pass: ['11', 'doubles', 'fourverts'], play_action: ['12', 'pro', 'pa_shot'] };
   const shellOfDc = (dc) => (dc.pres === 'all' || dc.pres === 'fire' || dc.cov === 'c0' ? 'press' : HI[dc.cov] >= 2 ? 'hold2' : 'hold1');
   const LOOKFORM = { heavy: [['12', 'pro'], ['12', 'ace'], ['21', 'iform'], ['13', 'jumbo']], gun: [['11', 'doubles'], ['11', 'trips'], ['11', 'pistol'], ['12', 'trey']], spread: [['10', 'doubles'], ['10', 'trips'], ['11', 'empty']] };
-  const readsOn = () => { const v = LS.get('nniReads', null); return v == null ? LS.get('nniMode', '') !== 'casual' && localStorage.getItem('nniMode') !== 'casual' : !!v; };
+  // who makes the pre-snap reads: you ('me'), your staff ('staff': no prompt, a decent staff is right a bit over half the time) or nobody ('off')
+  const readMode = () => { const v = LS.get('nniReads', null); if (v === 'staff') return 'staff'; if (v == null) return localStorage.getItem('nniMode') === 'casual' ? 'off' : 'me'; return v ? 'me' : 'off'; };
+  const readsOn = () => readMode() !== 'off';
   let ST = { g: null, me: null };
   const curG = () => (typeof window.__nniG === 'function' ? window.__nniG() : ST.g);
   const curMe = () => (typeof window.__nniMe === 'function' ? window.__nniMe() : ST.me);
@@ -401,6 +403,12 @@ const NNILEARN = (() => {
       else if ((ds.dgo || ds.adsnap) && AP && AP.oc && A) { const dsel = AP.dfull && AP.dsel ? AP.dfull[AP.dsel.i] : null; const dc = dsel ? { pkg: dsel.pkg, front: AP.dsel.fr || dsel.front, cov: dsel.cov, pres: dsel.pres } : { pkg: AP.pkg || 'nickel', front: 'over', cov: 'c3', pres: 'none' }; info = defenseRead(g, me, null, null, null, { oc: AP.oc, dc }); }
     } catch (err) { console.error(err); info = null; }
     if (!info) return;
+    if (readMode() === 'staff') { // the staff reads it for you: no prompt, and the call goes through as you made it
+      const x = Math.random(), ok = x < 0.55 ? 1 : x < 0.75 ? 0.5 : 0, kind = ds.o || ds.asnap ? 'O' : 'D';
+      const wrong = info.opts.map((o) => o[0]).filter((k) => k !== info.truth), wl = wrong.filter((k) => info.score(k) === ok), ans = ok === 1 ? info.truth : pick(wl.length ? wl : wrong);
+      g._lrnRead = { kind, ok: info.score(ans), ans, ansL: '🤖 Staff: ' + info.L[ans], truth: info.truth, truthL: info.L[info.truth], why: info.why, q: g.qtr, side: me, used: false, staff: 1 };
+      g._lrnN = (g._lrnN || 0) + 1; return;
+    }
     ev.stopImmediatePropagation(); ev.preventDefault();
     g._lrnN = (g._lrnN || 0) + 1;
     readModal(info === null ? 'O' : (ds.o || ds.asnap ? 'O' : 'D'), g, me, info, (res, aud) => {
@@ -413,8 +421,9 @@ const NNILEARN = (() => {
   function readBar() {
     const c = $('calls'); if (!c || $('lrnBar')) return;
     const d = document.createElement('div'); d.id = 'lrnBar'; d.className = 'l3-bar';
-    const draw = () => { d.innerHTML = `<button class="l3-chip${readsOn() ? ' on' : ''}" data-reads="1">🧠 Reads: ${readsOn() ? 'on' : 'off'}</button><span class="hint">${readsOn() ? 'Read the other side before most snaps. Right reads help, wrong ones can bust.' : 'Turn on to read the defense (or offense) before the snap.'}</span>`; };
-    draw(); d.addEventListener('click', (ev) => { if (ev.target.closest('[data-reads]')) { LS.set('nniReads', readsOn() ? 0 : 1); draw(); } });
+    const TXT = { me: ['🧠 Reads: you', 'You read the other side before most snaps. Right reads help, wrong ones can bust.'], staff: ['🤖 Reads: staff', 'Your staff makes the reads for you (right a bit over half the time). Tap to turn reads off.'], off: ['🧠 Reads: off', 'No pre-snap reads. Tap to read them yourself.'] };
+    const draw = () => { const m = readMode(); d.innerHTML = `<button class="l3-chip${m !== 'off' ? ' on' : ''}" data-reads="1">${TXT[m][0]}</button><span class="hint">${TXT[m][1]}</span>`; };
+    draw(); d.addEventListener('click', (ev) => { if (ev.target.closest('[data-reads]')) { const m = readMode(); LS.set('nniReads', m === 'me' ? 'staff' : m === 'staff' ? 0 : 1); draw(); } });
     c.parentNode.insertBefore(d, c);
   }
 
@@ -555,17 +564,31 @@ const NNILEARN = (() => {
   function gwOf(S, opp) { if (!S || !opp) return null; if (!S.gw || S.gw.k !== gwKey(S, opp)) { const prev = S.gw; S.gw = { k: gwKey(S, opp), sheet: {}, split: prev && prev.split ? prev.split : { film: 34, inst: 33, cond: 33 } }; } return S.gw; }
   const instCap = (G) => 3 + Math.floor((G.split.inst || 0) / 20);
   function sheetScore(G, tn) { let s = 0; for (const sl of SLOTS) { const v = G.sheet[sl[0]]; if (!v) continue; const b = bestFor(sl, tn); s += v === b ? 1 : 0; } return s; }
-  function dynAdj(S, opp) { try { if (!S || !opp || !S.gw || S.gw.k !== gwKey(S, opp)) return 0; const tn = tendencies(opp); if (!tn) return 0; return Math.min(0.5, 0.1 * sheetScore(S.gw, tn)); } catch (e) { return 0; } }
+  // 🤖 staff handles game-week prep: fills the call sheet (they find the best counter about 2 times in 3), keeps a
+  // balanced practice split and takes the film quiz (5-6 of 8 most weeks). Doing it yourself can earn more.
+  function ensureAuto(S, opp) {
+    if (!S || !opp || !S.gwAuto || !A || !E) return;
+    const G = gwOf(S, opp); if (G.auto) return; G.auto = 1;
+    const tn = tendencies(opp); if (!tn) return;
+    const cap = instCap(G); let n = 0;
+    for (const sl of SLOTS) { if (n >= cap) break; if (G.sheet[sl[0]]) { n++; continue; }
+      const L = sl[3] === 'o' ? Object.keys(GROUP).filter((k) => k !== 'qb_sneak') : Object.keys(BDEF);
+      G.sheet[sl[0]] = Math.random() < 0.66 ? bestFor(sl, tn) || pick(L) : pick(L); n++; }
+    const pk = `${S.year}|${S.phase}|${S.wi}|${S.post && S.post.rounds ? S.post.rounds.length : 0}|${opp}`;
+    if (!(S.prep && S.prep.k === pk)) { const sc = 4 + Math.floor(Math.random() * 3); S.prep = { k: pk, s: sc, n: 8, staff: 1 }; (S.news || []).unshift(`🤖 Your staff prepped for ${opp}: ${sc}/8 on the film quiz and a call sheet with ${sheetScore(G, tn)} counter${sheetScore(G, tn) === 1 ? '' : 's'}.`); }
+  }
+  function dynAdj(S, opp) { try { ensureAuto(S, opp); if (!S || !opp || !S.gw || S.gw.k !== gwKey(S, opp)) return 0; const tn = tendencies(opp); if (!tn) return 0; return Math.min(0.5, 0.1 * sheetScore(S.gw, tn)); } catch (e) { return 0; } }
   const pct = (x) => Math.round(x * 100) + '%';
   function gwCard(S, opp) {
     if (!S || !opp || !A || !E) return ''; const tn = tendencies(opp); if (!tn) return '';
-    const G = gwOf(S, opp), cap = instCap(G), used = SLOTS.filter((s) => G.sheet[s[0]]).length, sc = sheetScore(G, tn), adj = Math.min(0.5, 0.1 * sc);
+    ensureAuto(S, opp); const G = gwOf(S, opp), cap = instCap(G), used = SLOTS.filter((s) => G.sheet[s[0]]).length, sc = sheetScore(G, tn), adj = Math.min(0.5, 0.1 * sc);
     const src = tn[0].src === 'pff' ? 'from PFF charting' : 'how their staff calls it in the sim, from their season numbers and style';
     const rows = tn.map((r) => `<tr><td>${esc(r.lab)}</td><td>${pct(r.run)}</td><td>${esc(r.rc && A.CON[r.rc] ? A.CON[r.rc].label : r.rc || '—')}${r.pc ? ' · ' + esc(PCL[r.pc] || r.pc) : ''}</td><td>${esc(r.cov && A.COV[r.cov] ? A.COV[r.cov].label : '—')}${r.covP ? ' ' + pct(r.covP) : ''}</td><td>${r.blitz != null ? pct(r.blitz) : '—'}</td></tr>`).join('');
     const opt = (sl) => { const L = sl[3] === 'o' ? Object.keys(GROUP).filter((k) => k !== 'qb_sneak' || sl[2] === 's') : Object.keys(BDEF); const v = G.sheet[sl[0]] || '', lock = !v && used >= cap;
       return `<label class="gw-sl"><span>${esc(sl[1])}</span><select data-gws="${sl[0]}"${lock ? ' disabled title="Install more in practice to add calls"' : ''}><option value="">—</option>${L.map((k) => `<option value="${k}"${v === k ? ' selected' : ''}>${esc(sl[3] === 'o' ? E.OFF_PLAYS[k].label : E.DEF_CALLS[k].label)}</option>`).join('')}</select>${v ? (v === bestFor(sl, tn) ? ' <i title="Counters their tendency">✅</i>' : ' <i title="Not the best counter to their tendency">·</i>') : ''}</label>`; };
     const sp = G.split, film = sp.film, asg = Math.round(60 + film * 0.4);
-    return `<div class="dp-card gw-card"><b>📋 Game plan: ${esc(opp)}</b>
+    return `<div class="dp-card gw-card"><div class="gw-top"><b>📋 Game plan: ${esc(opp)}</b><button class="l3-chip${S.gwAuto ? ' on' : ''}" data-gwauto="1">🤖 Staff handles prep: ${S.gwAuto ? 'on' : 'off'}</button></div>
+      ${S.gwAuto ? `<p class="hint" style="margin:4px 0">Your staff fills the call sheet, sets practice and takes the film quiz every week. They're solid, not perfect: about 2 of 3 calls counter the opponent. Change anything below to override them.</p>` : ''}
       <p class="hint" style="margin:4px 0">Tendencies by situation, ${src}. Build a call sheet that counters them and split practice time. Counters on the sheet add up to <b>+0.5</b> on top of the prep quiz.</p>
       <details class="sec" open><summary>🔎 Scouting report</summary><table class="l3-tbl"><tr><th>Situation</th><th>Run</th><th>Go-to</th><th>Coverage</th><th>Blitz</th></tr>${rows}</table>
       <div class="gw-clips"><button class="btn" data-gwclip="run" data-opp="${esc(opp)}">▶ Their go-to run</button><button class="btn" data-gwclip="pass" data-opp="${esc(opp)}">▶ Their go-to pass</button><button class="btn" data-gwclip="d3" data-opp="${esc(opp)}">▶ Their 3rd-down coverage</button></div>
@@ -620,6 +643,7 @@ const NNILEARN = (() => {
     if (t.closest('[data-film]')) { const g = curG(); document.querySelectorAll('.bc-back').forEach((x) => x.remove()); if (g) filmSession(g, curMe()); }
     else if (t.closest('[data-iqhub]') || t.closest('#lrnIQ')) iqHub();
     else if (t.closest('[data-iq]')) lesson(t.closest('[data-iq]').dataset.iq);
+    else if (t.closest('[data-gwauto]')) { const S = dynS(); if (S) { S.gwAuto = !S.gwAuto; if (S.gwAuto && S.gw) delete S.gw.auto; persist(); } }
     else if (t.closest('[data-gwclip]')) { const b = t.closest('[data-gwclip]'); gwClip(b.dataset.gwclip, b.dataset.opp); }
   });
   document.addEventListener('change', (ev) => {
@@ -635,7 +659,7 @@ const NNILEARN = (() => {
     if (g.over && !g._lrnDone && me && me !== 'watch') { g._lrnDone = 1; setTimeout(() => {
       const fl = $('finalLine'); if (fl && !$('lrnCard')) fl.insertAdjacentHTML('afterend', reportCard(g, me));
       setTimeout(() => { const x = document.querySelector('.bc-back .bc-screen [data-bcx]'); if (x && !document.querySelector('.bc-back [data-film]')) x.insertAdjacentHTML('beforebegin', '<button class="btn" data-film="1" style="width:100%;margin-top:10px">🎬 Film session: the 5 plays that decided it</button>'); }, 400);
-      const S = dynS(), G = grade(g._reads); if (S && G && G.n >= 6 && g[me] && g[me].name === S.team && (G.L === 'A' || G.L === 'B')) { try { window.NNIDynasty.cxAdd(G.L === 'A' ? 60 : 30, `Pre-snap reads graded ${G.L} vs ${g[other(me)].name}`); } catch (e) { } }
+      const S = dynS(), G = grade((g._reads || []).filter((r) => !r.staff)); if (S && G && G.n >= 6 && g[me] && g[me].name === S.team && (G.L === 'A' || G.L === 'B')) { try { window.NNIDynasty.cxAdd(G.L === 'A' ? 60 : 30, `Pre-snap reads graded ${G.L} vs ${g[other(me)].name}`); } catch (e) { } }
     }, 700); }
   });
   function boot() { const st = $('start'); if (st && !$('lrnIQ')) st.insertAdjacentHTML('beforebegin', '<button class="btn" id="lrnIQ" style="width:100%;margin-top:6px">🎓 Football IQ: learn to read defenses and offenses</button>'); }
