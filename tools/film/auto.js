@@ -2,6 +2,7 @@
 // AS.samples: [{ t: video second, c: clock seconds or null }]. Game time g = quarter * 900 + (900 - clock) only moves forward, so the
 // quarter of each reading and any misread fall out of the order. A snap is the moment the clock leaves the time the charting has for it.
 const AS = { on: false, can: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !PHONE, step: '', box: null, msg: '', pct: 0, stop: false, vid: null, found: 0, last: null };
+VID.quick = !AS.can;
 const G0 = (q, c) => (q - 1) * 900 + 900 - c, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function fitQuarters(S) { // choose a quarter for each reading (or drop it) so game time never runs backward or faster than the video
   const X = S.filter((x) => x.c != null).sort((a, b) => a.t - b.t), N = []; X.forEach((x, i) => { for (let q = 1; q <= 4; q++) N.push({ i, t: x.t, g: G0(q, x.c), q, s: 1, p: -1 }); });
