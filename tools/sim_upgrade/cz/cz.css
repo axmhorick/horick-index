@@ -1,0 +1,13 @@
+/*CZCSS*/
+.cz-h{cursor:pointer;user-select:none;position:relative;padding-right:22px!important}
+.cz-h::after{content:'▾';position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.6;transition:transform .15s}
+.cz-shut > .cz-h::after{transform:translateY(-50%) rotate(-90deg)}
+.cz-shut > :not(.cz-h){display:none!important}
+.gm.cz-shut > .cz-h{display:block}
+.cz-shut{padding-bottom:inherit}
+.cz-bar{display:flex;justify-content:flex-end;gap:6px;margin:6px 0 8px}
+.cz-bar button{font:600 12px inherit;padding:4px 10px;border-radius:999px;border:1px solid rgba(127,140,170,.35);background:transparent;color:inherit;cursor:pointer;opacity:.85}
+.cz-bar button:hover{opacity:1}
+.bc-card.cz-shut,.gm.cz-shut{align-self:start}
+.cz-shut > .cz-h{margin-bottom:0!important}
+.bc-card.cz-shut,.bc-act.cz-shut{padding-bottom:10px!important}
