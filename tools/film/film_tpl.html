@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>Film Room · The No Name Index (private)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#070b14; --panel:rgba(18,26,46,.92); --line:rgba(130,160,230,.18); --fg:#eef2ff; --mut:#8e9ab8; --neon:#3ee0ff; --acc:#ff7a1a; --gold:#ffcf4a; --ok:#35d07f; --bad:#ff5468; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:#05070d; color:var(--fg); font:14px/1.35 Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+a { color:#7fdcff; }
+.app { display:grid; grid-template-columns: 330px 1fr; height:100vh; height:100dvh; }
+.side { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); background:linear-gradient(180deg,#0b1222,#070b14); }
+.brand { padding:12px 14px 8px; }
+.brand h1 { margin:0; font:700 20px/1.1 Oswald, sans-serif; letter-spacing:.06em; text-transform:uppercase; background:linear-gradient(90deg,#fff,#cfe9ff 45%,#ffc53d); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.brand p { margin:3px 0 0; color:var(--mut); font-size:12px; }
+.brand a { font-size:12px; }
+.pick { display:flex; flex-direction:column; gap:6px; padding:6px 14px 8px; }
+select, input[type=search], .btn { font:inherit; color:var(--fg); background:rgba(8,12,22,.9); border:1px solid rgba(130,160,230,.28); border-radius:9px; padding:7px 9px; }
+select:focus, input:focus { outline:none; border-color:var(--neon); }
+.chips { display:flex; flex-wrap:wrap; gap:5px; padding:0 14px 8px; }
+.chip { font:600 11.5px/1 Inter, sans-serif; padding:6px 9px; border-radius:999px; border:1px solid var(--line); background:transparent; color:#aebbdc; cursor:pointer; }
+.chip.on { background:linear-gradient(180deg,#ff9a3d,#e24c00); color:#fff; border-color:#ffb26b; }
+.plays { flex:1; overflow-y:auto; padding:0 8px 12px; -webkit-overflow-scrolling:touch; }
+.dh { position:sticky; top:0; z-index:1; background:#0a1020; color:var(--mut); font:600 11px/1 Oswald, sans-serif; letter-spacing:.08em; text-transform:uppercase; padding:9px 6px 5px; border-bottom:1px solid var(--line); }
+.pl { display:grid; grid-template-columns: 1fr auto; gap:2px 8px; padding:7px 8px; border-radius:9px; cursor:pointer; border:1px solid transparent; }
+.pl:hover { background:rgba(62,224,255,.06); }
+.pl.on { border-color:var(--neon); background:rgba(62,224,255,.09); }
+.pl .s { color:var(--mut); font-size:11.5px; }
+.pl .d { grid-column:1 / -1; font-size:12.5px; }
+.pl .e { font:600 12px/1 Inter; align-self:start; }
+.pos { color:var(--ok); } .neg { color:var(--bad); }
+.tag { display:inline-block; font:700 9.5px/1 Inter; padding:2px 5px; border-radius:5px; margin-right:4px; vertical-align:1px; }
+.tag.td { background:#ffcf4a; color:#111; } .tag.to { background:var(--bad); color:#fff; } .tag.big { background:#3ee0ff; color:#061018; }
+.main { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; }
+.stage { position:relative; flex:1; min-height:0; }
+canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
+.hud { position:absolute; left:12px; top:10px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; pointer-events:none; }
+.sit { background:rgba(5,8,16,.72); border:1px solid var(--line); border-radius:12px; padding:8px 11px; backdrop-filter:blur(6px); max-width:min(620px, 70%); }
+.sit b { font:700 15px/1.2 Oswald, sans-serif; letter-spacing:.04em; text-transform:uppercase; }
+.sit .k { color:var(--mut); font-size:12px; margin-top:2px; }
+.cams { display:flex; gap:4px; pointer-events:auto; align-self:flex-start; flex-wrap:wrap; justify-content:flex-end; }
+.cams button { font:600 11.5px/1 Inter; padding:7px 9px; border-radius:9px; border:1px solid var(--line); background:rgba(5,8,16,.75); color:#cfe0ff; cursor:pointer; }
+.cams button.on { border-color:var(--neon); color:#fff; box-shadow:0 0 10px rgba(62,224,255,.35); }
+.quiz { position:absolute; left:50%; top:56px; transform:translateX(-50%); background:rgba(5,8,16,.86); border:1px solid var(--gold); color:#fff; border-radius:12px; padding:9px 13px; font-weight:600; display:none; text-align:center; max-width:90%; }
+.bar { display:flex; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid var(--line); background:rgba(8,12,22,.95); flex-wrap:wrap; }
+.bar .btn { cursor:pointer; padding:7px 11px; }
+.bar .btn.on { border-color:var(--gold); color:var(--gold); }
+#scrub { flex:1; min-width:120px; accent-color:var(--acc); }
+.tm { font:600 12px/1 Inter; color:var(--mut); min-width:44px; text-align:right; font-variant-numeric:tabular-nums; }
+.info { padding:10px 14px 12px; border-top:1px solid var(--line); background:#0a0f1c; display:grid; grid-template-columns: 1.3fr 1fr; gap:6px 18px; font-size:12.5px; max-height:34vh; overflow:auto; }
+.info h3 { margin:0 0 4px; font:600 12px/1 Oswald; letter-spacing:.08em; text-transform:uppercase; color:#9fe9ff; }
+.info .desc { font-size:13.5px; line-height:1.45; }
+.gr { display:flex; justify-content:space-between; gap:8px; padding:2px 0; border-bottom:1px dotted rgba(130,160,230,.15); }
+.note { color:var(--mut); font-size:11.5px; grid-column:1 / -1; }
+.lock { position:fixed; inset:0; z-index:9; display:none; align-items:center; justify-content:center; background:rgba(5,7,13,.92); }
+.lock form { background:#121a2e; border:1px solid var(--line); border-radius:14px; padding:20px; width:min(340px,90vw); }
+.lock input { width:100%; margin:8px 0; }
+.toggle-side { display:none; }
+@media (max-width: 820px) {
+  html, body { height:auto; }
+  .app { display:flex; flex-direction:column; height:auto; }
+  .main { order:-1; }
+  .stage { flex:none; height:50vh; min-height:300px; }
+  .side { max-height:none; border-right:0; border-top:1px solid var(--line); }
+  .plays { overflow:visible; }
+  .toggle-side { display:none; }
+  .info { grid-template-columns:1fr; max-height:none; }
+  .hud { left:6px; right:6px; top:6px; }
+  .sit { max-width:66%; padding:5px 8px; border-radius:9px; }
+  .sit b { font-size:12px; } .sit .k { font-size:10.5px; }
+  .cams { flex-direction:column; gap:3px; }
+  .cams button { padding:6px 7px; } .cams button span { display:none; }
+  .bar { gap:5px; padding:6px 8px; } .bar .btn, .bar select { padding:6px 8px; }
+  #scrub { order:10; flex-basis:100%; }
+}
+</style></head><body>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="brand"><h1>🎬 Film Room</h1><p>Every charted snap of 2026, rebuilt in 3D from PFF charting. Private. <a href="./">← Private site</a> <button class="btn toggle-side" id="tside" style="padding:3px 8px;font-size:11px">Hide list</button></p></div>
+    <div class="pick">
+      <select id="team" aria-label="Team"></select>
+      <select id="game" aria-label="Game"></select>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="plays" id="plays"></div>
+  </aside>
+  <section class="main">
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="hud">
+        <div class="sit" id="sit"><b>Loading…</b></div>
+        <div class="cams" id="cams"></div>
+      </div>
+      <div class="quiz" id="quiz"></div>
+    </div>
+    <div class="bar">
+      <button class="btn" id="prev" title="Previous play (←)">⏮</button>
+      <button class="btn" id="play" title="Play / pause (space)">▶</button>
+      <button class="btn" id="next" title="Next play (→)">⏭</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Scrub through the play">
+      <span class="tm" id="tm">0.0s</span>
+      <select id="speed" aria-label="Speed"><option value="0.35">0.35×</option><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select>
+      <button class="btn" id="trails" title="Show routes and paths">Routes</button>
+      <button class="btn" id="labels" title="Labels: numbers, positions, names">#</button>
+      <button class="btn" id="quizb" title="Guess the throw: the play freezes when the QB lets it go; tap the receiver you think he's throwing to">🎯 Guess the throw</button>
+    </div>
+    <div class="info" id="info"></div>
+  </section>
+</div>
+<div class="lock" id="lock"><form id="lf"><b>Film Room data is locked</b><p style="color:#8e9ab8;font-size:13px;margin:6px 0 0">Enter the private-site password once (or tick “Remember on this device” when you unlock the private site).</p><input type="password" id="lp" class="btn" autocomplete="current-password" required><label style="font-size:13px;color:#8e9ab8"><input type="checkbox" id="lr" checked> Remember on this device</label><button class="btn" style="width:100%;margin-top:8px;background:#3b82f6;border:0">Unlock</button><div id="lm" style="color:#f87171;font-size:13px;margin-top:6px"></div></form></div>
+<script>
+{ // block scope: the password wrapper can write this page twice
+window.__filmGen = (window.__filmGen || 0) + 1; const GEN = window.__filmGen;
+const INDEX = __INDEX__;
+const ROUTES = __ROUTES__;
+const COLORS = __COLORS__;
+const SALT = "__SALT__", ITER = 600000, KEYNAME = 'nni-key-' + SALT.slice(0, 10);
+const PLAIN = __PLAIN__;
+// ======================================================================== data
+const u8 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+let KEY = null;
+async function getKey() {
+  if (KEY) return KEY;
+  try { const j = localStorage.getItem(KEYNAME); if (j) { KEY = await crypto.subtle.importKey('jwk', JSON.parse(j), { name: 'AES-GCM' }, false, ['decrypt']); return KEY; } } catch (e) {}
+  return new Promise((res) => {
+    const L = document.getElementById('lock'); L.style.display = 'flex';
+    document.getElementById('lf').onsubmit = async (e) => {
+      e.preventDefault(); const m = document.getElementById('lm'); m.textContent = 'Unlocking…';
+      try {
+        const b = await crypto.subtle.importKey('raw', new TextEncoder().encode(document.getElementById('lp').value), 'PBKDF2', false, ['deriveKey']);
+        const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u8(SALT), iterations: ITER, hash: 'SHA-256' }, b, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+        const probe = await fetch('film/' + INDEX[INDEX.length - 1].id + '.bin'); const buf = new Uint8Array(await probe.arrayBuffer());
+        await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12));
+        if (document.getElementById('lr').checked) try { localStorage.setItem(KEYNAME, JSON.stringify(await crypto.subtle.exportKey('jwk', k))); } catch (_) {}
+        KEY = k; L.style.display = 'none'; res(k);
+      } catch (err) { m.textContent = 'Wrong password.'; }
+    };
+  });
+}
+const CACHE = {};
+async function loadGame(id) {
+  if (CACHE[id]) return CACHE[id];
+  let g;
+  if (PLAIN) g = await (await fetch('film_plain/' + id + '.json')).json();
+  else {
+    const k = await getKey();
+    const buf = new Uint8Array(await (await fetch('film/' + id + '.bin')).arrayBuffer());
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12));
+    const txt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    g = JSON.parse(txt);
+  }
+  return (CACHE[id] = g);
+}
+// ======================================================================== helpers
+const HASHY = { L: 20, C: 26.67, R: 33.33 };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function colorOf(team) { const c = COLORS[team]; return c || '#888888'; }
+function lum(hex) { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
+function mix(a, b, t) { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+const ORD = ['', '1st', '2nd', '3rd', '4th'];
+function yardText(x0, off, def) { const x = Math.round(x0); if (x === 50) return 'midfield'; return x < 50 ? `${off} ${x}` : `${def} ${100 - x}`; }
+const ROUTE_NAME = { '0': 'screen', '0u': 'bubble screen', '0t': 'tunnel screen', '1': 'flat', '2': 'slant', '3': 'out', '4': 'dig', '5': 'comeback', '6': 'curl', '7': 'corner', '8': 'post', '9': 'go', '9o': 'go', '9i': 'go', '9s': 'seam', '9y': 'fade', '9t': 'wheel', '9b': 'go (stutter)', 'xd': 'drag', 'xo': 'deep over', 'xu': 'shallow cross', 'xl': 'over', 'xj': 'jet screen', 'x6': 'cross-curl', 'xg': 'shovel', 'h': 'check-down', 'h2': 'swing', 'h3': 'swing', 'h21': 'flat', 'h31': 'flat', 'h1': 'angle', 'h0': 'screen', 'c': 'check-release', 'c1': 'check-flat', '99': 'double move', '26': 'slant-curl', '36': 'out-curl', '669': 'double move' };
+function routeLabel(code) {
+  if (!code) return '';
+  const c = code.replace(/^(f[lr]?|k[lr]?)(?=\w)/, '').replace(/\(-?\d+\)/g, '');
+  for (const n of [4, 3, 2, 1]) { const k = c.slice(0, n); if (ROUTE_NAME[k]) return ROUTE_NAME[k]; }
+  return 'route';
+}
+const isBlock = (c) => !c || /^(r|z|k[lr]?|f[lr]?|f[lr]k[lr]|k1?)$/.test(c);
+function routeGeom(code) {
+  // -> [depth, out] using the learned route table (median catch depth / break across every targeted throw)
+  let c = code.replace(/^(f[lr]?k[lr]?|f[lr]?|k[lr]?)(?=[\dxhc])/, '');
+  const pm = c.match(/\((-?\d+)\)/); const pdep = pm ? +pm[1] : null;
+  const key = c.replace(/\(-?\d+\)/g, '#');
+  let g = ROUTES[key] || ROUTES[key.replace(/#.*/, '#')] || null;
+  if (!g) { for (const n of [3, 2, 1]) { const k = c.slice(0, n); if (ROUTES[k + '#']) { g = ROUTES[k + '#']; break; } if (ROUTES[k]) { g = ROUTES[k]; break; } } }
+  if (!g) g = [8, 0];
+  return [pdep != null ? pdep : g[0], g[1]];
+}
+function nm(G, side, team, num) { const n = G.names[`${side}|${team}|${num}`]; if (!n) return ''; const p = n.split(' '); return p.length > 1 ? p[0][0] + '. ' + p.slice(1).join(' ') : n; }
+function fullnm(G, side, team, num) { return G.names[`${side}|${team}|${num}`] || ''; }
+const jn = (n) => '#' + String(n).replace(/^D/, '').replace(/^0(?=\d)/, '');
+
+// ======================================================================== play reconstruction
+// World: x = yards from the back of the offense's end zone (goal line 10, LOS 10 + x0), y = yards from the offense's left sideline.
+// The offense always attacks toward +x. Players move by simple kinematics at 20 frames per second.
+const DT = 0.05, SNAP = 1.4;
+function buildPlay(G, P) {
+  const offTeam = G.teams[G.codes.indexOf(P.o)], defTeam = G.teams[G.codes.indexOf(P.o) ^ 1];
+  const los = 10 + P.x0, by = HASHY[P.h] || 26.67, xe = 10 + clamp(P.xe, -10, 110);
+  const pl = [];
+  const used = [];
+  const place = (x, y) => { for (let k = 0; k < 6; k++) { if (!used.some((q) => Math.abs(q[0] - x) < 0.9 && Math.abs(q[1] - y) < 0.9)) break; y += (k % 2 ? -1 : 1) * 1.1 * (k + 1); } used.push([x, y]); return [x, y]; };
+  for (const [n, lab, lat, dep, gr] of P.O) pl.push({ side: 'O', num: n, lab, gr, team: offTeam, p0: place(los - dep, clamp(by + lat, 0.5, 52.8)) });
+  for (const [n, lab, lat, dep, gr] of P.D) pl.push({ side: 'D', num: n, lab, gr, team: defTeam, p0: place(los + Math.max(dep, 0.7), clamp(by + lat, 0.5, 52.8)) });
+  const find = (num, side) => pl.find((q) => q.num === num && (!side || q.side === side));
+  const qb = find(P.qb, 'O') || pl.find((q) => q.lab === 'QB');
+  const C = pl.find((q) => q.lab === 'C') || qb;
+  const isPass = P.rp === 'P';
+  const carrier = find(P.bc, 'O') || (isPass ? find(P.tg, 'O') : null) || pl.find((q) => /^(HB|RB)/.test(q.lab)) || qb;
+  const tackler = find(P.tk, 'D') || find(P.tk);
+  const intr = P.it ? find(P.it, 'D') : null;
+  // ---------------- scripted paths for the offense (waypoints with arrival times)
+  const path = new Map();   // player -> [[t, x, y], ...]
+  for (const q of pl) path.set(q, [[0, ...q.p0], [SNAP, ...q.p0]]);
+  const go = (q, pts, t0, speed) => { // append waypoints from the last point, moving at speed (yd/s); returns arrival time
+    const P0 = path.get(q); let [t, x, y] = P0[P0.length - 1]; t = Math.max(t, t0);
+    if (P0[P0.length - 1][0] < t0) P0.push([t0, x, y]);
+    for (const p of pts) { const d = Math.hypot(p[0] - x, p[1] - y); t += Math.max(d / speed, 0.05); P0.push([t, p[0], p[1]]); x = p[0]; y = p[1]; }
+    return t;
+  };
+  const posAt = (q, t) => { const P0 = path.get(q); if (t <= P0[0][0]) return [P0[0][1], P0[0][2]]; for (let i = 1; i < P0.length; i++) if (t <= P0[i][0]) { const a = P0[i - 1], b = P0[i]; const f = (t - a[0]) / Math.max(1e-6, b[0] - a[0]); return [lerp(a[1], b[1], f), lerp(a[2], b[2], f)]; } const z = P0[P0.length - 1]; return [z[1], z[2]]; };
+  const routePts = (q, code, catchPt) => {
+    const [d, out] = routeGeom(code); const [x0, y0] = q.p0; const lat0 = y0 - by; const sd = Math.abs(lat0) < 0.4 ? (out >= 0 ? 1 : -1) * (y0 < 26.67 ? -1 : 1) : Math.sign(lat0);
+    const ex = los + d, ey = clamp(y0 + out * sd, 1, 52.3);
+    const pts = [];
+    if (d <= 1.5) { pts.push([Math.min(x0, los - 0.5) + 0.3, y0 + (ey - y0) * 0.35]); pts.push([ex, ey]); }
+    else if (Math.abs(out) < 4) { pts.push([ex, y0 + (ey - y0) * 0.5]); }
+    else if (d > 9 && Math.abs(out) > 5 && Math.abs(out) < 16) { pts.push([los + d * 0.62, y0]); pts.push([ex, ey]); }
+    else if (/^x/.test(code.replace(/^(f[lr]?|k[lr]?)/, ''))) { pts.push([los + Math.min(2, d), y0]); pts.push([ex, ey]); }
+    else { pts.push([ex, y0]); pts.push([ex, ey]); }
+    if (catchPt) { pts[pts.length - 1] = catchPt; return pts; }
+    const a = pts.length > 1 ? pts[pts.length - 2] : [x0, y0], b = pts[pts.length - 1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const ext = Math.abs(out) < 4 && d > 15 ? 12 : 5;
+    pts.push([b[0] + (b[0] - a[0]) / L * ext, clamp(b[1] + (b[1] - a[1]) / L * ext, 0.8, 52.5)]);
+    return pts;
+  };
+  let tBall = SNAP + 0.9, tEnd, ballPath = [], throwInfo = null, handoff = null;
+  const routes = Object.assign({}, P.rt || {}); const genericRoutes = isPass && !P.rt;
+  if (genericRoutes) for (const q of pl) if (q.side === 'O') { if (/WR/.test(q.lab)) routes[q.num] = /^S/.test(q.lab) ? '6(6)' : '9'; else if (/^TE/.test(q.lab) && q.num === P.tg) routes[q.num] = '6(5)'; }
+  const target = isPass ? find(P.tg, 'O') : null;
+  const ttt = P.tt != null ? P.tt : (P.pd != null && P.pd < 0 ? 0.9 : 2.4);
+  const tThrow = SNAP + clamp(ttt, 0.4, 6.5);
+  const qbDrop = () => { const dd = Math.max(P.db || (P.sh === 'S' ? 6 : 7), qb.p0[0] < los - 3 ? los - qb.p0[0] + 1.5 : 5); return [los - dd, qb.p0[1]]; };
+  if (isPass) {
+    // QB drop
+    const qd = qbDrop(); go(qb, [qd], SNAP + 0.05, 5);
+    if (P.sk) {  // sack
+      const sp = [clamp(xe, los - 14, los - 0.5), qd[1] + (Math.random() - 0.5) * 3];
+      go(qb, [sp], Math.max(tThrow - 0.6, SNAP + 1), 3); tEnd = tThrow + 0.1; handoff = { q: qb, t: SNAP };
+    } else if (P.sc && carrier === qb) {
+      const sp = [qd[0] + 1, clamp(qd[1] + (Math.random() > 0.5 ? 6 : -6), 3, 50)];
+      const t1 = go(qb, [sp], tThrow - 0.6, 5); const t2 = go(qb, [[clamp(xe, 0, 120), clamp(sp[1] + (sp[1] < 26 ? -4 : 4), 2, 51)]], t1, 7.2); tEnd = t2; handoff = { q: qb, t: SNAP };
+    }
+    // routes
+    let catchPt = null;
+    if (!P.sk && !(P.sc && carrier === qb) && target && P.pd != null) catchPt = [clamp(los + P.pd, 0.5, 119.5), clamp(P.pw != null ? P.pw : target.p0[1], 0.8, 52.5)];
+    let tCatch = null;
+    if (catchPt) {
+      const qp = posAt(qb, tThrow); const fl = clamp(dist(qp, catchPt) / 21, 0.35, 2.6); tCatch = tThrow + fl;
+      throwInfo = { from: qp, to: catchPt, t0: tThrow, t1: tCatch, arc: clamp(dist(qp, catchPt) / 5, 1, 9) };
+    }
+    for (const q of pl) {
+      if (q.side !== 'O' || q === qb) continue;
+      const code = routes[q.num];
+      if (q === target && catchPt) {
+        const pts = routePts(q, code || '6(6)', catchPt);
+        // time the route so he gets to the catch point as the ball does
+        let L = 0, a = q.p0; for (const p of pts) { L += dist(a, p); a = p; }
+        const sp = clamp(L / Math.max(0.4, tCatch - SNAP - 0.15), 3, 9.5);
+        go(q, pts, SNAP + 0.15, sp);
+        const P0 = path.get(q); const last = P0[P0.length - 1]; last[0] = tCatch; // snap arrival to the catch
+        if (P.pr === 'COMPLETE' && !P.to) {
+          const yac = xe - catchPt[0];
+          const endY = clamp(catchPt[1] + (catchPt[1] < 26.67 ? 1 : -1) * Math.min(6, Math.abs(yac) * 0.25), 1, 52.3);
+          tEnd = go(q, [[clamp(xe, 0.3, 119.7), endY]], tCatch + 0.05, yac > 25 ? 8 : 6.8); handoff = { q, t: tCatch };
+        } else if (intr) {
+          go(q, [[catchPt[0] - 2, catchPt[1]]], tCatch + 0.1, 4);
+        } else { go(q, [[catchPt[0] + 1.2, catchPt[1]]], tCatch + 0.05, 3); }
+      } else if (code && !isBlock(code)) {
+        go(q, routePts(q, code), SNAP + 0.15, /^(HB|RB|FB)/.test(q.lab) ? 6 : /^TE/.test(q.lab) ? 6.2 : 7.4);
+      } else if (/^(LT|LG|C|RG|RT)$/.test(q.lab) || /^TE/.test(q.lab) || /^(HB|FB|RB)/.test(q.lab)) {
+        const back = /^(HB|FB|RB)/.test(q.lab) ? [q.p0[0] + 0.5, by + (q.p0[1] - by) * 0.5 + (q.p0[1] >= by ? 1.5 : -1.5)] : [q.p0[0] - (P.pa ? -0.6 : 1.6), q.p0[1] + (q.p0[1] - by) * 0.12];
+        if (code && /^f/.test(code)) go(q, [[q.p0[0] - 0.3, q.p0[1] + (code[1] === 'l' ? -2.5 : 2.5)]], SNAP + 0.1, 4);
+        go(q, [back], SNAP + 0.1, 2.4);
+      } else { go(q, [[q.p0[0] + 4, q.p0[1]]], SNAP + 0.2, 4); }
+    }
+    if (catchPt) {
+      ballPath = [{ t: SNAP, from: C.p0, to: posAt(qb, SNAP + 0.3), t1: SNAP + 0.3, arc: 0.3 }, { hold: qb, t0: SNAP + 0.3, t1: tThrow }, { t: tThrow, from: throwInfo.from, to: catchPt, t1: tCatch, arc: throwInfo.arc }];
+      if (P.pr === 'COMPLETE' && !P.to) ballPath.push({ hold: target, t0: tCatch, t1: 99 });
+      else if (intr) { ballPath.push({ hold: intr, t0: tCatch, t1: 99 }); handoff = { q: intr, t: tCatch, def: true }; }
+      else { ballPath.push({ t: tCatch, from: catchPt, to: [catchPt[0] + 1.5, catchPt[1] + 0.5], t1: tCatch + 0.5, arc: 0.6, drop: true }); tEnd = tCatch + 0.4; }
+    } else {
+      ballPath = [{ t: SNAP, from: C.p0, to: posAt(qb, SNAP + 0.3), t1: SNAP + 0.3, arc: 0.3 }, { hold: qb, t0: SNAP + 0.3, t1: 99 }];
+      if (!tEnd) tEnd = tThrow + 0.5;
+      if (!handoff) handoff = { q: qb, t: SNAP };
+    }
+    if (intr && catchPt) {
+      const t1 = go(intr, [catchPt], SNAP + 0.3, 6);
+      path.get(intr)[path.get(intr).length - 1][0] = tCatch;
+    }
+    if (!tEnd) tEnd = tCatch + 0.6;
+  } else {
+    // ---------------- run
+    const gapLat = { LE: -4.8, LT: -2.8, LG: -1.4, ML: -0.6, MR: 0.6, RG: 1.4, RT: 2.8, RE: 4.8, 'JET SWEEP LEFT': -12, 'JET SWEEP RIGHT': 12, 'END AROUND - LEFT': -11, 'END AROUND - RIGHT': 11, 'REVERSE - LEFT': -11, 'REVERSE - RIGHT': 11 }[P.poa] ?? ((P.poa || '').includes('QB') ? 0 : 0.5);
+    const gy = clamp(by + gapLat, 1.5, 51.8);
+    const zone = /ZONE/.test(P.rc || ''), lean = Math.sign(gapLat) || 1;
+    if (carrier === qb || /QB (SNEAK|KNEEL|SCRAMBLE|TRIP|FUMBLE)/.test(P.poa || '')) {
+      if (/KNEEL/.test(P.poa || '')) go(qb, [[los - 1.5, qb.p0[1]]], SNAP + 0.2, 2);
+      else go(qb, [[los - 1, gy], [clamp(xe, 0.3, 119.7), clamp(gy + lean * Math.min(6, Math.abs(xe - los) * 0.2), 1, 52)]], SNAP + 0.2, 6.3);
+      handoff = { q: qb, t: SNAP + 0.2 };
+      ballPath = [{ t: SNAP, from: C.p0, to: posAt(qb, SNAP + 0.25), t1: SNAP + 0.25, arc: 0.3 }, { hold: qb, t0: SNAP + 0.25, t1: 99 }];
+      tEnd = path.get(qb)[path.get(qb).length - 1][0];
+    } else {
+      const mesh = [Math.min(qb.p0[0], carrier.p0[0]) + 0.8, lerp(qb.p0[1], carrier.p0[1], 0.5) + lean * 0.8];
+      go(qb, [[mesh[0] - 0.4, mesh[1] - lean * 0.9]], SNAP + 0.05, 3.5);
+      const wide = Math.abs(gapLat) > 9;
+      const tMesh = go(carrier, [mesh], SNAP + 0.1, wide ? 7.5 : 4.5);
+      const end = [clamp(xe, 0.3, 119.7), clamp(gy + lean * Math.min(7, Math.max(0, xe - los) * 0.22), 1, 52.3)];
+      tEnd = go(carrier, [[los - 0.4, gy], end], tMesh, 6.4);
+      handoff = { q: carrier, t: tMesh };
+      ballPath = [{ t: SNAP, from: C.p0, to: posAt(qb, SNAP + 0.3), t1: SNAP + 0.3, arc: 0.3 }, { hold: qb, t0: SNAP + 0.3, t1: tMesh }, { hold: carrier, t0: tMesh, t1: 99 }];
+      go(qb, [[qb.p0[0] - 2, qb.p0[1] - lean * 3]], tMesh + 0.1, 3);
+    }
+    for (const q of pl) {
+      if (q.side !== 'O' || q === qb || q === carrier) continue;
+      if (/^(LT|LG|C|RG|RT)$/.test(q.lab) || /^TE/.test(q.lab)) go(q, [[q.p0[0] + 1.6, q.p0[1] + (zone ? lean * 1.4 : 0.3 * lean)]], SNAP + 0.05, 2.6);
+      else if (/^(HB|FB|RB)/.test(q.lab)) go(q, [[los + 0.8, gy - lean * 1.2]], SNAP + 0.15, 5.5);
+      else go(q, [[q.p0[0] + 4.5, q.p0[1] + (q.p0[1] < by ? 1 : -1)]], SNAP + 0.2, 4);
+    }
+  }
+  tEnd = Math.max(tEnd || SNAP + 3, SNAP + 0.8);
+  const T = tEnd + 1.6, nF = Math.ceil(T / DT) + 1;
+  // ---------------- simulate the defense
+  const frames = new Array(nF);
+  const offIdx = pl.map((q, i) => i).filter((i) => pl[i].side === 'O');
+  const cv = (P.cv || '').toUpperCase(), man = /COVER 0|COVER 1|2 MAN|MAN|^0|^1/.test(cv);
+  const rushers = new Set(P.ru || []);
+  const covers = new Set(P.cp || []);
+  // man matchups: greedy nearest receiver among route runners
+  const runners = pl.filter((q) => q.side === 'O' && q !== qb && routes[q.num] && !isBlock(routes[q.num]));
+  const mm = new Map(); const taken = new Set();
+  for (const d of pl.filter((q) => q.side === 'D' && covers.has(q.num)).sort((a, b) => b.p0[0] - a.p0[0] ? 0 : 0)) {
+    let best = null, bd = 1e9; for (const r of runners) { if (taken.has(r)) continue; const dd = dist(d.p0, r.p0); if (dd < bd) { bd = dd; best = r; } }
+    if (best && bd < 16 && !/^FS$|^FSL|^FSR/.test(d.lab)) { mm.set(d, best); taken.add(best); }
+  }
+  const zoneSpot = (d) => {
+    const deep = d.p0[0] - los > 9, wide = Math.abs(d.p0[1] - by) > 11;
+    if (/COVER 2|^2/.test(cv)) return deep ? [los + 18, d.p0[1] < 26.67 ? 14 : 39.3] : wide ? [los + 5, d.p0[1] < 26.67 ? 6 : 47.3] : [los + 9, lerp(d.p0[1], 26.67, 0.4)];
+    if (/COVER 4|^4|COVER 6|^6/.test(cv)) return deep || wide ? [los + 16, d.p0[1] < 26.67 ? lerp(d.p0[1], 13, 0.5) : lerp(d.p0[1], 40, 0.5)] : [los + 8, lerp(d.p0[1], 26.67, 0.3)];
+    return deep ? [los + 19, d.p0[1] < 20 ? 9 : d.p0[1] > 33 ? 44 : 26.67] : wide ? [los + 15, d.p0[1] < 26.67 ? 7 : 46] : [los + 8, lerp(d.p0[1], 26.67, 0.35)];
+  };
+  const state = pl.map((q) => ({ x: q.p0[0], y: q.p0[1], vx: 0, vy: 0 }));
+  const blkTarget = new Map();
+  for (let f = 0; f < nF; f++) {
+    const t = f * DT, fr = new Float32Array(pl.length * 2);
+    const carry = handoff && t >= handoff.t ? handoff.q : null;
+    const cpos = carry ? (carry.side === 'O' ? posAt(carry, t + 0.25) : [state[pl.indexOf(carry)].x, state[pl.indexOf(carry)].y]) : null;
+    const ballAir = throwInfo && t >= throwInfo.t0 && t < throwInfo.t1;
+    for (let i = 0; i < pl.length; i++) {
+      const q = pl[i], s = state[i];
+      if (q.side === 'O' && !(handoff && handoff.def && q === handoff.q)) {
+        let p = posAt(q, t);
+        // blockers who aren't scripted beyond the first move: lock onto the nearest defender in front of them
+        if (/^(LT|LG|C|RG|RT)$/.test(q.lab) && t > SNAP + 0.6) {
+          let best = null, bd = 3.2; for (let j = 0; j < pl.length; j++) if (pl[j].side === 'D') { const dd = Math.hypot(state[j].x - p[0], state[j].y - p[1]); if (dd < bd) { bd = dd; best = j; } }
+          if (best != null) { const dx = state[best].x - p[0], dy = state[best].y - p[1], dd = Math.hypot(dx, dy) || 1; if (dd > 0.9) { p = [p[0] + dx / dd * Math.min(dd - 0.9, (t - SNAP) * 0.8), p[1] + dy / dd * Math.min(dd - 0.9, (t - SNAP) * 0.8)]; } }
+        }
+        s.x = p[0]; s.y = p[1];
+      } else if (t < SNAP) { /* pre-snap */ }
+      else {
+        let tgt = null, vmax = 6.2, stop = 0;
+        const isTk = q === tackler, ttk = tEnd;
+        if (handoff && handoff.def && q === handoff.q) {   // interception return
+          if (t < throwInfo.t1) { const p = posAt(q, t); s.x = p[0]; s.y = p[1]; fr[i * 2] = s.x; fr[i * 2 + 1] = s.y; continue; }
+          tgt = [clamp(los - 12, 1, 119), s.y]; vmax = t < tEnd ? 6 : 0;
+        } else if (carry && t >= (handoff.t || 0) && !(handoff.def)) {
+          tgt = cpos; vmax = 6.6; stop = isTk ? 0 : 0.9;
+          if (isTk && t > ttk - 0.9) { const c = posAt(carry, Math.min(t + 0.05, ttk)); const k = clamp((t - (ttk - 0.9)) / 0.9, 0, 1); s.x = lerp(s.x, c[0] + 0.6, k); s.y = lerp(s.y, c[1], k); fr[i * 2] = s.x; fr[i * 2 + 1] = s.y; continue; }
+          if (!isPass && t < (handoff.t + 0.5) && Math.abs(s.x - los) < 2) vmax = 1.5;  // DL engaged
+          if (isPass && carry === qb && !rushers.has(q.num) && t < tEnd - 0.4) { tgt = zoneSpot(q); vmax = 5; }
+        } else if (ballAir) { tgt = throwInfo.to; vmax = 6.3; stop = 0.6; }
+        else if (isPass && rushers.has(q.num)) {
+          const qp = posAt(qb, t); tgt = qp; vmax = 3.6; const pocket = P.pres || P.sk ? 3.2 : 4.6; stop = isTk && P.sk ? 0 : Math.max(1.3, pocket - Math.max(0, t - SNAP - 0.6) * (P.pres ? 1.1 : 0.6));
+          if (isTk && P.sk && t > tEnd - 1.2) { vmax = 7; stop = 0; }
+        } else if (isPass && mm.has(q)) { const r = mm.get(q); const rp = posAt(r, t - 0.15); tgt = [rp[0] + 0.8, rp[1] + (rp[1] < by ? 0.6 : -0.6)]; vmax = 6.8; }
+        else if (isPass) { tgt = zoneSpot(q); vmax = 5.2; }
+        else { // run fit before the handoff
+          tgt = [q.p0[0] - (Math.abs(q.p0[0] - los) < 2 ? 0.5 : 2), q.p0[1]]; vmax = 3;
+        }
+        if (tgt) {
+          if (t > tEnd + 0.3) vmax *= Math.max(0, 1 - (t - tEnd - 0.3) * 1.4);
+          const dx = tgt[0] - s.x, dy = tgt[1] - s.y, d = Math.hypot(dx, dy);
+          const want = Math.max(0, d - stop);
+          const v = Math.min(vmax, want / DT);
+          const ax = d > 1e-6 ? dx / d * v : 0, ay = d > 1e-6 ? dy / d * v : 0;
+          s.vx = lerp(s.vx, ax, 0.35); s.vy = lerp(s.vy, ay, 0.35);
+          s.x += s.vx * DT; s.y += s.vy * DT;
+        }
+      }
+      fr[i * 2] = s.x; fr[i * 2 + 1] = s.y;
+    }
+    // light separation so bodies don't overlap
+    for (let i = 0; i < pl.length; i++) for (let j = i + 1; j < pl.length; j++) {
+      const dx = fr[j * 2] - fr[i * 2], dy = fr[j * 2 + 1] - fr[i * 2 + 1], d = Math.hypot(dx, dy);
+      if (d < 0.75 && d > 1e-4 && t > SNAP) { const push = (0.75 - d) / 2; const fi = pl[i].side === 'D' && t < tEnd - 0.2 ? 1 : 0.5, fj = pl[j].side === 'D' && t < tEnd - 0.2 ? 1 : 0.5;
+        if (pl[i].side === 'D') { fr[i * 2] -= dx / d * push * fi; fr[i * 2 + 1] -= dy / d * push * fi; state[i].x = fr[i * 2]; state[i].y = fr[i * 2 + 1]; }
+        if (pl[j].side === 'D') { fr[j * 2] += dx / d * push * fj; fr[j * 2 + 1] += dy / d * push * fj; state[j].x = fr[j * 2]; state[j].y = fr[j * 2 + 1]; } }
+    }
+    frames[f] = fr;
+  }
+  // ball position over time (x, y, height)
+  const ballAt = (t, fr) => {
+    for (const seg of ballPath) {
+      if (seg.hold) { if (t >= seg.t0 && t < seg.t1) { const i = pl.indexOf(seg.hold); return [fr[i * 2] + 0.35, fr[i * 2 + 1] + 0.25, 1.15]; } }
+      else if (t >= seg.t && t < seg.t1) { const k = (t - seg.t) / (seg.t1 - seg.t); return [lerp(seg.from[0], seg.to[0], k), lerp(seg.from[1], seg.to[1], k), 1.2 + Math.sin(Math.PI * k) * seg.arc - (seg.drop ? k * 1.1 : 0)]; }
+    }
+    if (t < SNAP) return [C.p0[0] + 0.5, C.p0[1], 0.15];
+    const last = ballPath[ballPath.length - 1];
+    if (last.hold) { const i = pl.indexOf(last.hold); return [fr[i * 2] + 0.35, fr[i * 2 + 1] + 0.25, 1.0]; }
+    return [last.to[0], last.to[1], 0.12];
+  };
+  return { genericRoutes, G, P, pl, frames, T, tEnd, tThrow: isPass ? tThrow : null, throwInfo, target, qb, los, by, xe, offTeam, defTeam, ballAt, path, isPass, carrier: handoff ? handoff.q : null, routes };
+}
+
+// ======================================================================== 3D renderer (canvas, perspective projection, near-plane clipping)
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); const r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+window.addEventListener('resize', () => { resize(); draw(); });
+const cam = { pos: [0, 0, 0], f: [1, 0, 0], r: [0, 0, 1], u: [0, 1, 0], focal: 600, near: 0.3 };
+function setCam(pos, look) {   // world as [x, height, y]
+  const f = norm(sub(look, pos)), up = [0, 1, 0]; let r = norm(cross(f, up)); const u = cross(r, f);
+  cam.pos = pos; cam.f = f; cam.r = r; cam.u = u;
+}
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const toCam = (p) => { const v = sub(p, cam.pos); return [dot(v, cam.r), dot(v, cam.u), dot(v, cam.f)]; };
+const scr = (c) => [W / 2 + c[0] / c[2] * cam.focal, H / 2 - c[1] / c[2] * cam.focal];
+function proj(x, h, y) { const c = toCam([x, h, y]); if (c[2] < cam.near) return null; const s = scr(c); s.push(c[2]); return s; }
+function polyGround(pts, fill) {   // pts: [[x, y], ...] on the ground (height 0); clipped against the near plane
+  let P = pts.map((p) => toCam([p[0], p[2] || 0, p[1]]));
+  const out = [];
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], ia = a[2] >= cam.near, ib = b[2] >= cam.near;
+    if (ia) out.push(a);
+    if (ia !== ib) { const k = (cam.near - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, cam.near]); }
+  }
+  if (out.length < 3) return;
+  ctx.beginPath(); out.forEach((c, i) => { const s = scr(c); i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+}
+function lineGround(a, b, w, color, h = 0.02) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
+  polyGround([[a[0] + nx, a[1] + ny, h], [b[0] + nx, b[1] + ny, h], [b[0] - nx, b[1] - ny, h], [a[0] - nx, a[1] - ny, h]], color);
+}
+// crowd specks in the stands (fixed world points)
+const CROWD = []; { let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 2600; i++) { const side = rnd(); let x, y, h; const row = rnd(); if (side < 0.36) { x = -2 + rnd() * 124; y = -7 - row * 26; } else if (side < 0.72) { x = -2 + rnd() * 124; y = 60.3 + row * 26; } else if (side < 0.86) { x = -8 - row * 22; y = -4 + rnd() * 61; } else { x = 128 + row * 22; y = -4 + rnd() * 61; } h = 1.5 + row * 17; CROWD.push([x, h, y, ['#c9d4ff', '#ffd29a', '#ff9b9b', '#9be7ff', '#ffffff', '#ffcf4a'][Math.floor(rnd() * 6)]]); } }
+function drawStands(offC, defC) {
+  const stand = (a, b, c, d, col) => { const P = [a, b, c, d]; polyGround(P, col); };
+  // sideline stands: ground edge at y=-7 rising to height 18 at y=-33
+  stand([-4, -7, 0], [124, -7, 0], [124, -33, 18], [-4, -33, 18], '#141a29');
+  stand([-4, 60.3, 0], [124, 60.3, 0], [124, 86.3, 18], [-4, 86.3, 18], '#141a29');
+  stand([-8, -6, 0], [-8, 59.3, 0], [-30, 59.3, 15], [-30, -6, 15], '#10151f');
+  stand([128, -6, 0], [128, 59.3, 0], [150, 59.3, 15], [150, -6, 15], '#10151f');
+  for (const c of CROWD) { const s = proj(c[0], c[1], c[2]); if (!s || s[2] > 260) continue; const r = clamp(0.32 * cam.focal / s[2], 0.4, 3); ctx.fillStyle = c[3]; ctx.globalAlpha = 0.55; ctx.fillRect(s[0] - r / 2, s[1] - r / 2, r, r); }
+  ctx.globalAlpha = 1;
+}
+function drawField(st) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#05070d'); g.addColorStop(0.5, '#0b1426'); g.addColorStop(1, '#0b1426');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  polyGround([[-12, -9], [132, -9], [132, 62.3], [-12, 62.3]], '#1d4a2a');
+  drawStands();
+  polyGround([[-12, -9], [132, -9], [132, 62.3], [-12, 62.3]], '#1d4a2a');
+  for (let x = 10; x < 110; x += 5) polyGround([[x, 0], [x + 5, 0], [x + 5, 53.33], [x, 53.33]], ((x - 10) / 5) % 2 ? '#2b6a39' : '#306f3e');
+  const oc = colorOf(st.offTeam), dc = colorOf(st.defTeam);
+  polyGround([[0, 0], [10, 0], [10, 53.33], [0, 53.33]], mix(oc, '#0b1426', 0.35));
+  polyGround([[110, 0], [120, 0], [120, 53.33], [110, 53.33]], mix(dc, '#0b1426', 0.35));
+  const wl = 'rgba(255,255,255,.88)';
+  lineGround([0, 0], [120, 0], 0.35, wl); lineGround([0, 53.33], [120, 53.33], 0.35, wl);
+  lineGround([0, 0], [0, 53.33], 0.35, wl); lineGround([120, 0], [120, 53.33], 0.35, wl);
+  for (let x = 10; x <= 110; x += 5) lineGround([x, 0], [x, 53.33], x === 10 || x === 110 ? 0.3 : 0.14, wl);
+  for (let x = 11; x < 110; x++) { if ((x - 10) % 5 === 0) continue; for (const y of [0.4, 20, 33.33, 52.93]) lineGround([x, y - 0.3], [x, y + 0.3], 0.1, 'rgba(255,255,255,.6)'); }
+  // yard numbers
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let x = 20; x <= 100; x += 10) for (const y of [9, 44.33]) {
+    const s = proj(x, 0, y); if (!s || s[2] > 140) continue; const sz = 2.2 * cam.focal / s[2]; if (sz < 5) continue;
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `700 ${sz}px Oswald, sans-serif`; ctx.save(); ctx.translate(s[0], s[1]); ctx.scale(1, clamp(Math.abs(cam.f[1]) * 1.2, 0.25, 1)); ctx.fillText(String(x <= 60 ? x - 10 : 110 - x), 0, 0); ctx.restore();
+  }
+  // line of scrimmage + line to gain
+  lineGround([st.los, 0], [st.los, 53.33], 0.3, 'rgba(70,150,255,.95)', 0.04);
+  if (st.P.dn && st.P.ds && st.los + st.P.ds < 110) lineGround([st.los + st.P.ds, 0], [st.los + st.P.ds, 53.33], 0.3, 'rgba(255,214,0,.95)', 0.04);
+}
+let SHOW_TRAILS = false, LABELS = 1;
+function drawTrails(st, t) {
+  ctx.globalAlpha = 0.9;
+  for (const q of st.pl) {
+    if (q.side !== 'O') continue; const code = st.routes[q.num]; if (!code || isBlock(code)) continue;
+    const P0 = st.path.get(q); const col = q === st.target ? '#ffcf4a' : 'rgba(150,230,255,.75)';
+    for (let i = 2; i < P0.length; i++) { if (P0[i - 1][0] > st.tEnd) break; lineGround([P0[i - 1][1], P0[i - 1][2]], [P0[i][1], P0[i][2]], q === st.target ? 0.32 : 0.2, col, 0.06); }
+  }
+  if (st.carrier && !st.isPass) { const P0 = st.path.get(st.carrier); for (let i = 2; i < P0.length; i++) lineGround([P0[i - 1][1], P0[i - 1][2]], [P0[i][1], P0[i][2]], 0.3, '#ffcf4a', 0.06); }
+  ctx.globalAlpha = 1;
+}
+function playerSprites(st, fr, t) {
+  const items = [];
+  const oc = colorOf(st.offTeam), dc = colorOf(st.defTeam);
+  for (let i = 0; i < st.pl.length; i++) {
+    const q = st.pl[i], x = fr[i * 2], y = fr[i * 2 + 1];
+    if (CAM === 'qb' && q === st.qb && !(st.carrier && st.carrier !== st.qb && st.throwInfo && T > st.throwInfo.t1 + 0.2)) continue;
+    const c = toCam([x, 0, y]); if (c[2] < cam.near + 0.4) continue;
+    items.push({ q, x, y, z: c[2], oc, dc });
+  }
+  return items;
+}
+function drawPlayer(it, st, t) {
+  const { q, x, y } = it, off = q.side === 'O';
+  const base = proj(x, 0, y), top = proj(x, 2.0, y); if (!base || !top) return;
+  const r = Math.max(1.2, 0.42 * cam.focal / base[2]);
+  const jersey = off ? colorOf(st.offTeam) : '#f2f4f8', trim = off ? '#ffffff' : colorOf(st.defTeam);
+  // shadow
+  const sh = proj(x + 0.25, 0, y + 0.25); if (sh) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], r * 1.2, r * 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
+  const hgt = base[1] - top[1];
+  // legs
+  ctx.fillStyle = off ? '#d9dde6' : mix(colorOf(st.defTeam), '#222', 0.2);
+  ctx.fillRect(base[0] - r * 0.7, base[1] - hgt * 0.45, r * 1.4, hgt * 0.45);
+  // body
+  ctx.fillStyle = jersey; ctx.beginPath(); const bx = base[0] - r, bw = r * 2, byy = base[1] - hgt * 0.86, bh = hgt * 0.5;
+  if (ctx.roundRect) ctx.roundRect(bx, byy, bw, bh, r * 0.5); else ctx.rect(bx, byy, bw, bh); ctx.fill();
+  ctx.lineWidth = Math.max(0.6, r * 0.12); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+  // helmet
+  ctx.fillStyle = off ? mix(colorOf(st.offTeam), '#000', 0.15) : colorOf(st.defTeam);
+  ctx.beginPath(); ctx.arc(top[0], top[1] + r * 0.55, r * 0.78, 0, Math.PI * 2); ctx.fill();
+  // number
+  if (LABELS && r > 4) {
+    ctx.fillStyle = off ? (lum(jersey) > 0.6 ? '#111' : '#fff') : colorOf(st.defTeam);
+    ctx.font = `700 ${Math.min(r * 1.05, 22)}px Oswald, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(jn(q.num).slice(1), base[0], byy + bh * 0.52);
+  }
+  if (LABELS >= 2 && r > 2.5) {
+    const lab = LABELS === 2 ? q.lab : (nm(st.G, q.side, q.team, q.num) || q.lab);
+    ctx.font = `600 ${clamp(r * 0.9, 9, 13)}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    const w = ctx.measureText(lab).width + 6; ctx.fillStyle = 'rgba(5,8,16,.7)'; ctx.fillRect(top[0] - w / 2, top[1] - r * 0.6 - 14, w, 14);
+    ctx.fillStyle = off ? '#fff' : '#ffd7a8'; ctx.fillText(lab, top[0], top[1] - r * 0.6 - 1);
+  }
+  if (QUIZ.active && QUIZ.cands.includes(q)) { ctx.strokeStyle = '#ffcf4a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(base[0], (base[1] + top[1]) / 2, Math.max(14, hgt * 0.7), 0, Math.PI * 2); ctx.stroke(); }
+  it.hit = [base[0], (base[1] + top[1]) / 2, Math.max(16, hgt * 0.75)];
+}
+function drawBall(st, t, fr) {
+  const b = st.ballAt(t, fr); const s = proj(b[0], b[2], b[1]); if (!s) return;
+  const r = clamp(0.28 * cam.focal / s[2], 1.5, 14);
+  const g = proj(b[0], 0, b[1]); if (g && b[2] > 0.4) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(g[0], g[1], r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = '#7a3e1d'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(0.5, r * 0.15);
+  ctx.beginPath(); ctx.ellipse(s[0], s[1], r * 1.4, r, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+// ======================================================================== cameras
+let CAM = 'broadcast'; const ORBIT = { yaw: 1.85, pitch: 0.42, dist: 40 };
+let follow = null;
+function updateCam(st, t, fr) {
+  const b = st.ballAt(t, fr); if (!follow) follow = [b[0], b[1]]; const k = 0.12; follow[0] = lerp(follow[0], b[0], k); follow[1] = lerp(follow[1], b[1], k);
+  cam.focal = Math.min(W, H * 1.6) * 0.9;
+  if (CAM === 'broadcast') { const fx = clamp(follow[0], 12, 108), por = W < 700; setCam([fx - 1, por ? 12 : 15, 53.33 + (por ? 20 : 27)], [fx + 2, 0, lerp(26.67, follow[1], por ? 0.55 : 0.3)]); cam.focal = por ? W * 1.55 : Math.min(W * 1.15, H * 2.0); }
+  else if (CAM === 'all22') { const fx = clamp(Math.max(st.los, follow[0] - 6), 0, 110); setCam([fx - 22, 27, 26.67], [fx + 14, 0, 26.67]); cam.focal = Math.min(W * 0.95, H * 1.6); }
+  else if (CAM === 'qb') {
+    const i = st.pl.indexOf(st.qb); let qx = fr[i * 2], qy = fr[i * 2 + 1];
+    if (st.carrier && st.carrier !== st.qb && t > (st.throwInfo ? st.throwInfo.t1 : st.tEnd - 1.5) + 0.2) { const j = st.pl.indexOf(st.carrier); qx = lerp(qx, fr[j * 2] - 6, 0.6); qy = lerp(qy, fr[j * 2 + 1], 0.6); }
+    setCam([qx + 0.25, 2.25, qy], [qx + 24, 0.9, lerp(qy, 26.67, 0.12)]); cam.focal = Math.min(W, H * 1.4) * 0.46;
+  } else if (CAM === 'sky') { const fx = clamp(follow[0], 10, 110); setCam([fx, 58, 26.67 + 6], [fx, 0, 26.67]); cam.focal = Math.min(W * 1.05, H * 1.9); }
+  else { const c = [follow[0] + 6, 0, follow[1]]; const p = [c[0] + Math.cos(ORBIT.yaw) * Math.cos(ORBIT.pitch) * ORBIT.dist, Math.sin(ORBIT.pitch) * ORBIT.dist, c[2] + Math.sin(ORBIT.yaw) * Math.cos(ORBIT.pitch) * ORBIT.dist]; setCam(p, c); }
+}
+// ======================================================================== state + loop
+let ST = null, T = 0, PLAYING = false, SPEED = 1, LAST = 0, CUR = null;
+const QUIZ = { on: false, active: false, cands: [], score: 0, n: 0, done: false };
+function draw() {
+  if (!ST) return;
+  const f = clamp(Math.round(T / DT), 0, ST.frames.length - 1), fr = ST.frames[f];
+  updateCam(ST, T, fr);
+  ctx.clearRect(0, 0, W, H);
+  drawField(ST);
+  if (SHOW_TRAILS) drawTrails(ST, T);
+  const items = playerSprites(ST, fr, T).sort((a, b) => b.z - a.z);
+  const bz = (() => { const b = ST.ballAt(T, fr); const c = toCam([b[0], b[2], b[1]]); return c[2]; })();
+  let ballDone = false;
+  for (const it of items) { if (!ballDone && it.z < bz) { drawBall(ST, T, fr); ballDone = true; } drawPlayer(it, ST, T); }
+  if (!ballDone) drawBall(ST, T, fr);
+  ST.items = items;
+  document.getElementById('scrub').value = Math.round(T / ST.T * 1000);
+  document.getElementById('tm').textContent = (T < SNAP ? '−' + (SNAP - T).toFixed(1) : (T - SNAP).toFixed(1)) + 's';
+}
+function loop(ts) {
+  if (GEN !== window.__filmGen) return;
+  if (PLAYING && ST) {
+    const dt = LAST ? Math.min(0.1, (ts - LAST) / 1000) : 0; T += dt * SPEED;
+    if (QUIZ.on && ST.isPass && ST.tThrow && ST.target && !QUIZ.done && T >= ST.tThrow - 0.05) { T = ST.tThrow - 0.05; startQuiz(); }
+    if (T >= ST.T) { T = ST.T; PLAYING = false; setPlayBtn(); if (AUTO) setTimeout(() => nextPlay(1), 900); }
+  }
+  LAST = ts; draw(); requestAnimationFrame(loop);
+}
+let AUTO = false;
+function setPlayBtn() { document.getElementById('play').textContent = PLAYING ? '⏸' : '▶'; }
+function startQuiz() {
+  PLAYING = false; setPlayBtn(); QUIZ.active = true;
+  QUIZ.cands = ST.pl.filter((q) => q.side === 'O' && q !== ST.qb && ST.routes[q.num] && !isBlock(ST.routes[q.num]));
+  if (ST.target && !QUIZ.cands.includes(ST.target)) QUIZ.cands.push(ST.target);
+  const z = document.getElementById('quiz'); z.style.display = 'block'; z.textContent = `The ball's coming out. Who's he throwing to? Tap a circled receiver.  (${QUIZ.score}/${QUIZ.n})`;
+}
+function answerQuiz(q) {
+  QUIZ.active = false; QUIZ.done = true; QUIZ.n++; const ok = q === ST.target; if (ok) QUIZ.score++;
+  const z = document.getElementById('quiz');
+  const tn = nm(ST.G, 'O', ST.offTeam, ST.target.num);
+  z.innerHTML = (ok ? '✅ Yes. ' : '❌ No. ') + `He went to ${jn(ST.target.num)}${tn ? ' ' + tn : ''} (${ST.target.lab}) on a ${routeLabel(ST.P.rtg || ST.routes[ST.target.num])}. Score ${QUIZ.score}/${QUIZ.n}`;
+  setTimeout(() => { PLAYING = true; setPlayBtn(); }, 700);
+  setTimeout(() => { z.style.display = 'none'; }, 4200);
+}
+// ======================================================================== UI
+const $ = (id) => document.getElementById(id);
+let GAME = null, LIST = [], FILTER = 'all';
+const teams = [...new Set(INDEX.flatMap((g) => g.teams.filter((t, i) => g.fbs[i])))].sort();
+$('team').innerHTML = teams.map((t) => `<option>${t}</option>`).join('');
+function gamesFor(t) { return INDEX.filter((g) => g.teams.includes(t)).sort((a, b) => a.date.localeCompare(b.date)); }
+function gameLabel(g, t) { const o = g.teams[0] === t ? g.teams[1] : g.teams[0]; const d = new Date(g.date + 'T12:00:00'); let s = `${d.getMonth() + 1}/${d.getDate()} vs ${o}`; if (g.final) { const a = g.final[t], b = g.final[o]; if (a != null && b != null) s += ` · ${a > b ? 'W' : a < b ? 'L' : 'T'} ${a}-${b}`; } return s + ` (${g.n} plays)`; }
+function fillGames(t, pickId) { const L = gamesFor(t); $('game').innerHTML = L.map((g) => `<option value="${g.id}">${gameLabel(g, t)}</option>`).join(''); $('game').value = pickId || (L.length ? L[L.length - 1].id : ''); }
+const FILTERS = [['all', 'All'], ['P', 'Passes'], ['R', 'Runs'], ['big', 'Big plays'], ['td', 'TDs'], ['3d', '3rd/4th down'], ['to', 'Turnovers'], ['sk', 'Sacks']];
+$('chips').innerHTML = FILTERS.map(([k, l]) => `<button class="chip${k === FILTER ? ' on' : ''}" data-f="${k}">${l}</button>`).join('');
+$('chips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; FILTER = b.dataset.f; [...$('chips').children].forEach((c) => c.classList.toggle('on', c === b)); renderList(); };
+function abbr(team) { return team.length > 10 ? team.split(/[\s.]/).filter(Boolean).map((w) => w[0]).join('').toUpperCase() : team; }
+function describe(G, P) {
+  const off = G.teams[G.codes.indexOf(P.o)], def = G.teams[G.codes.indexOf(P.o) ^ 1];
+  const N = (side, num) => { const team = side === 'O' ? off : def; const n = nm(G, side, team, num); return jn(num) + (n ? ' ' + n : ''); };
+  let s = '';
+  const g = P.g != null ? Math.round(P.g) : 0, gt = g === 0 ? 'no gain' : g > 0 ? `${g} yard${g === 1 ? '' : 's'}` : `a loss of ${-g}`;
+  if (P.rp === 'P') {
+    if (P.sk) s = `${N('O', P.qb)} sacked${P.tk ? ' by ' + N('D', P.tk) : ''} for ${g < 0 ? 'a loss of ' + -g : gt}`;
+    else if (P.sc && P.bc === P.qb) s = `${N('O', P.qb)} scrambles for ${gt}`;
+    else if (P.tg) {
+      const res = P.pr === 'COMPLETE' ? 'complete' : P.it ? 'INTERCEPTED' : (P.pr || 'incomplete').toLowerCase().replace('_', ' ');
+      s = `${N('O', P.qb)} ${res === 'complete' ? 'to' : 'throws for'} ${N('O', P.tg)} on a ${routeLabel(P.rtg)} (${P.pd != null ? Math.round(P.pd) + ' air yds' : ''})`;
+      if (res === 'complete') s += `, ${P.yac != null ? Math.round(P.yac) + ' after the catch, ' : ''}gain of ${gt}`;
+      else if (P.it) s += ` — picked off by ${N('D', P.it)}`;
+      else s += ` — ${res}`;
+    } else s = `${N('O', P.qb)} pass, ${(P.pr || 'incomplete').toLowerCase()}`;
+  } else {
+    const who = P.bc ? N('O', P.bc) : 'Run';
+    s = `${who} ${P.rc && P.rc !== 'UNDEFINED' ? (P.rc.toLowerCase() + ' ') : ''}run${P.poa && !/QB/.test(P.poa) ? ' at ' + P.poa : ''} for ${gt}`;
+  }
+  if (P.td) s += ', TOUCHDOWN';
+  else if (P.fd) s += ', first down';
+  if (P.tk && !P.sk && !P.td && !P.it) s += `. Tackle: ${N('D', P.tk)}`;
+  return s + '.';
+}
+function situation(G, P) {
+  const off = G.teams[G.codes.indexOf(P.o)], def = G.teams[G.codes.indexOf(P.o) ^ 1];
+  const yl = yardText(P.x0, abbr(off), abbr(def));
+  return `Q${P.q} ${P.c} · ${P.dn ? ORD[P.dn] + ' & ' + (P.x0 + P.ds >= 100 ? 'goal' : P.ds) : ''} at ${yl}`;
+}
+function passes(P) {
+  switch (FILTER) {
+    case 'P': return P.rp === 'P'; case 'R': return P.rp === 'R';
+    case 'big': return (P.epa || 0) >= 1.8 || (P.g || 0) >= 20; case 'td': return P.td; case '3d': return P.dn >= 3; case 'to': return P.to || P.it; case 'sk': return P.sk;
+    default: return true;
+  }
+}
+function renderList() {
+  if (!GAME) return;
+  const G = GAME; LIST = G.plays.map((P, i) => [P, i]).filter(([P]) => passes(P));
+  let html = '', drive = null;
+  for (const [P, i] of LIST) {
+    const off = G.teams[G.codes.indexOf(P.o)];
+    const key = off + '|' + P.dr;
+    if (key !== drive) { drive = key; html += `<div class="dh">${off} possession · Q${P.q} ${P.c}</div>`; }
+    const tags = (P.td ? '<span class="tag td">TD</span>' : '') + (P.to || P.it ? '<span class="tag to">TO</span>' : '') + ((P.epa || 0) >= 1.8 && !P.td ? '<span class="tag big">BIG</span>' : '');
+    html += `<div class="pl${CUR === i ? ' on' : ''}" data-i="${i}"><span class="s">${situation(G, P)}</span><span class="e ${(P.epa || 0) >= 0 ? 'pos' : 'neg'}">${P.epa != null ? (P.epa > 0 ? '+' : '') + P.epa.toFixed(2) : ''}</span><span class="d">${tags}${describe(G, P)}</span></div>`;
+  }
+  $('plays').innerHTML = html || '<p style="color:#8e9ab8;padding:10px">No plays match.</p>';
+}
+$('plays').onclick = (e) => { const el = e.target.closest('.pl'); if (!el) return; selectPlay(+el.dataset.i, true); if (innerWidth <= 820) window.scrollTo({ top: 0, behavior: 'smooth' }); };
+function selectPlay(i, autoplay) {
+  CUR = i; const P = GAME.plays[i]; ST = buildPlay(GAME, P); T = 0; follow = null; QUIZ.done = false; QUIZ.active = false; $('quiz').style.display = 'none';
+  [...$('plays').querySelectorAll('.pl')].forEach((el) => el.classList.toggle('on', +el.dataset.i === i));
+  const el = $('plays').querySelector('.pl.on'); if (el && innerWidth > 820) el.scrollIntoView({ block: 'nearest' });
+  const G = GAME, off = ST.offTeam, def = ST.defTeam;
+  $('sit').innerHTML = `<b>${off} ${G.final ? '' : ''}ball · ${situation(G, P)}</b><div class="k">${[P.sh === 'S' ? 'Shotgun' : P.sh === 'P' ? 'Pistol' : 'Under center', P.f, P.pa ? 'play action' : '', P.mo ? 'motion' : ''].filter(Boolean).join(' · ')}${P.rp === 'P' ? ` &nbsp;vs&nbsp; ${[P.cv, P.fr, P.ru ? P.ru.length + '-man rush' + (P.bl ? ' (blitz)' : '') : ''].filter(Boolean).join(' · ')}` : ` &nbsp;vs&nbsp; ${[P.fr, P.cv].filter(Boolean).join(' · ')}`}</div>`;
+  const gr = []; for (const [side, L, team] of [['O', P.O, off], ['D', P.D, def]]) for (const p of L) if (p[4]) gr.push([p[4], side, team, p[0], p[1]]);
+  gr.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
+  const grh = gr.slice(0, 8).map(([g, side, team, num, lab]) => `<div class="gr"><span>${jn(num)} ${nm(G, side, team, num) || ''} <span style="color:#8e9ab8">${lab} · ${team}</span></span><span class="${g > 0 ? 'pos' : 'neg'}">${g > 0 ? '+' : ''}${g.toFixed(1)}</span></div>`).join('') || '<div class="gr"><span style="color:#8e9ab8">No players graded up or down on this snap.</span></div>';
+  const extra = [];
+  if (P.rp === 'P') { if (P.tt != null) extra.push(`time to throw ${P.tt.toFixed(1)}s`); if (P.pres) extra.push('QB pressured'); if (P.rtg) extra.push(`targeted route: ${routeLabel(P.rtg)}`); }
+  else { if (P.rc) extra.push(`concept: ${P.rc.toLowerCase()}`); if (P.poa) extra.push(`point of attack: ${P.poa}`); }
+  if (P.epa != null) extra.push(`EPA ${P.epa > 0 ? '+' : ''}${P.epa.toFixed(2)}`);
+  $('info').innerHTML = `<div><h3>The play</h3><div class="desc">${describe(G, P)}</div><div style="color:#8e9ab8;margin-top:4px">${extra.join(' · ')}</div></div><div><h3>Who won the rep (PFF play grades)</h3>${grh}</div><div class="note">Rebuilt from PFF's charting (alignments, splits, techniques, routes, throw depth and width, time to throw, run concept, tackler), not from player-tracking data, so paths between those charted points are approximate. The offense always attacks left to right. Data is licensed: private site only.${ST.genericRoutes ? ' <b>Routes weren’t charted for this game:</b> receivers other than the target run generic routes (the target, the catch spot and the result are real).' : ''}</div>`;
+  PLAYING = !!autoplay; setPlayBtn();
+}
+function nextPlay(d) { if (!LIST.length) return; const k = LIST.findIndex(([, i]) => i === CUR); const n = LIST[clamp(k + d, 0, LIST.length - 1)]; if (n && n[1] !== CUR) selectPlay(n[1], true); else AUTO = false; }
+async function openGame(id, playIdx) {
+  $('sit').innerHTML = '<b>Loading game…</b>';
+  GAME = await loadGame(id); renderList();
+  const first = playIdx != null ? playIdx : (LIST.find(([P]) => (P.epa || 0) >= 1.8) || LIST[0] || [])[1];
+  if (first != null) selectPlay(first, false);
+  try { history.replaceState(null, '', `#g=${id}&p=${CUR}`); } catch (e) {}
+}
+$('team').onchange = () => { fillGames($('team').value); openGame($('game').value); };
+$('game').onchange = () => openGame($('game').value);
+$('play').onclick = () => { if (!ST) return; if (T >= ST.T) { T = 0; QUIZ.done = false; } PLAYING = !PLAYING; setPlayBtn(); };
+$('prev').onclick = () => nextPlay(-1); $('next').onclick = () => nextPlay(1);
+$('scrub').oninput = (e) => { if (!ST) return; PLAYING = false; setPlayBtn(); T = e.target.value / 1000 * ST.T; };
+$('speed').onchange = (e) => { SPEED = +e.target.value; };
+$('trails').onclick = (e) => { SHOW_TRAILS = !SHOW_TRAILS; e.target.classList.toggle('on', SHOW_TRAILS); };
+$('labels').onclick = (e) => { LABELS = (LABELS + 1) % 4; e.target.textContent = ['Off', '#', 'Pos', 'Names'][LABELS]; e.target.classList.toggle('on', LABELS > 1); };
+$('quizb').onclick = (e) => { QUIZ.on = !QUIZ.on; e.target.classList.toggle('on', QUIZ.on); if (QUIZ.on && ST && T > (ST.tThrow || 0)) { T = 0; QUIZ.done = false; } };
+$('tside').onclick = () => { $('side').classList.toggle('min'); $('tside').textContent = $('side').classList.contains('min') ? 'Show list' : 'Hide list'; resize(); };
+const CAMS = [['broadcast', '📺 Broadcast'], ['all22', '🎥 All-22'], ['qb', '👁 QB eyes'], ['sky', '🛰 Overhead'], ['free', '🕹 Free']];
+$('cams').innerHTML = CAMS.map(([k, l]) => { const [ic, ...rest] = l.split(' '); return `<button data-c="${k}" class="${k === CAM ? 'on' : ''}" title="${rest.join(' ')}">${ic}<span> ${rest.join(' ')}</span></button>`; }).join('');
+$('cams').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; CAM = b.dataset.c; [...$('cams').children].forEach((c) => c.classList.toggle('on', c === b)); };
+document.addEventListener('keydown', (e) => { if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return; if (e.key === ' ') { e.preventDefault(); $('play').click(); } else if (e.key === 'ArrowRight') nextPlay(1); else if (e.key === 'ArrowLeft') nextPlay(-1); });
+// drag to orbit (switches to the free camera), wheel/pinch to zoom, tap a receiver in quiz mode
+let drag = null; const pts = new Map();
+cv.addEventListener('pointerdown', (e) => {
+  if (QUIZ.active && ST && ST.items) { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 1e9; for (const it of ST.items) if (it.hit && QUIZ.cands.includes(it.q)) { const d = Math.hypot(it.hit[0] - x, it.hit[1] - y); if (d < it.hit[2] * 1.4 && d < bd) { bd = d; best = it.q; } } if (best) { answerQuiz(best); return; } }
+  pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (drag.pinch) ORBIT.dist = clamp(ORBIT.dist * drag.pinch / d, 6, 120); drag.pinch = d; return; }
+  const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; if (Math.abs(dx) + Math.abs(dy) < 1) return;
+  if (CAM !== 'free') { CAM = 'free'; [...$('cams').children].forEach((c) => c.classList.toggle('on', c.dataset.c === 'free')); }
+  ORBIT.yaw += dx * 0.008; ORBIT.pitch = clamp(ORBIT.pitch + dy * 0.006, 0.06, 1.45);
+});
+const endDrag = (e) => { pts.delete(e.pointerId); if (!pts.size) drag = null; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('wheel', (e) => { e.preventDefault(); if (CAM !== 'free') { CAM = 'free'; [...$('cams').children].forEach((c) => c.classList.toggle('on', c.dataset.c === 'free')); } ORBIT.dist = clamp(ORBIT.dist * (1 + e.deltaY * 0.001), 6, 120); }, { passive: false });
+// boot
+resize(); requestAnimationFrame(loop);
+(function boot() {
+  const h = new URLSearchParams(location.hash.slice(1)); const gid = h.get('g'), p = h.get('p');
+  const g = gid && INDEX.find((x) => x.id === gid);
+  const t = g ? g.teams.find((x, i) => g.fbs[i]) : (INDEX.slice().reverse().find((x) => x.fbs[0] && x.fbs[1]) || INDEX[INDEX.length - 1]).teams[0];
+  $('team').value = t; fillGames(t, g ? g.id : null); openGame($('game').value, p != null && g ? +p : null);
+})();
+}
+</script></body></html>

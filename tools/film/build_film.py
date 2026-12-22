@@ -1,0 +1,201 @@
+"""Film Room data (private; PFF data is licensed and never published unencrypted).
+Reads the 2026 PFF play feeds and writes, per game, a compact list of charted plays the Film Room page reconstructs in 3D:
+starting spots for all 22 (from alignment labels, WR splits, DL techniques, LB/DB depths), each route (PFF route code),
+the throw (depth/width/time), the run (concept, point of attack), ball carrier, tackler, result, EPA and per-play grades.
+Also learns a route table (median depth and in/out break for every PFF route code) from all targeted throws.
+Usage: python3 build_film.py <outdir>   -> outdir/index.json, outdir/games/<gameid>.json, outdir/routes.json"""
+import csv, json, os, re, sys, statistics as st, collections
+csv.field_size_limit(10 ** 9)
+U = '/mnt/user-data/uploads/'
+FEEDS = ['play_feed_3.csv', 'play_feed_Week_11.csv', 'play_feed__1_.csv', '1efcc4fb-play_feed_2.csv', '6aacf63a-play_feed_3.csv',
+         '0f91fe36-play_feed_4.csv', '6ce86bff-play_feed_5.csv']
+OUT = sys.argv[1]
+os.makedirs(OUT + '/games', exist_ok=True)
+TEAM = {r['code']: r['team'] for r in csv.DictReader(open('/home/claude/val/pff_teams.csv'))}
+FCS = json.load(open('/home/claude/val/fcs_codes.json'))
+NAMES = {}
+for r in csv.DictReader(open('/home/claude/val/player_value.csv')):
+    NAMES[(r['team'], r['side'], r['num'].lstrip('0') or '0')] = r['name']
+FBS = set(TEAM.values())
+HASH = {'L': 20.0, 'C': 26.67, 'R': 33.33}
+
+def tname(code): return TEAM.get(code) or FCS.get(code) or code
+def absx(fp):
+    """'-32' = own 32, '+45' = opponent 45, '0'/'50' = midfield -> yards from the offense's own goal line (0-100)."""
+    fp = (fp or '').strip()
+    if not fp: return None
+    try: v = int(fp)
+    except ValueError: return None
+    if fp.startswith('+'): return 100 - v
+    if fp.startswith('-'): return -v
+    return 50 if v in (0, 50) else (100 - v if v > 0 else -v)
+def num(s):
+    try: return float(s)
+    except (TypeError, ValueError): return None
+def players(s):
+    """'OKTU 02 (SLWR); ...' -> [(id, num, label)]"""
+    out = []
+    for m in re.finditer(r'(\w+) (D?)(\d+) \(([^)]*)\)', s or ''):
+        out.append((f'{m.group(1)} {m.group(2)}{m.group(3)}', m.group(3).lstrip('0') or '0', m.group(4)))
+    return out
+def kv(s, pat=r'([\w-]+)\^?\s*\(([-+\d.]+)\)'):
+    return {a: float(b) for a, b in re.findall(pat, s or '')}
+def grades(s): return {a: float(b) for a, b in re.findall(r'(\w+ D?\d+) \(([-\d.]+)\)', s or '')}
+
+# ---------- offense spots (lateral + = offense right, depth = yards behind the LOS) ----------
+OL = {'C': 0.0, 'LG': -1.3, 'RG': 1.3, 'LT': -2.6, 'RT': 2.6}
+TE = {'TE-L': -3.9, 'TE-R': 3.9, 'TE-iL': -3.9, 'TE-iR': 3.9, 'TE-oL': -5.2, 'TE-oR': 5.2}
+def off_spot(lab, wa, shot, rbdepth):
+    if lab in OL: return OL[lab], 0.6
+    if lab in TE: return TE[lab], 0.8
+    if lab == 'QB': return 0.0, 5.0 if shot == 'S' else 4.0 if shot == 'P' else 1.0
+    if lab.startswith('HB') or lab == 'RB':
+        lat = -1.6 if lab.endswith('-L') else 1.6 if lab.endswith('-R') else 0.0
+        d = rbdepth or (5.0 if shot in ('S',) else 4.5 if shot == 'P' else 7.0)
+        if shot == 'S' and lab == 'HB': d = max(d, 7.0)
+        return lat, d
+    if lab.startswith('FB'): return (-1.0 if lab.endswith('-L') else 1.0 if lab.endswith('-R') else 0.0), 4.0
+    if lab in wa: return wa[lab], 1.0
+    m = re.match(r'S?([LR])', lab)
+    if 'WR' in lab and m: return (-1 if m.group(1) == 'L' else 1) * (12.0 if lab.startswith('S') else 18.0), 1.0
+    return 0.0, 3.0
+
+# ---------- defense spots ----------
+LBLAT = {'LLB': 3.6, 'LILB': 1.6, 'MLB': 0.0, 'RILB': -1.6, 'RLB': -3.6, 'LOLB': 5.6, 'ROLB': -5.6, 'WLB': 3.0, 'SLB': -3.0}
+SAF = {'FS': 0.0, 'SS': -3.0, 'SSL': 5.0, 'SSR': -5.0, 'FSL': 8.0, 'FSR': -8.0}
+def def_spots(D, tech, lbd, dbd, offspots):
+    wrs = sorted([v for k, v in offspots.items() if ('WR' in k or k.startswith('TE')) and k != 'QB'])
+    right = [x for x in wrs if x > 0]; left = [x for x in wrs if x < 0]
+    out = {}
+    for pid, n, lab in D:
+        if lab in tech:
+            out[pid] = ((22 - tech[lab]) * 0.4, 1.0)
+        elif lab in ('LEO', 'LE', 'DLT', 'NT', 'DRT', 'RE', 'REO', 'NLT', 'NRT'):
+            out[pid] = ({'LEO': 5, 'LE': 3.5, 'DLT': 1.5, 'NT': 0, 'DRT': -1.5, 'RE': -3.5, 'REO': -5, 'NLT': 0.6, 'NRT': -0.6}[lab], 1.0)
+        elif lab in LBLAT or lab.endswith('LB'):
+            out[pid] = (LBLAT.get(lab, 0.0), lbd.get(lab, 4.5))
+        elif lab in ('LCB', 'RCB'):
+            side = right if lab == 'LCB' else left
+            lat = (max(side) if lab == 'LCB' else min(side)) if side else (16 if lab == 'LCB' else -16)
+            out[pid] = (lat, dbd.get(lab, 6.0))
+        elif lab.startswith('SCB'):
+            L = lab.endswith('L') or 'L' in lab[3:]
+            side = sorted(right) if L else sorted(left, reverse=True)
+            inner = 'i' in lab[3:]
+            if len(side) >= 2: lat = side[0] if inner or len(side) == 2 else side[1]
+            elif side: lat = side[0] * 0.6
+            else: lat = 9.0 if L else -9.0
+            out[pid] = (lat, dbd.get(lab, 4.0))
+        elif lab in SAF:
+            out[pid] = (SAF[lab], dbd.get(lab, 12.0))
+        else:
+            out[pid] = (0.0, 6.0)
+    return out
+
+# ---------- route table from targeted throws ----------
+def base_code(c): return re.sub(r'\(-?\d+\)', '#', c)
+ROUTE = collections.defaultdict(list)
+
+games = collections.defaultdict(list); meta = {}
+seen = set()
+for fn in FEEDS:
+    p = U + fn
+    if not os.path.exists(p): continue
+    for r in csv.DictReader(open(p, newline='')):
+        pid = r['pff_PLAYID']
+        if pid in seen: continue
+        seen.add(pid)
+        if r['pff_SPECIALTEAMSTYPE'] or r['pff_RUNPASS'] not in ('P', 'R') or r['pff_NOPLAY'] == '1': continue
+        o, d = r['pff_OFFTEAM'], r['pff_DEFTEAM']
+        x0 = absx(r['pff_FIELDPOSITION'])
+        if x0 is None: continue
+        xe = absx(r['pff_PLAYENDFIELDPOSITION'])
+        gain = num(r['pff_GAINLOSS'])
+        if xe is None: xe = x0 + (gain or 0)
+        hash_ = r['pff_HASH'] or 'C'
+        O, D = players(r['pff_OFFPLAYERS']), players(r['pff_DEFPLAYERS'])
+        if len(O) < 9 or len(D) < 9: continue
+        wa = kv(r['pff_WRALIGNMENT'])
+        shot = r['pff_SHOTGUN'] or ('P' if r['pff_PISTOL'] == '1' else '')
+        rbd = num(r['pff_RBDEPTH'])
+        offs = {}; ospot = {}
+        for oid, n, lab in O:
+            lat, dep = off_spot(lab, wa, shot, rbd)
+            offs[oid] = (n, lab, lat, dep); ospot[lab] = lat
+        tech = {a: float(b) for a, b in re.findall(r'(\w+) \((\d+)\)', r['pff_DLTECHNIQUES'] or '')}
+        dsp = def_spots(D, tech, kv(r['pff_LBDEPTH']), kv(r['pff_DBDEPTH']), ospot)
+        G = grades(r['pff_OFFPLAYERSRATINGS']); G.update(grades(r['pff_DEFPLAYERSRATINGS']))
+        routes = {}
+        for part in (r['pff_PASSPATTERNBYPLAYER'] or '').split(';'):
+            m = re.match(r'\s*(\w+ \d+)\s+(.+)$', part)
+            if m: routes[m.group(1)] = m.group(2).strip()
+        def short(id_): return id_.split(' ', 1)[1] if id_ else ''
+        tgt = (r['pff_PASSRECEIVERTARGET'] or '').strip()
+        pd, pw = num(r['pff_PASSDEPTH']), num(r['pff_PASSWIDTH'])
+        if r['pff_PASSROUTETARGET'] and pd is not None and pw is not None and tgt in offs:
+            s = offs[tgt][2]; lc = pw - HASH.get(hash_, 26.67)
+            side = 1 if s > 0 else -1 if s < 0 else (1 if lc > 0 else -1)
+            ROUTE[base_code(r['pff_PASSROUTETARGET'])].append((pd, (lc - s) * side))
+        rush = [x.split(' (')[0].strip() for x in (r['pff_PASSRUSHPLAYERS'] or '').split(';')[1:]]
+        covp = [x.strip() for x in (r['pff_PASSCOVERAGEPLAYERS'] or '').split(';')[1:]]
+        bc = re.sub(r' \(.*', '', (r['pff_BALLCARRIER'] or '').split(';')[0]).strip()
+        qb = re.sub(r' \(.*', '', r['pff_PASSER'] or r['pff_QB'] or '').strip()
+        tk = (r['pff_TACKLE'] or '').split(';')[0].strip()
+        intc = (r['pff_INTERCEPTION'] or '').split(';')[0].strip()
+        cov = r['pff_PASS_COVERAGE_BASIC'] or r['pff_PASSCOVERAGE']
+        P = dict(
+            i=int(pid), q=int(r['pff_QUARTER'] or 0), c=r['pff_CLOCK'], dn=int(r['pff_DOWN'] or 0), ds=int(num(r['pff_DISTANCE']) or 0),
+            o=o, x0=x0, xe=xe, h=hash_, rp=r['pff_RUNPASS'], g=gain, epa=num(r['pff_EXPECTED_POINTS_ADDED']),
+            sd=int(num(r['pff_SCOREDIFFERENTIAL']) or 0), dr=r['pff_DRIVE'],
+            O=[[short(k), v[1], round(v[2], 1), round(v[3], 1), G.get(k, 0)] for k, v in offs.items()],
+            D=[[short(pid_), lab, round(dsp[pid_][0], 1), round(dsp[pid_][1], 1), G.get(pid_, 0)] for pid_, n, lab in D],
+            rt={short(k): v for k, v in routes.items()},
+            f=r['pff_OFFENSIVE_FORMATION_NAME'] or r['pff_OFFFORMATIONGROUP'], fr=r['pff_DEFENSIVE_FRONT_NAME'] or r['pff_DEFFRONT'], cv=cov,
+            pa=r['pff_PLAYACTION'] == '1', sh=shot, mo=r['pff_SHIFTMOTION'], bl=r['pff_BLITZDOG'] == '1',
+            ru=[short(x) for x in rush if x], cp=[short(x) for x in covp if x],
+        )
+        if r['pff_RUNPASS'] == 'P':
+            P.update(qb=short(qb), tg=short(tgt), pd=pd, pw=pw, pr=r['pff_PASSRESULT'], yac=num(r['pff_YARDSAFTERCATCH']),
+                     tt=num(r['pff_TIMETOTHROW']), db=num(r['pff_DROPBACKDEPTH']), sk=r['pff_SACK'] not in ('', None),
+                     sc=r['pff_QBSCRAMBLE'] not in ('', None), pres=bool(r['pff_QBPRESSURE']), it=short(intc), rtg=r['pff_PASSROUTETARGET'])
+        else:
+            P.update(rc=r['pff_RUNCONCEPTPRIMARY'], poa=r['pff_POAACTUAL'], qb=short(qb))
+        P.update(bc=short(bc), tk=short(tk), td=bool(r['pff_TOUCHDOWN']), to=r['pff_TURNOVER'] == '1', pen=r['pff_PENALTY'],
+                 fd=r['pff_FIRST_DOWN_GAINED'] == '1')
+        P = {k: v for k, v in P.items() if v not in (None, '', [], {}, False)}
+        gid = r['pff_GAMEID']
+        games[gid].append((int(r['pff_SORTORDER'] or 0), P))
+        if gid not in meta:
+            meta[gid] = dict(id=gid, date=r['pff_GAMEDATE'], wk=r['pff_WEEK'], t=sorted({o, d}))
+        meta[gid]['t'] = sorted(set(meta[gid]['t']) | {o, d})
+
+routes_tab = {b: [round(st.median([x[0] for x in L]), 1), round(st.median([x[1] for x in L]), 1), len(L)] for b, L in ROUTE.items() if len(L) >= 8}
+json.dump(routes_tab, open(OUT + '/routes.json', 'w'), separators=(',', ':'))
+
+# names per game (only players who appear), final scores from our schedule
+sched = list(csv.DictReader(open('/home/claude/wk16/schedule.csv')))
+def final(a, b, date):
+    for s in sched:
+        if {s['away'], s['home']} == {a, b} and s['away_pts'] != '':
+            return {s['away']: int(s['away_pts']), s['home']: int(s['home_pts'])}
+    return None
+idx = []
+for gid, L in games.items():
+    L.sort(key=lambda t: t[0]); plays = [p for _, p in L]
+    m = meta[gid]
+    if len(m['t']) != 2 or len(plays) < 20: continue
+    codes = m['t']; names = [tname(c) for c in codes]
+    roster = {}
+    for p in plays:
+        for side, key in (('O', 'O'), ('D', 'D')):
+            team = tname(p['o']) if side == 'O' else tname(codes[1] if p['o'] == codes[0] else codes[0])
+            for pl in p[key]:
+                k = pl[0]; nm = NAMES.get((team, side, k.lstrip('D').lstrip('0') or '0'))
+                if nm: roster[f"{'O' if side == 'O' else 'D'}|{team}|{k}"] = nm
+    fs = final(names[0], names[1], m['date'])
+    json.dump(dict(id=gid, date=m['date'], wk=m['wk'], codes=codes, teams=names, final=fs, names=roster, plays=plays),
+              open(f'{OUT}/games/{gid}.json', 'w'), separators=(',', ':'))
+    idx.append(dict(id=gid, date=m['date'], wk=m['wk'], teams=names, codes=codes, fbs=[n in FBS for n in names], n=len(plays), final=fs))
+idx.sort(key=lambda g: g['date'])
+json.dump(idx, open(OUT + '/index.json', 'w'), separators=(',', ':'))
+print(len(idx), 'games', sum(g['n'] for g in idx), 'plays', len(routes_tab), 'route codes')
