@@ -3076,9 +3076,21 @@
     const r = Math.round(clamp((k === 'RC' ? c.rec : c.r) - 2 + gauss() * 2, 45, 95)), nc = mkCoach(k, r); nc.n = c.n; nc.sal = +(staffSal(r) * 0.85).toFixed(2); nc.real = c.real; nc.from = c.from; nc.alum = c.alum; nc.age = c.age; nc.title = `promoted from ${PGRP[c.grp].toLowerCase()} coach`;
     if (staffCost() - c.sal + nc.sal > staffPool() + 1e-9) return 'His raise doesn\'t fit your staff pool.';
     P.pos = P.pos.filter((x) => x !== c); P.staff[k] = nc;
-    S.news.unshift(`⬆️ Promoted ${c.n} from ${PGRP[c.grp].toLowerCase()} coach to ${STAFF_ROLES[k].toLowerCase()} (${r}). His old job is open.`); return '';
+    S.news.unshift(`⬆️ Promoted ${c.n} from ${PGRP[c.grp].toLowerCase()} coach to ${STAFF_ROLES[k].toLowerCase()} (${r}). His old job goes to an interim for now.`); fillPos(); return '';
   }
   function realCoach(role, team, base, e) { const c = mkCoach(role, base + gauss() * 6); c.n = e[0]; c.title = e[1]; c.real = 1; c.from = team; return c; }
+
+  function fillPos() { // never leave a position group without a coach: promote an interim from the support staff
+    if (!S || !S.prog || !S.prog.pos) return 0; let n = 0; const base = 52 + (prestige() - 50) * 0.25;
+    for (const g of Object.keys(PGRP)) {
+      while (S.prog.pos.filter((c) => c.grp === g).length < PWANT[g]) {
+        const c = alumize(mkPosCoach(g, base), S.team, g) || mkPosCoach(g, base); c.interim = 1; c.sal = +Math.min(c.sal, 0.3).toFixed(2); c.title = `${PGRP[g]} (interim)`;
+        S.prog.pos.push(c); n++;
+        S.news.unshift(`🧑‍🏫 ${c.n} moves up from the support staff to coach ${PGRP[g].toLowerCase()} on an interim basis (teaching ${c.r}, recruiting ${c.rec}). Hire a permanent coach in the offseason staff step; the interim steps back with no buyout.`);
+      }
+    }
+    return n;
+  }
   function mkPosCoach(g, base, e, team) {
     const r = Math.round(clamp(base + gauss() * 7, 45, 95)), rec = Math.round(clamp(base + gauss() * 9, 40, 97));
     return { id: cid(), grp: g, n: e ? e[0] : fakeName(), title: e ? e[1] : PGRP[g], r, rec, sal: +(0.2 + Math.pow(Math.max(0, r - 50), 2) / 2600).toFixed(2), yrs: 0, real: e ? 1 : 0, from: e ? team : '' };
@@ -3118,7 +3130,7 @@
     return out;
   }
   function hirePos(c) {
-    const P = S.prog, same = P.pos.filter((x) => x.grp === c.grp), out = same.length >= PWANT[c.grp] ? same.sort((a, b) => a.r - b.r)[0] : null, buy = out ? +(out.sal * 0.5).toFixed(2) : 0;
+    const P = S.prog, same = P.pos.filter((x) => x.grp === c.grp), out = same.find((x) => x.interim) || (same.length >= PWANT[c.grp] ? same.sort((a, b) => a.r - b.r)[0] : null), buy = out && !out.interim ? +(out.sal * 0.5).toFixed(2) : 0;
     if (staffCost() - (out ? out.sal : 0) + c.sal > staffPool() + 1e-9) return 'That salary doesn\'t fit your staff pool.';
     if (buy > P.fund + 1e-9) return 'You can\'t cover the buyout from the facilities fund.';
     P.fund = +(P.fund - buy).toFixed(2); if (out) P.pos = P.pos.filter((x) => x !== out); P.pos.push(c);
@@ -3556,6 +3568,7 @@
     if (S.prog && !('SD' in S.prog.staff)) S.prog.staff.SD = mkCoach('SD', 60);
     if (!S.inbox) S.inbox = [];
     if (S.prog && !S.prog.pos) { const rs = realStaffFor(S.team); S.prog.pos = rs.pos; save(); }
+    try { if (fillPos()) save(); } catch (e) { console.error(e); }
     if (!S.aw) { initAw(); save(); }
     if (!S.contract) { initContract(); save(); }
     if (S.prof && !S.prof.ageY) { S.prof.ageY = S.year; save(); }
@@ -5501,7 +5514,7 @@
       h += `<div class="gm"><b>👔 Coaching carousel</b>${O.staff.left.length ? O.staff.left.map((t) => `<div>👋 ${esc(t)}</div>`).join('') : '<p class="hint">Your whole staff is back.</p>'}
         <p class="hint">Staff pool ${money(staffPool())} · spent ${money(staffCost())} · facilities fund ${money(P.fund)} (it pays buyouts: half a replaced coach's salary).</p>
         ${Object.entries(STAFF_ROLES).map(([k, t]) => { const c = P.staff[k]; return `<div class="pl" style="flex-wrap:wrap">${t}: ${c ? esc(c.n) + (c.mineAlum ? ' <span class="tag">🎓 alum</span>' : '') : '<b>vacant</b>'}<span class="o">${c ? c.r : '—'}</span><span class="hint" style="margin-left:6px">${c ? money(c.sal) : ''}</span>${!c ? `<div style="width:100%;display:flex;flex-wrap:wrap;gap:4px;margin:4px 0">${promoteOpts(k).map((x) => `<button data-promo="${k}:${x.id}">⬆️ Promote ${esc(x.n)} <span class="hint">(${esc(PGRP[x.grp].toLowerCase())}, ${k === 'RC' ? 'rec ' + x.rec : x.r})</span></button>`).join('') || '<span class="hint">No in-house candidates.</span>'}</div>` : ''}</div>`; }).join('')}
-        <div class="h3">Position coaches</div>${Object.keys(PGRP).map((g) => { const L = (P.pos || []).filter((c) => c.grp === g); return `<div class="pl">${PGRP[g]}: ${L.length ? L.map((c) => `${esc(c.n)} <span class="hint">(teach ${c.r}, rec ${c.rec})</span>`).join(', ') : '<b>vacant</b>'}</div>`; }).join('')}</div>
+        <div class="h3">Position coaches</div>${Object.keys(PGRP).map((g) => { const L = (P.pos || []).filter((c) => c.grp === g); return `<div class="pl">${PGRP[g]}: ${L.length ? L.map((c) => `${esc(c.n)}${c.interim ? ' <span class="tag">interim</span>' : ''} <span class="hint">(teach ${c.r}, rec ${c.rec})</span>`).join(', ') : '<b>vacant</b>'}</div>`; }).join('')}</div>
         ${(() => { if (!O.staff.hunt) O.staff.hunt = huntList(); const H = O.staff.hunt; return `<div class="gm"><b>🎯 Big game hunting</b><p class="hint">Make a run at a coordinator from a bigger program. If he says yes, the facilities fund pays his buyout (and half your current coordinator's salary to let him go). A big offer (40% more salary) improves your odds. One shot at each.</p>${H.length ? H.map((c, i) => `<div class="pl" style="flex-wrap:wrap">${esc(STAFF_ROLES[c.role])}: <b>${esc(c.n)}</b> <span class="hint">${esc(c.title)} · real coach</span><span class="o">${c.r}</span><div style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:3px"><span class="hint">Salary ${money(c.sal)} · buyout ${money(c.buy)} · ~${Math.round(c.ch * 100)}% he says yes</span>${c.tried ? `<button disabled>${S.prog.staff[c.role] === c ? '✅ Hired' : '❌ Said no'}</button>` : `<span style="display:flex;gap:4px"><button data-hunt="${i}">🎯 Make a run</button><button data-hunt="${i}:big" title="Offer 40% more salary: much better odds">💰 Big offer</button></span>`}</div></div>`).join('') : '<p class="hint">You are the big school: nobody above you to raid.</p>'}</div>`; })()}
         <div class="gm"><b>📋 Coaches on the market</b>${staffMsg ? `<p><b>${esc(staffMsg)}</b></p>` : ''}<p class="hint">Real names are assistants on other programs' 2026 staffs; ratings are our estimates. Hiring a position coach replaces your weakest coach at that spot when it's full.</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><select id="mktF" style="flex:1;min-width:150px">${[['', 'All jobs'], ['coord', 'Coordinators (OC/DC)'], ...Object.entries(STAFF_ROLES), ...Object.entries(PGRP).map(([g, t]) => [g, t + ' coach']), ['alum', '🎓 Your alumni'], ['fp', '🏈 Former players'], ['real', '⭐ Real assistants']].map(([k, t]) => `<option value="${k}" ${(O.mf || '') === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><input id="mktQ" type="search" placeholder="Search name or school" value="${esc(O.mq || '')}" style="flex:1;min-width:140px"></div>${O.staff.market.map((c, i) => `<div class="pl mkt" data-k="${c.grp || c.role}" data-al="${c.mineAlum ? 1 : 0}" data-fp="${c.alum ? 1 : 0}" data-rl="${c.real ? 1 : 0}" data-q="${esc((c.n + ' ' + (c.title || '') + ' ' + (c.from || '') + ' ' + (c.alum || '')).toLowerCase())}" style="flex-wrap:wrap">${esc(c.grp ? PGRP[c.grp] + ' coach' : STAFF_ROLES[c.role])}: ${esc(c.n)}${c.mineAlum ? ' <span class="tag">🎓 your alum · 25% off</span>' : c.alum ? ` <span class="tag">former player${c.fa ? ' · free agent' : ''}</span>` : ''} <span class="hint">${c.title && (c.real || c.tree || c.alum) ? esc(c.title) + ' · ' : ''}${money(c.sal)}</span><span class="o">${c.grp ? `${c.r}/${c.rec}` : c.r}</span><button data-hire="${i}">Hire</button></div>`).join('')}<p class="hint" id="mktNone" style="display:none">Nobody matches. Try another job or search.</p>
         <p class="hint">Former players: real NFL draft picks from each program who are 35-50 now (early-round picks, so mostly former all-conference players); none of them really coach there, and coaching ratings are our estimates. Your own alumni cost 25% less, and position coaches who played for you recruit a little better. Open spots you don't fill go to a former player of yours (rated about 55).</p></div>
