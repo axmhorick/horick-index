@@ -131,6 +131,11 @@ canvas { position:absolute; inset:0; width:100%; height:100%; display:block; tou
   .quiz { bottom:6px; padding:6px 8px; width:96%; max-width:96%; }
   .quiz .q { font-size:12px; } .quiz .opts { gap:4px; margin-top:5px; } .quiz .opts button { padding:6px 7px; font-size:11.5px; } .quiz .r { font-size:12px; }
 }
+/*PERF*/
+.quiz[style*="block"] ~ .bug { display:none; }  /* never cover an answer */
+.quiz { z-index:6; }
+body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list shows run or pass */
+.moreb { display:block; margin:10px auto 16px; }
 </style></head><body>
 <div class="app">
   <aside class="side" id="side">
@@ -513,7 +518,8 @@ function buildPlay(G, P) {
 // ======================================================================== 3D renderer (canvas, perspective projection, near-plane clipping)
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
-function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); const r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+const PHONE = Math.min(screen.width, innerWidth) <= 820;
+function resize() { const d = Math.min(PHONE ? 1.5 : 2, window.devicePixelRatio || 1), r = cv.getBoundingClientRect(); if (d === DPR && Math.abs(r.width - W) < 1 && Math.abs(r.height - H) < 1 && W) return; DPR = d; W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 window.addEventListener('resize', () => { resize(); draw(); });
 const cam = { pos: [0, 0, 0], f: [1, 0, 0], r: [0, 0, 1], u: [0, 1, 0], focal: 600, near: 0.3 };
 function setCam(pos, look) {   // world as [x, height, y]
@@ -544,7 +550,7 @@ function lineGround(a, b, w, color, h = 0.02) {
 }
 // crowd specks in the stands (fixed world points)
 const CROWD = []; { let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 2600; i++) { const side = rnd(); let x, y, h; const row = rnd(); if (side < 0.36) { x = -2 + rnd() * 124; y = -7 - row * 26; } else if (side < 0.72) { x = -2 + rnd() * 124; y = 60.3 + row * 26; } else if (side < 0.86) { x = -8 - row * 22; y = -4 + rnd() * 61; } else { x = 128 + row * 22; y = -4 + rnd() * 61; } h = 1.5 + row * 17; CROWD.push([x, h, y, ['#c9d4ff', '#ffd29a', '#ff9b9b', '#9be7ff', '#ffffff', '#ffcf4a'][Math.floor(rnd() * 6)]]); } }
+  for (let i = 0; i < (PHONE ? 1000 : 2600); i++) { const side = rnd(); let x, y, h; const row = rnd(); if (side < 0.36) { x = -2 + rnd() * 124; y = -7 - row * 26; } else if (side < 0.72) { x = -2 + rnd() * 124; y = 60.3 + row * 26; } else if (side < 0.86) { x = -8 - row * 22; y = -4 + rnd() * 61; } else { x = 128 + row * 22; y = -4 + rnd() * 61; } h = 1.5 + row * 17; CROWD.push([x, h, y, ['#c9d4ff', '#ffd29a', '#ff9b9b', '#9be7ff', '#ffffff', '#ffcf4a'][Math.floor(rnd() * 6)]]); } }
 function drawStands(offC, defC) {
   const stand = (a, b, c, d, col) => { const P = [a, b, c, d]; polyGround(P, col); };
   // sideline stands: ground edge at y=-7 rising to height 18 at y=-33
@@ -720,7 +726,7 @@ function drawBall(st, t, fr) {
 let CAM = 'broadcast'; const ORBIT = { yaw: 1.85, pitch: 0.42, dist: 40 };
 let follow = null;
 function updateCam(st, t, fr) {
-  const b = st.ballAt(t, fr); if (!follow) follow = [b[0], b[1]]; const k = 0.12; follow[0] = lerp(follow[0], b[0], k); follow[1] = lerp(follow[1], b[1], k);
+  const b = st.ballAt(t, fr); if (!follow) follow = [b[0], b[1]]; const k = PHONE ? 0.22 : 0.12; follow[0] = lerp(follow[0], b[0], k); follow[1] = lerp(follow[1], b[1], k);
   cam.focal = Math.min(W, H * 1.6) * 0.9;
   if (CAM === 'broadcast') { const fx = clamp(follow[0], 12, 108), por = W < 700; setCam([fx - 1, por ? 12 : 15, 53.33 + (por ? 20 : 27)], [fx + 2, 0, lerp(26.67, follow[1], por ? 0.55 : 0.3)]); cam.focal = por ? W * 1.55 : Math.min(W * 1.15, H * 2.0); }
   else if (CAM === 'all22') { const fx = clamp(Math.max(st.los, follow[0] - 6), 0, 110); setCam([fx - 22, 27, 26.67], [fx + 14, 0, 26.67]); cam.focal = Math.min(W * 0.95, H * 1.6); }
@@ -769,8 +775,17 @@ function loop(ts) {
     if (T >= ST.T) { T = ST.T; PLAYING = false; setPlayBtn(); if (TEST.on && TEST.asked) setTimeout(nextTend, 1400); else if (AUTO) setTimeout(() => nextPlay(1), 900); }
   }
   if (ST && CUR != null && NOSPOIL && T >= (ST.tEnd || ST.T) - 0.05 && !(QUIZ.on && !QUIZ.done)) watched();
-  LAST = ts; draw(); requestAnimationFrame(loop);
+  LAST = ts; requestAnimationFrame(loop);
+  if (document.hidden || !ONSCREEN) return;
+  const key = [CUR, T, CAM, LABELS, SHOW_TRAILS, SHOW_SHELL, POSF, QUIZ.active, QUIZ.on, QUIZ.done, ORBIT.yaw, ORBIT.pitch, ORBIT.dist, W, H, NOSPOIL].join();
+  if (key !== DKEY || ST !== DST) { DKEY = key; DST = ST; NEED = 40; }
+  if (NEED <= 0 || (PHONE && ts - DREW < 30)) return;
+  NEED--; DREW = ts; DRAWS++; draw();
 }
+let NEED = 40, DKEY = '', DST = null, DREW = 0, DRAWS = 0, ONSCREEN = true;   // NEED: frames left to let the camera settle
+if (window.IntersectionObserver) new IntersectionObserver((e) => { ONSCREEN = e[e.length - 1].isIntersecting; NEED = 40; }).observe(document.getElementById('stage'));
+document.addEventListener('visibilitychange', () => { NEED = 40; LAST = 0; });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { NEED = 40; });
 let AUTO = false;
 function setPlayBtn() { document.getElementById('play').textContent = PLAYING ? '⏸' : '▶'; }
 function startQuiz() {
@@ -890,23 +905,25 @@ function rowHtml(G, P, i) {
   const nt = clip && clip.n ? `<span class="nt">📝 ${esc(clip.n)}</span>` : '';
   return `<div class="pl${CUR === i ? ' on' : ''}" data-r="${i}"><span class="s">${clip ? `<span class="x" data-r="${i}" title="Remove from this list">✕</span>` : ''}${ROOM !== 'game' ? `<b>${abbr(G.teams[G.codes.indexOf(P.o)])}</b> ` : ''}${situation(G, P)}${P.pe ? ` · ${P.pe}` : ''}</span><span class="e ${((P.epa || 0) >= 0) === (MODE === 'O') ? 'pos' : 'neg'}">${sp ? '' : P.epa != null ? (P.epa > 0 ? '+' : '') + P.epa.toFixed(2) : ''}</span><span class="d">${tags}${sp ? `<span style="color:#8e9ab8">${call} · ▶ watch for the result</span>` : describe(G, P)}</span>${nt}</div>`;
 }
+let ROWS = 150, LKEY = '';
 function renderList() {
   const SRC = sourcePlays(); if (!SRC) return; try { fcount(); } catch (e) {}
   fillFilters(SRC);
   if (ROOM === 'live') liveLevel(SRC);
   LIST = SRC.filter(([P]) => ROOM === 'live' ? liveOk(P, LIVE.lvl) : passes(P) && fbarPass(P)).map(([P, r, G]) => [P, r, G]);
-  let html = '', head = null;
-  for (const [P, r, G] of LIST) {
+  let html = '', head = null; if (LKEY !== ROOM + $('team').value + LIST.length) { LKEY = ROOM + $('team').value + LIST.length; ROWS = 150; }
+  for (const [P, r, G] of LIST.slice(0, ROWS)) {
     const off = G.teams[G.codes.indexOf(P.o)], def = G.teams[G.codes.indexOf(P.o) ^ 1];
     const key = ROOM === 'game' ? off + '|' + P.dr : G.id;
     if (key !== head) { head = key; html += ROOM === 'game' ? `<div class="dh">${MODE === 'D' ? $('team').value + ' defense vs ' + off : off + ' possession'} · Q${P.q} ${P.c}</div>` : `<div class="dh">${gameHead(G, MODE === 'O' ? off : def)}</div>`; }
     html += rowHtml(G, P, r);
   }
+  if (LIST.length > ROWS) html += `<button class="btn moreb" type="button">Show more (${LIST.length - ROWS} left)</button>`;
   if (ROOM !== 'game') html = `<div class="dh" style="position:static">${LIST.length} play${LIST.length === 1 ? '' : 's'}</div>` + html;
   $('plays').innerHTML = html || `<p style="color:#8e9ab8;padding:10px">${ROOM === 'lists' ? 'No clips here yet. Watch a play and tap ⭐ Save.' : 'No plays match.'}</p>`;
   renderReport(SRC);
 }
-$('plays').onclick = (e) => { const x = e.target.closest('.x'); if (x) { e.stopPropagation(); delClip(x.dataset.r); return; } const el = e.target.closest('.pl'); if (!el) return; selectPlay(el.dataset.r, true); if (innerWidth <= 820) window.scrollTo({ top: 0, behavior: 'smooth' }); };
+$('plays').onclick = (e) => { if (e.target.closest('.moreb')) { ROWS += 150; renderList(); return; } const x = e.target.closest('.x'); if (x) { e.stopPropagation(); delClip(x.dataset.r); return; } const el = e.target.closest('.pl'); if (!el) return; selectPlay(el.dataset.r, true); if (innerWidth <= 820) window.scrollTo({ top: 0, behavior: 'smooth' }); };
 function selectPlay(ref, autoplay) {
   if (typeof ref === 'number') ref = REF(GAME.id, ref);
   { const z = document.getElementById('rban'); if (z) z.classList.remove('on'); }
@@ -966,20 +983,20 @@ function watched() {
   if (!hidden() && ST && ST.full) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; }
   const el = $('plays').querySelector(`.pl[data-r="${CUR}"]`); if (el && GAME) { const [gid, i] = UNREF(CUR); el.outerHTML = rowHtml(CACHE[gid] || GAME, (CACHE[gid] || GAME).plays[i], CUR); }
 }
-function hidden() { return QUIZ.on && MODE === 'D' && !QUIZ.revealed; }
+function hidden() { return (TEST.on || (QUIZ.on && MODE === 'D')) && !QUIZ.revealed; }   // a tendency test hides the coverage, play action and shell until you answer
 function hideForQuiz() {
   QUIZ.revealed = false; if (!ST) return;
   ST.full = [$('sit').innerHTML, $('info').innerHTML];
   if (!hidden()) { hideSpoil(); return; }
   const G = GAME, P = ST.P;
   $('sit').innerHTML = `<b>${ST.offTeam} ball · ${situation(G, P)}</b><div class="k">${[P.sh === 'S' ? 'Shotgun' : P.sh === 'P' ? 'Pistol' : 'Under center', P.f, P.mo ? 'motion' : ''].filter(Boolean).join(' · ')}</div>`;
-  $('info').innerHTML = `<div><h3>🧠 Read the D</h3><div class="desc">The play freezes at the snap. Call the coverage, the rush and the shell (or, on runs, where it's going). The full breakdown shows up once you've answered.</div></div>`;
+  $('info').innerHTML = `<div><h3>🧠 ${TEST.on ? 'Tendency test' : 'Read the D'}</h3><div class="desc">${TEST.on ? 'The play freezes just before the snap. Make your call from the look, and the full breakdown shows up after you answer.' : ''}</div><div class="desc"${TEST.on ? ' hidden' : ''}>The play freezes at the snap. Call the coverage, the rush and the shell (or, on runs, where it's going). The full breakdown shows up once you've answered.</div></div>`;
 }
 function reveal() { QUIZ.revealed = true; if (ST && ST.full) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; hideSpoil(); } }
 function nextPlay(d) { if (!LIST.length) return; const k = LIST.findIndex(([, r]) => r === CUR); const n = LIST[clamp(k + d, 0, LIST.length - 1)]; if (n && n[1] !== CUR) selectPlay(n[1], true); else AUTO = false; }
 async function openGame(id, playIdx) {
   $('sit').innerHTML = '<b>Loading game…</b>';
-  GAME = await loadGame(id); renderList();
+  GAME = await loadGame(id); if (Object.keys(CACHE).length > 30) prune(); renderList();
   const first = playIdx != null ? REF(id, playIdx) : (LIST.find(([P]) => MODE === 'D' ? (P.sk || P.it || (P.epa || 0) <= -1.5) : (P.epa || 0) >= 1.8) || LIST[0] || [])[1];
   if (first != null) selectPlay(first, false);
   try { history.replaceState(null, '', `#g=${id}&p=${UNREF(CUR)[1]}${MODE === 'D' ? '&m=D' : ''}`); } catch (e) {}
@@ -1019,12 +1036,13 @@ cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', 
 cv.addEventListener('wheel', (e) => { e.preventDefault(); if (CAM !== 'free') { CAM = 'free'; [...$('cams').children].forEach((c) => c.classList.toggle('on', c.dataset.c === 'free')); } ORBIT.dist = clamp(ORBIT.dist * (1 + e.deltaY * 0.001), 6, 120); }, { passive: false });
 // boot
 resize(); requestAnimationFrame(loop);
+const RHASH = location.hash;
 (function boot() {
   const h = new URLSearchParams(location.hash.slice(1)); const gid = h.get('g'), p = h.get('p');
   if (h.get('m') === 'D') { MODE = 'D'; [...$('mode').children].forEach((c) => c.classList.toggle('on', c.dataset.m === 'D')); FILTER = 'all'; drawChips(); SHOW_SHELL = true; $('shellb').classList.add('on'); $('quizb').textContent = '🧠 Read the D'; setCamMode('safety'); }
   const g = gid && INDEX.find((x) => x.id === gid);
   const t = g ? g.teams.find((x, i) => g.fbs[i]) : (INDEX.slice().reverse().find((x) => x.fbs[0] && x.fbs[1]) || INDEX[INDEX.length - 1]).teams[0];
-  $('team').value = t; fillGames(t, g ? g.id : null); openGame($('game').value, p != null && g ? +p : null);
+  $('team').value = t; fillGames(t, g ? g.id : null); openGame($('game').value, p != null && g ? +p : null).then(() => resume());
 })();
 
 // ======================================================================== rooms, filters, position focus, tests, clips (Dec 22)
@@ -1034,7 +1052,8 @@ const LS = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); re
 const pct = (x) => Math.round(x * 100) + '%';
 function gameHead(G, t) { const o = G.teams[0] === t ? G.teams[1] : G.teams[0]; const d = new Date(G.date + 'T12:00:00'); let s = `${d.getMonth() + 1}/${d.getDate()} vs ${o}`; if (G.final && G.final[t] != null && G.final[o] != null) s += ` · ${G.final[t] > G.final[o] ? 'W' : G.final[t] < G.final[o] ? 'L' : 'T'} ${G.final[t]}-${G.final[o]}`; return s; }
 const TCACHE = {};
-async function loadTeam(t) { if (TCACHE[t]) return TCACHE[t]; const L = gamesFor(t); let n = 0; $('plays').innerHTML = `<p style="color:#8e9ab8;padding:10px">Loading ${L.length} games…</p>`; const out = []; for (const g of L) { out.push(await loadGame(g.id)); n++; if (n % 3 === 0) $('plays').innerHTML = `<p style="color:#8e9ab8;padding:10px">Loading games… ${n}/${L.length}</p>`; } return (TCACHE[t] = out); }
+async function loadTeam(t) { if (TCACHE[t]) return TCACHE[t]; const L = gamesFor(t); let n = 0; $('plays').innerHTML = `<p style="color:#8e9ab8;padding:10px">Loading ${L.length} games…</p>`; const out = []; for (const g of L) { out.push(await loadGame(g.id)); n++; if (n % 3 === 0) $('plays').innerHTML = `<p style="color:#8e9ab8;padding:10px">Loading games… ${n}/${L.length}</p>`; } TCACHE[t] = out; const ks = Object.keys(TCACHE).filter((k) => k !== t); while (ks.length > 1) delete TCACHE[ks.shift()]; prune(); return out; }
+function prune() { const keep = new Set(Object.values(TCACHE).flat().map((g) => g.id)); if (GAME) keep.add(GAME.id); if (ROOM === 'lists') return; for (const k of Object.keys(CACHE)) if (!keep.has(k) && !keep.has(+k)) delete CACHE[k]; }
 function whose() { return ROOM === 'scout' ? ($('opp').value === '__self' ? $('team').value : $('opp').value) : $('team').value; }
 function sourcePlays() {
   const sideOk = (G, P, team) => (G.teams[G.codes.indexOf(P.o)] === team) === (MODE === 'O');
@@ -1076,11 +1095,21 @@ async function enterRoom(r) {
   $('game').style.display = r === 'game' ? '' : 'none'; $('opp').style.display = r === 'scout' ? '' : 'none'; $('list').style.display = r === 'lists' ? '' : 'none';
   $('team').style.display = r === 'lists' ? 'none' : '';
   document.body.classList.toggle('live', r === 'live'); $('fdet').style.display = r === 'live' ? 'none' : '';
-  if (r === 'game') { $('report').innerHTML = ''; return openGame($('game').value); }
+  if (r === 'game') { $('report').innerHTML = ''; await openGame($('game').value); place(); return; }
   if (r === 'scout') fillOpp();
   if (r === 'lists') { fillLists(); const L = clips()[$('list').value] || []; for (const c of L) await loadGame(UNREF(c.r)[0]); }
   else await loadTeam(whose());
   renderList(); if (LIST[0] && !LIST.some(([, x]) => x === CUR)) selectPlay(LIST[0][1], false);
+  place();
+}
+function place() { document.body.classList.toggle('testing', TEST.on); try { sessionStorage.setItem('filmPlace', JSON.stringify({ h: location.hash, room: ROOM, team: $('team').value, mode: MODE, opp: $('opp').value, at: Date.now(), test: TEST.on ? { items: TEST.items, i: TEST.i, s: TEST.s } : null })); } catch (e) {} }
+async function resume() {
+  let L = null; try { L = JSON.parse(sessionStorage.getItem('filmPlace')); } catch (e) {}
+  if (!L || L.h !== RHASH || L.room === 'game' || Date.now() - L.at > 3 * 36e5) return;
+  if (L.mode !== MODE) { const b = $('mode').querySelector(`[data-m="${L.mode}"]`); if (b) b.click(); }
+  $('team').value = L.team; fillGames(L.team); if (L.room === 'scout') { fillOpp(); $('opp').value = L.opp; }
+  await enterRoom(L.room);
+  if (L.test && L.test.i < L.test.items.length) { Object.assign(TEST, { on: true, asked: false }, L.test); selectPlay(TEST.items[TEST.i], true); alertQ(`Picking your test back up at play ${TEST.i + 1}.`); place(); }
 }
 $('room').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.r !== ROOM) { TEST.on = false; enterRoom(b.dataset.r); } };
 function fillOpp() {
@@ -1125,9 +1154,9 @@ function startTend() {
   QUIZ.on = false; $('quizb').classList.remove('on');
   const pool = LIST.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   Object.assign(TEST, { on: true, items: pool.slice(0, 10).map((x) => x[1]), i: 0, s: 0, asked: false });
-  if (CAM === 'qb' || CAM === 'safety') setCamMode('all22'); selectPlay(TEST.items[0], true);
+  if (CAM === 'qb' || CAM === 'safety') setCamMode('all22'); selectPlay(TEST.items[0], true); place();
 }
-function alertQ(t) { const z = $('quiz'); z.style.display = 'block'; z.innerHTML = `<div class="r">${t}</div>`; setTimeout(() => { z.style.display = 'none'; }, 2600); }
+function alertQ(t) { const z = $('quiz'); z.style.display = 'block'; const m = `<div class="r">${t}</div>`; z.innerHTML = m; const n = z.firstChild; setTimeout(() => { if (z.firstChild === n) z.style.display = 'none'; }, 2600); }
 function tendencyOf(P, G) { // how often this team ran each family from the same personnel + formation in the same down bucket
   const L = sourcePlays() || [], b = (Q) => (Q.dn >= 3 ? (Q.ds >= 7 ? '3l' : '3s') : Q.dn === 2 && Q.ds >= 7 ? '2l' : 'e');
   const X = L.filter(([Q]) => Q.pe === P.pe && Q.f === P.f && b(Q) === b(P)); const C = {}; X.forEach(([Q]) => { const k = MODE === 'O' ? famO(Q) : covFam(Q) || '?'; C[k] = (C[k] || 0) + 1; });
@@ -1150,11 +1179,11 @@ function askTend() {
 function nextTend() {
   if (!TEST.on) return; TEST.i++; TEST.asked = false;
   if (TEST.i >= TEST.items.length) {
-    TEST.on = false; const t = whose(), A = LS.get('nniFilmTend', {}), prev = A[t];
+    TEST.on = false; place(); const t = whose(), A = LS.get('nniFilmTend', {}), prev = A[t];
     if (!prev || TEST.s / TEST.items.length >= prev.s / prev.n || Date.now() - (prev.at || 0) > 7 * 864e5) A[t] = { s: TEST.s, n: TEST.items.length, at: Date.now(), side: MODE }; LS.set('nniFilmTend', A);
     const z = $('quiz'); z.style.display = 'block'; z.innerHTML = `<div class="r"><b>Tendency test: ${TEST.s}/${TEST.items.length}</b> on ${esc(t.replace(/\.$/, ''))}. ${TEST.s >= 6 ? 'Saved: in your private Dynasty this counts as film study for a game against them this week (up to +0.25).' : 'Watch the reel and try again: 6 of 10 makes it count in Dynasty.'}</div>`; setTimeout(() => { z.style.display = 'none'; }, 8000); renderList(); return;
   }
-  selectPlay(TEST.items[TEST.i], true);
+  selectPlay(TEST.items[TEST.i], true); place();
 }
 // ---------- position focus + position quizzes ----------
 const POSO = ['QB', 'OL', 'WR', 'TE', 'RB'], POSD = ['DL', 'LB', 'CB', 'S'];
@@ -1317,6 +1346,6 @@ function showBanner() {
 }
 function fcount() { const n = ['fsit', 'fpers', 'fform', 'fcov'].filter((id) => $(id).value).length + (FILTER !== 'all' ? 1 : 0); $('fcount').textContent = n ? `· ${n} on` : ''; }
 if (innerWidth <= 820) $('fdet').open = false;
-window.FILM = { showBanner,  LIVE,  enterRoom, TEST, get ROOM() { return ROOM; }, get CUR() { return CUR; }, get POSF() { return POSF; },  selectPlay, setCamMode, covFam, QUIZ, SNAP, get LIST() { return LIST; }, get ST() { return ST; }, get T() { return T; }, set T(v) { T = v; }, set PLAYING(v) { PLAYING = v; }, get MODE() { return MODE; }, get CAM() { return CAM; }, set follow(v) { follow = v; } };
+window.FILM = { get draws() { return DRAWS; }, get games() { return Object.keys(CACHE).length; }, showBanner,  LIVE,  enterRoom, TEST, get ROOM() { return ROOM; }, get CUR() { return CUR; }, get POSF() { return POSF; },  selectPlay, setCamMode, covFam, QUIZ, SNAP, get LIST() { return LIST; }, get ST() { return ST; }, get T() { return T; }, set T(v) { T = v; }, set PLAYING(v) { PLAYING = v; }, get MODE() { return MODE; }, get CAM() { return CAM; }, set follow(v) { follow = v; } };
 }
 </script></body></html>
