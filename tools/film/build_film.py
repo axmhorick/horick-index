@@ -153,6 +153,9 @@ for fn in FEEDS:
             f=r['pff_OFFENSIVE_FORMATION_NAME'] or r['pff_OFFFORMATIONGROUP'], fr=r['pff_DEFENSIVE_FRONT_NAME'] or r['pff_DEFFRONT'], cv=cov,
             pa=r['pff_PLAYACTION'] == '1', sh=shot, mo=r['pff_SHIFTMOTION'], bl=r['pff_BLITZDOG'] == '1',
             ru=[short(x) for x in rush if x], cp=[short(x) for x in covp if x],
+            ms=r['pff_MOFOCSHOWN'], mp=r['pff_MOFOCPLAYED'], stn=r['pff_STUNT'] == '1', pk=r['pff_DEF_PACKAGE'], mug=r['pff_MUG_LOOK'], pc=r['pff_PASSCOVERAGE'],
+            box=int(num((r['pff_BOXPLAYERS'] or '').split(';')[0]) or 0),
+            prs=[short(m) for m in re.findall(r'(\w+ D\d+) >', r['pff_PRESS'] or '')],
         )
         if r['pff_RUNPASS'] == 'P':
             P.update(qb=short(qb), tg=short(tgt), pd=pd, pw=pw, pr=r['pff_PASSRESULT'], yac=num(r['pff_YARDSAFTERCATCH']),
