@@ -276,6 +276,22 @@ window.__DATA__ = {"rankings":[{"week":"16","rank":"1","team":"Georgia","wins":"
 @media (max-width: 600px) { .ig { padding: 12px 10px 14px; } .ig-top, .ig-mm, .ig-form, .ig-notes { grid-template-columns: 1fr; } .ig-bf { grid-template-columns: 1fr 86px 1fr; } }
 
 </style>
+<style>/*SITEVIS*/
+.pr-prof-h{--tc:#345;position:relative;overflow:hidden;display:grid!important;grid-template-columns:auto 1fr;gap:2px 16px!important;align-items:center;padding:18px 18px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 45%,rgba(0,0,0,.35)),linear-gradient(105deg,color-mix(in srgb,var(--tc) 88%,#05080f) 0 46%,color-mix(in srgb,var(--tc) 38%,#070b14) 46.4% 100%);box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.pr-prof-h::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.045) 0 14px,transparent 14px 34px);pointer-events:none}
+.pr-prof-h>*{position:relative;z-index:1}
+.pr-prof-rk{grid-row:1/3;font:700 58px/.95 'Oswald','Arial Narrow',Impact,sans-serif;color:#fff;text-shadow:0 3px 10px rgba(0,0,0,.6);letter-spacing:-.01em}
+.pr-prof-rk small{font-size:26px;vertical-align:18px;opacity:.8;margin-right:2px}
+.pr-prof-h .pr-prof-name{font-weight:700;text-transform:uppercase;letter-spacing:.03em;font-size:30px;line-height:1.05;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+.pr-prof-h .pr-prof-name .pr-chip{display:none!important}
+.pr-prof-h .pr-muted{color:rgba(255,255,255,.88);font-size:13px;line-height:1.4;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.pr-bar{height:6px;border-radius:6px;background:rgba(130,160,230,.16);margin-top:8px;overflow:hidden}
+.pr-bar i{display:block;height:100%;border-radius:6px;box-shadow:0 0 8px currentColor;background:currentColor}
+.pr-rtc{position:relative}
+.pr-rtc i{position:absolute;left:4px;right:4px;bottom:3px;height:3px;border-radius:3px;background:rgba(130,160,230,.14);overflow:hidden}
+.pr-rtc i::after{content:'';display:block;height:100%;width:var(--w);border-radius:3px;background:linear-gradient(90deg,var(--tc,#3ee0ff),#fff)}
+@media (max-width:520px){.pr-prof-rk{font-size:46px}.pr-prof-h .pr-prof-name{font-size:25px}.pr-prof-h{padding:14px}}
+</style>
 <style>/*THEME*/
 /* 🎮 Game UI theme for the main page: same night-game look as the Game Sim. The game-breakdown
    newspaper view (.ig) and the retro TV view keep their own looks on purpose. */
@@ -604,8 +620,14 @@ dash.draw('profileHead', (el) => {
   const m = document.createElement('span'); m.className = 'pr-muted';
   const cr = cfpRank(t);
   m.textContent = `Index #${r.rank} · ${cr ? 'CFP #' + cr : 'CFP unranked'} · ${r.record}` + (r.head_coach ? ` · HC ${r.head_coach}` : '') + (r.last_result ? ` · Last: ${r.last_result}` : '');
-  el.append(n, m);
+  const big = document.createElement('span'); big.className = 'pr-prof-rk'; big.innerHTML = '<small>#</small>' + (+r.rank);
+  const tcol = (ok('colors') || []).find((x) => x.team === t); if (tcol && tcol.color) el.style.setProperty('--tc', tcol.color); else el.style.removeProperty('--tc');
+  el.append(big, n, m);
 });
+function rankBar(rk) { // national rank as a bar: full = No. 1, green → gold → red
+  const f = Math.max(0.03, (139 - rk) / 138), b = document.createElement('div'), i = document.createElement('i');
+  b.className = 'pr-bar'; b.title = 'No. ' + rk + ' of 138'; i.style.width = (f * 100).toFixed(0) + '%'; i.style.color = f > 0.8 ? '#35d07f' : f > 0.55 ? '#a8d84a' : f > 0.35 ? '#ffcf4a' : '#ff6b5e'; b.append(i); return b;
+}
 dash.draw('basicStats', (el) => {
   const st = ok('stats'), rows = ok('rankings'); el.replaceChildren();
   if (!st || !rows) { el.textContent = '—'; return; }
@@ -622,7 +644,7 @@ dash.draw('basicStats', (el) => {
     const v = document.createElement('div'); v.className = 'pr-stat-v';
     v.textContent = f === 'pass_td' ? `${s.pass_td} / ${s.pass_int}` : f === 'pass_td_allowed' ? `${s.pass_td_allowed} / ${s.def_int}` : f === 'comp_pct' ? s[f] + '%' : s[f];
     box.append(l, v);
-    if (rk && s[rk]) { const rr = document.createElement('div'); rr.className = 'pr-stat-r'; rr.textContent = 'Nat. rank ' + s[rk]; box.append(rr); }
+    if (rk && s[rk]) { const rr = document.createElement('div'); rr.className = 'pr-stat-r'; rr.textContent = 'Nat. rank ' + s[rk]; box.append(rr, rankBar(+s[rk])); }
     el.append(box);
   }
 });
@@ -686,6 +708,7 @@ dash.draw('card', (el) => {
     v.append(val);
     box.append(l, v);
     if (rkf) { const rr = document.createElement('div'); rr.className = 'pr-stat-r'; rr.textContent = 'Nat. rank ' + r[rkf]; box.append(rr); }
+    { const bk = rkf ? +r[rkf] : (f === 'rank' || f === 'talent_rk' || f === 'toughness_rk') ? +r[f] : f === 'rating' ? +r.rank : 0; if (bk) box.append(rankBar(bk)); }
     el.append(box);
   }
 });
@@ -878,7 +901,7 @@ dash.draw('table', (tb) => {
     const tc = add('', 'pr-l pr-team'); tc.append(chip(r.team), r.team);
     const cr = cfpRank(r.team); add(cr ? '#' + cr : '—', cr ? 'pr-strong' : 'pr-muted');
     add(r.record);
-    add((+r.rating).toFixed(1), 'pr-strong');
+    { const rc = add((+r.rating).toFixed(1), 'pr-strong pr-rtc'), ib = document.createElement('i'), lo = -26, hi = +rows.reduce((a, x) => Math.max(a, +x.rating), 1), col = (ok('colors') || []).find((x) => x.team === r.team); ib.style.setProperty('--w', Math.max(2, 100 * (+r.rating - lo) / (hi - lo)).toFixed(0) + '%'); if (col && col.color) ib.style.setProperty('--tc', col.color); rc.append(ib); }
     add((+r.off).toFixed(1)); add(r.off_rk, 'pr-muted');
     add((+r.def).toFixed(1)); add(r.def_rk, 'pr-muted');
     add((+r.quality).toFixed(1)); add(r.quality_rk, 'pr-muted');
