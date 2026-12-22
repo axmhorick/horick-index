@@ -56,3 +56,4 @@ All are safe to re-run.
 - sim_patch_dui.py (+ dui/): Dynasty visuals: news ticker, formation depth chart (tap to swap), recruiting heat map, player cards, program arc graph, color legend (Dec 21)
 - sim_patch_life.py (+ life/): College GameDay, Heisman watch, committee Tuesday reveal, spring game, draft season (combine/pro day/draft night), media days, 105-man fall camp count (Dec 21)
 - sim_patch_cz.py (+ cz/): collapse any Dynasty section (card headers, remembered per tab; <details> remember open/closed; Collapse all / Expand all) and harder coach XP (400 x level^1.5 per level, ~40% of the old XP per source).
+- sim_patch_capfill.py: schools spend their budget: each new season unspent money goes to raises (most underpaid first) then a market-value premium across the roster, to ~95% of budget; first-year deals no longer capped at 1.1x market; 'Spend the rest' button; Overpaid/Bargain judged against the program's premium.
