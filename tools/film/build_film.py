@@ -16,6 +16,16 @@ FCS = json.load(open('/home/claude/val/fcs_codes.json'))
 NAMES = {}
 for r in csv.DictReader(open('/home/claude/val/player_value.csv')):
     NAMES[(r['team'], r['side'], r['num'].lstrip('0') or '0')] = r['name']
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import names_fill
+MKT, ROS = names_fill.build()
+FAMO = lambda l: 'QB' if l == 'QB' else 'OL' if l in ('LT', 'LG', 'C', 'RG', 'RT') else 'SK'
+FAMP = lambda p: 'QB' if p == 'QB' else 'OL' if p in ('OT', 'OG', 'C', 'OL', 'IOL', 'G', 'T') else 'SK'
+def name_of(team, side, n, lab):
+    k = (team, side, n.lstrip('D').lstrip('0') or '0')
+    if NAMES.get(k) or MKT.get(k): return NAMES.get(k) or MKT[k]
+    c = [a for a, p in ROS.get(k, []) if side == 'D' or FAMP(p) == FAMO(lab)]
+    return c[0] if len(c) == 1 else ''
 FBS = set(TEAM.values())
 HASH = {'L': 20.0, 'C': 26.67, 'R': 33.33}
 
@@ -41,7 +51,7 @@ def players(s):
 def kv(s, pat=r'([\w-]+)\^?\s*\(([-+\d.]+)\)'):
     return {a: float(b) for a, b in re.findall(pat, s or '')}
 def clamp(v, a, b): return max(a, min(b, v))
-def grades(s): return {a: float(b) for a, b in re.findall(r'(\w+ D?\d+) \(([-\d.]+)\)', s or '')}
+def grades(s): return {a: float(b) for a, b in re.findall(r'(\w+ D?\d+) \(([-+\d.]+)\)', s or '')}
 
 # ---------- offense spots (lateral + = offense right, depth = yards behind the LOS) ----------
 OL = {'C': 0.0, 'LG': -1.3, 'RG': 1.3, 'LT': -2.6, 'RT': 2.6}
@@ -211,7 +221,7 @@ for gid, L in games.items():
         for side, key in (('O', 'O'), ('D', 'D')):
             team = tname(p['o']) if side == 'O' else tname(codes[1] if p['o'] == codes[0] else codes[0])
             for pl in p[key]:
-                k = pl[0]; nm = NAMES.get((team, side, k.lstrip('D').lstrip('0') or '0'))
+                k = pl[0]; nm = name_of(team, side, k, pl[1])
                 if nm: roster[f"{'O' if side == 'O' else 'D'}|{team}|{k}"] = nm
     fs = final(names[0], names[1], m['date'])
     json.dump(dict(id=gid, date=m['date'], wk=m['wk'], codes=codes, teams=names, final=fs, names=roster, plays=plays),

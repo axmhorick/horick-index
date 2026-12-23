@@ -101,6 +101,11 @@ canvas { position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .modal textarea { font:inherit; color:var(--fg); background:rgba(8,12,22,.9); border:1px solid rgba(130,160,230,.28); border-radius:9px; padding:7px 9px; min-height:70px; }
 .ptag { color:#3ee0ff; font-weight:700; }
 /*VIS*/
+.inkbar { position:absolute; left:50%; transform:translateX(-50%); top:64px; display:none; gap:4px; align-items:center; background:rgba(6,11,24,.92); border:1px solid var(--line); border-radius:12px; padding:5px; z-index:3; max-width:96%; } .inkbar button { min-width:36px; height:36px; border:0; border-radius:8px; background:transparent; color:#e8edf8; font:600 13px/1 Inter, sans-serif; cursor:pointer; padding:0 8px; } .inkbar button.on { background:rgba(62,224,255,.22); } .inkbar .dot { min-width:26px; width:26px; height:26px; padding:0; border-radius:50%; background:var(--c); border:2px solid transparent; } .inkbar .dot.on { border-color:#3ee0ff; background:var(--c); }
+.tl { border:1px solid rgba(255,207,74,.35); border-radius:9px; margin:6px 0; padding:7px 8px; background:rgba(255,207,74,.05); } .tl summary { cursor:pointer; font:600 12.5px/1.2 Oswald, sans-serif; letter-spacing:.06em; text-transform:uppercase; color:#ffd76a; } .tl .tb { border-top:1px dotted rgba(130,160,230,.2); border-radius:0; } .tl .tb strong { color:#7ff0b4; }
+#msheet { position:fixed; inset:0; z-index:50; overflow:auto; background:#070b16; color:#dfe6f5; font:400 14px/1.45 Inter, sans-serif; } .ms { max-width:980px; margin:0 auto; padding:18px; } .mst { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; } .ms .btn { cursor:pointer; padding:10px 13px; } .ms h1 { font:700 26px/1.1 Oswald, sans-serif; margin:0; color:#fff; } .ms h2 { font:600 19px/1.2 Oswald, sans-serif; color:#ffd76a; margin:22px 0 4px; } .ms h3 { font:600 14px/1.2 Oswald, sans-serif; letter-spacing:.04em; color:#9fe9ff; margin:14px 0 4px; } .ms table { width:100%; border-collapse:collapse; } .ms td, .ms th { text-align:left; padding:5px 7px; border-bottom:1px solid rgba(130,160,230,.18); font-size:13px; } .ms th { color:#93a0bd; font-weight:600; font-size:12px; } .ms .two { display:grid; grid-template-columns:1fr 1fr; gap:18px; } .ms ul { margin:4px 0; padding-left:18px; } .ms li { margin:3px 0; }
+@media (max-width: 820px) { .ms { padding:12px; } .ms .two { grid-template-columns:1fr; gap:0; } .ms td, .ms th { padding:5px 4px; font-size:12px; } .inkbar { top:auto; bottom:44px; } }
+@media print { body.sheeton > *:not(#msheet) { display:none !important; } html, body.sheeton { height:auto !important; overflow:visible !important; background:#fff !important; } #msheet { position:static; background:#fff; color:#111; font-size:10.5pt; } .ms { max-width:none; padding:0; } .ms h1, .ms h2, .ms h3 { color:#111; } .ms th { color:#444; } .ms .btn { display:none; } .ms td, .ms th { border-color:#bbb; font-size:9pt; padding:3px 5px; } .ms .pos, .ms .neg { color:#111; } .ms section { break-inside:auto; } .ms tr, .ms li { break-inside:avoid; } .ms h2, .ms h3 { break-after:avoid; } .ms .two { grid-template-columns:1fr 1fr; } }
 .rcap { position:absolute; left:12px; bottom:50px; display:flex; flex-direction:column; align-items:flex-start; gap:4px; max-width:min(440px, 88%); pointer-events:none; } .rcap span { background:rgba(6,11,24,.84); color:#eef2ff; font:600 12.5px/1.3 Inter, sans-serif; padding:4px 9px; border-radius:6px; border-left:4px solid var(--c); } .quiz[style*="block"] ~ .rcap { display:none; }
 @media (max-width: 820px) { .rcap { left:6px; bottom:36px; } .rcap span { font-size:11px; padding:3px 7px; } }
 .bug { position:absolute; left:12px; bottom:12px; display:flex; align-items:stretch; border-radius:8px; overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,.45); font:700 13px/1 Oswald, Inter, sans-serif; letter-spacing:.04em; pointer-events:none; }
@@ -149,11 +154,12 @@ body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list sho
   <aside class="side" id="side">
     <div class="brand"><h1>🎬 Film Room</h1><p>Every charted snap of 2026, rebuilt in 3D from PFF charting. Private. <a href="./">← Private site</a> <button class="btn toggle-side" id="tside" style="padding:3px 8px;font-size:11px">Hide list</button></p></div>
     <div class="pick">
-      <div class="seg" id="room"><button data-r="game" class="on">🎞 Games</button><button data-r="cuts">✂️ Cuts</button><button data-r="scout">🔎 Scout</button><button data-r="lists">⭐ Clips</button><button data-r="live">🎯 Live</button></div>
+      <div class="seg" id="room"><button data-r="game" class="on">🎞 Games</button><button data-r="cuts">✂️ Cuts</button><button data-r="scout">🔎 Scout</button><button data-r="lists">⭐ Clips</button><button data-r="player">👤 Player</button><button data-r="live">🎯 Live</button></div>
       <select id="team" aria-label="Your team"></select>
       <div class="seg" id="mode"><button data-m="O" class="on">⚔️ Offense</button><button data-m="D">🛡 Defense</button></div>
       <select id="game" aria-label="Game"></select>
       <select id="opp" aria-label="Whose film" style="display:none"></select>
+      <select id="plr" aria-label="Player" style="display:none"></select>
       <select id="list" aria-label="Clip list" style="display:none"></select>
     </div>
     <details id="fdet" open><summary>Filters <b id="fcount"></b></summary>
@@ -175,6 +181,7 @@ body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list sho
         <div class="cams" id="cams"></div>
       </div>
       <div class="quiz" id="quiz"></div>
+      <div class="inkbar" id="inkbar"></div>
       <div class="rcap" id="rcap"></div>
       <div class="bug" id="bug"></div>
       <div class="rban" id="rban"></div>
@@ -194,6 +201,8 @@ body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list sho
       <button class="btn" id="saveb" title="Save this clip to one of your lists, with a note">⭐ Save</button>
       <button class="btn" id="shellb" title="Coverage overlay: zones, man matchups, rushers and blitzers">🛡 Shell</button>
       <button class="btn" id="quizb" title="Guess the throw: the play freezes when the QB lets it go; tap the receiver you think he's throwing to">🎯 Guess the throw</button>
+      <button class="btn" id="whob" title="The play freezes before the snap: tap every defender you think will rush">👀 Who’s coming?</button>
+      <button class="btn" id="inkb" title="Draw on the field. Your drawing is kept with the play.">✏️ Draw</button>
       </div>
     </div>
     <div class="info" id="info"></div>
@@ -756,6 +765,7 @@ function drawPlayer(it, st, t) {
     ctx.fillStyle = off ? '#fff' : '#ffd7a8'; ctx.fillText(lab, hcx, hcy - hr - 2);
   }
   if (POSF && POSRX[POSF] && POSRX[POSF].test(q.lab || '') && (q.side === 'O') === POSO.includes(POSF)) { ctx.strokeStyle = '#3ee0ff'; ctx.lineWidth = Math.max(1.5, r * 0.22); ctx.beginPath(); ctx.ellipse(base[0], base[1], r * 1.9, r * 0.7, 0, 0, Math.PI * 2); ctx.stroke(); }
+  if (WHO.act && q.side === 'D') { const on = WHO.sel.has(q.num); ctx.strokeStyle = on ? '#ff5468' : 'rgba(255,207,74,.55)'; ctx.lineWidth = on ? 3.5 : 1.3; ctx.beginPath(); ctx.arc(base[0], (base[1] + top[1]) / 2, Math.max(12, hgt * 0.62), 0, Math.PI * 2); ctx.stroke(); }
   if (QUIZ.active && QUIZ.cands.includes(q)) { ctx.strokeStyle = '#ffcf4a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(base[0], (base[1] + top[1]) / 2, Math.max(14, hgt * 0.7), 0, Math.PI * 2); ctx.stroke(); }
   it.hit = [base[0], (base[1] + top[1]) / 2, Math.max(16, hgt * 0.75)];
 }
@@ -798,7 +808,7 @@ function draw() {
   drawField(ST);
   drawShell(ST, fr);
   if (SHOW_TRAILS) drawTrails(ST, T);
-  drawRush(ST, T); rushCap(ST, T);
+  drawRush(ST, T); rushCap(ST, T); drawInk();
   const items = playerSprites(ST, fr, T).sort((a, b) => b.z - a.z);
   const bz = (() => { const b = ST.ballAt(T, fr); const c = toCam([b[0], b[2], b[1]]); return c[2]; })();
   let ballDone = false;
@@ -817,6 +827,7 @@ function loop(ts) {
     const dt = LAST ? Math.min(0.1, (ts - LAST) / 1000) : 0; T += dt * SPEED;
     if (TEST.on && !TEST.asked && T >= SNAP - 0.3) { T = SNAP - 0.3; askTend(); }
     else if (QUIZ.on && QUIZ.pos && !QUIZ.done && !TEST.on && ST.qAt != null && T >= ST.qAt) { T = ST.qAt; startPQuiz(); }
+    else if (WHO.on && !TEST.on && MODE === 'D' && ST.isPass && (ST.P.ru || []).length && !WHO.done && T >= SNAP - 0.05) { T = SNAP - 0.05; startWho(); }
     else if (QUIZ.on && !QUIZ.pos && MODE === 'D' && !QUIZ.done && T >= SNAP - 0.05) { T = SNAP - 0.05; startDQuiz(); }
     else if (QUIZ.on && !QUIZ.pos && !TEST.on && MODE === 'O' && ST.isPass && ST.tThrow && ST.target && !QUIZ.done && T >= ST.tThrow - 0.05) { T = ST.tThrow - 0.05; startQuiz(); }
     if (T >= ST.T) { T = ST.T; PLAYING = false; setPlayBtn(); if (TEST.on && TEST.asked) setTimeout(nextTend, 1400); else if (AUTO) setTimeout(() => nextPlay(1), 900); }
@@ -824,7 +835,7 @@ function loop(ts) {
   if (ST && CUR != null && NOSPOIL && T >= (ST.tEnd || ST.T) - 0.05 && !(QUIZ.on && !QUIZ.done)) watched();
   LAST = ts; requestAnimationFrame(loop);
   if (document.hidden || !ONSCREEN) return;
-  const key = [CUR, T, CAM, LABELS, SHOW_TRAILS, SHOW_SHELL, SHOW_RUSH, POSF, QUIZ.active, QUIZ.on, QUIZ.done, ORBIT.yaw, ORBIT.pitch, ORBIT.dist, W, H, NOSPOIL].join();
+  const key = [CUR, T, CAM, LABELS, SHOW_TRAILS, SHOW_SHELL, SHOW_RUSH, POSF, QUIZ.active, QUIZ.on, QUIZ.done, WHO.act, WHO.sel.size, INK.on, ORBIT.yaw, ORBIT.pitch, ORBIT.dist, W, H, NOSPOIL].join();
   if (key !== DKEY || ST !== DST) { DKEY = key; DST = ST; NEED = 40; }
   if (NEED <= 0 || (PHONE && ts - DREW < 30)) return;
   NEED--; DREW = ts; DRAWS++; draw();
@@ -957,7 +968,8 @@ function renderList() {
   const SRC = sourcePlays(); if (!SRC) return; try { fcount(); } catch (e) {}
   fillFilters(SRC);
   if (ROOM === 'live') liveLevel(SRC);
-  LIST = SRC.filter(([P]) => ROOM === 'live' ? liveOk(P, LIVE.lvl) : passes(P) && fbarPass(P)).map(([P, r, G]) => [P, r, G]);
+  if (PICK && PICK.ctx !== pickCtx()) PICK = null;
+  LIST = SRC.filter(([P, r]) => PICK && !PICK.refs.has(r) ? false : ROOM === 'live' ? liveOk(P, LIVE.lvl) : passes(P) && fbarPass(P)).map(([P, r, G]) => [P, r, G]);
   let html = '', head = null; if (LKEY !== ROOM + $('team').value + LIST.length) { LKEY = ROOM + $('team').value + LIST.length; ROWS = 150; }
   for (const [P, r, G] of LIST.slice(0, ROWS)) {
     const off = G.teams[G.codes.indexOf(P.o)], def = G.teams[G.codes.indexOf(P.o) ^ 1];
@@ -966,7 +978,7 @@ function renderList() {
     html += rowHtml(G, P, r);
   }
   if (LIST.length > ROWS) html += `<button class="btn moreb" type="button">Show more (${LIST.length - ROWS} left)</button>`;
-  if (ROOM !== 'game') html = `<div class="dh" style="position:static">${LIST.length} play${LIST.length === 1 ? '' : 's'}</div>` + html;
+  if (ROOM !== 'game') html = `<div class="dh" style="position:static">${LIST.length} play${LIST.length === 1 ? '' : 's'}${PICK ? ` · ${esc(PICK.label)} <button class="btn" data-unpick style="margin-left:6px;padding:4px 8px">✕ Clear</button>` : ''}</div>` + html;
   $('plays').innerHTML = html || `<p style="color:#8e9ab8;padding:10px">${ROOM === 'lists' ? 'No clips here yet. Watch a play and tap ⭐ Save.' : 'No plays match.'}</p>`;
   renderReport(SRC);
 }
@@ -974,7 +986,7 @@ $('plays').onclick = (e) => { if (e.target.closest('.moreb')) { ROWS += 150; ren
 function selectPlay(ref, autoplay) {
   if (typeof ref === 'number') ref = REF(GAME.id, ref);
   { const z = document.getElementById('rban'); if (z) z.classList.remove('on'); }
-  const [gid, i] = UNREF(ref); if (CACHE[gid]) GAME = CACHE[gid]; CUR = ref; const P = GAME.plays[i]; ST = buildPlay(GAME, P); ST.ref = ref; T = 0; follow = null; QUIZ.done = false; QUIZ.active = false; $('quiz').style.display = 'none';
+  const [gid, i] = UNREF(ref); if (CACHE[gid]) GAME = CACHE[gid]; CUR = ref; const P = GAME.plays[i]; ST = buildPlay(GAME, P); ST.ref = ref; T = 0; follow = null; QUIZ.done = false; QUIZ.active = false; WHO.act = false; WHO.done = false; $('quiz').style.display = 'none';
   [...$('plays').querySelectorAll('.pl')].forEach((el) => el.classList.toggle('on', el.dataset.r === ref)); setTimeout(afterSelect, 0);
   const el = $('plays').querySelector('.pl.on'); if (el && innerWidth > 820) el.scrollIntoView({ block: 'nearest' });
   const G = GAME, off = ST.offTeam, def = ST.defTeam;
@@ -983,7 +995,7 @@ function selectPlay(ref, autoplay) {
   gr.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
   const grh = gr.slice(0, 8).map(([g, side, team, num, lab]) => `<div class="gr"><span>${jn(num)} ${nm(G, side, team, num) || ''} <span style="color:#8e9ab8">${lab} · ${team}</span></span><span class="${g > 0 ? 'pos' : 'neg'}">${g > 0 ? '+' : ''}${g.toFixed(1)}</span></div>`).join('') || '<div class="gr"><span style="color:#8e9ab8">No players graded up or down on this snap.</span></div>';
   const extra = [];
-  if (P.rp === 'P') { if (P.tt != null) extra.push(`time to throw ${P.tt.toFixed(1)}s`); if (P.pres) extra.push('QB pressured'); if (P.rtg) extra.push(`targeted route: ${routeLabel(P.rtg)}`); }
+  if (P.rp === 'P') { if (P.tt != null) extra.push(`time to throw ${P.tt.toFixed(1)}s`); if (P.pres) extra.push('QB pressured'); if (P.rtg) extra.push(`targeted route: ${routeLabel(P.rtg)}`); if (passCon(P) && passCon(P) !== 'Other routes') extra.push(`concept: ${passCon(P)}`); }
   else { if (P.rc) extra.push(`concept: ${P.rc.toLowerCase()}`); if (P.poa) extra.push(`point of attack: ${P.poa}`); }
   if (P.epa != null) extra.push(`EPA ${P.epa > 0 ? '+' : ''}${P.epa.toFixed(2)}`);
   if (MODE === 'D') {
@@ -1029,14 +1041,14 @@ function watched() {
   if (!hidden() && ST && ST.full) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; }
   const el = $('plays').querySelector(`.pl[data-r="${CUR}"]`); if (el && GAME) { const [gid, i] = UNREF(CUR); el.outerHTML = rowHtml(CACHE[gid] || GAME, (CACHE[gid] || GAME).plays[i], CUR); }
 }
-function hidden() { return (TEST.on || (QUIZ.on && MODE === 'D')) && !QUIZ.revealed; }   // a tendency test hides the coverage, play action and shell until you answer
+function hidden() { return (TEST.on || ((QUIZ.on || WHO.on) && MODE === 'D')) && !QUIZ.revealed; }   // a tendency test hides the coverage, play action and shell until you answer
 function hideForQuiz() {
   QUIZ.revealed = false; if (!ST) return;
   ST.full = [$('sit').innerHTML, $('info').innerHTML];
   if (!hidden()) { hideSpoil(); return; }
   const G = GAME, P = ST.P;
   $('sit').innerHTML = `<b>${ST.offTeam} ball · ${situation(G, P)}</b><div class="k">${[P.sh === 'S' ? 'Shotgun' : P.sh === 'P' ? 'Pistol' : 'Under center', P.f, P.mo ? 'motion' : ''].filter(Boolean).join(' · ')}</div>`;
-  $('info').innerHTML = `<div><h3>🧠 ${TEST.on ? 'Tendency test' : 'Read the D'}</h3><div class="desc">${TEST.on ? 'The play freezes just before the snap. Make your call from the look, and the full breakdown shows up after you answer.' : ''}</div><div class="desc"${TEST.on ? ' hidden' : ''}>The play freezes at the snap. Call the coverage, the rush and the shell (or, on runs, where it's going). The full breakdown shows up once you've answered.</div></div>`;
+  $('info').innerHTML = `<div><h3>🧠 ${TEST.on ? 'Tendency test' : WHO.on ? 'Who’s coming?' : 'Read the D'}</h3><div class="desc">${TEST.on ? 'The play freezes just before the snap. Make your call from the look, and the full breakdown shows up after you answer.' : ''}</div><div class="desc"${WHO.on ? '' : ' hidden'}>The play freezes just before the snap. Tap every defender you think will rush, then lock it in.</div><div class="desc"${TEST.on || WHO.on ? ' hidden' : ''}>The play freezes at the snap. Call the coverage, the rush and the shell (or, on runs, where it's going). The full breakdown shows up once you've answered.</div></div>`;
 }
 function reveal() { QUIZ.revealed = true; if (ST && ST.full) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; hideSpoil(); } }
 function nextPlay(d) { if (!LIST.length) return; const k = LIST.findIndex(([, r]) => r === CUR); const n = LIST[clamp(k + d, 0, LIST.length - 1)]; if (n && n[1] !== CUR) selectPlay(n[1], true); else AUTO = false; }
@@ -1106,6 +1118,7 @@ function sourcePlays() {
   const sideOk = (G, P, team) => (G.teams[G.codes.indexOf(P.o)] === team) === (MODE === 'O');
   if (ROOM === 'game') { if (!GAME) return null; const t = $('team').value; return GAME.plays.map((P, i) => [P, REF(GAME.id, i), GAME]).filter(([P]) => sideOk(GAME, P, t)); }
   if (ROOM === 'lists') { const L = clips()[$('list').value] || []; return L.map((c) => { const [gid, i] = UNREF(c.r); const G = CACHE[gid]; return G ? [G.plays[i], c.r, G] : null; }).filter(Boolean); }
+  if (ROOM === 'player') { if (!PLR.key || !TCACHE[$('team').value]) return null; if (PLR.key[0] !== MODE) { const o = [...$('plr').options].find((x) => x.value[0] === MODE); if (o) { $('plr').value = PLR.key = o.value; PLR.role = 'all'; } } const X = plrPlays(), r = ROLES.find((x) => x[0] === PLR.role); return r ? X.filter(([P]) => r[2](P, PLR.key.slice(2), PLR.key[0])) : X; }
   const t = whose(), GS = TCACHE[t]; if (!GS) return null;
   return GS.flatMap((G) => G.plays.map((P, i) => [P, REF(G.id, i), G]).filter(([P]) => sideOk(G, P, t)));
 }
@@ -1124,7 +1137,7 @@ function sitOk(k, P) {
 const COVOPTS = [['', 'All coverages'], ['0', 'Cover 0'], ['1', 'Cover 1'], ['2', 'Cover 2'], ['2M', '2-Man'], ['3', 'Cover 3'], ['4', 'Cover 4'], ['6', 'Cover 6'], ['x:COVER 3 SEAM', 'Cover 3 Seam'], ['x:COVER 3 CLOUD', 'Cover 3 Cloud'], ['x:COVER 3 DBL CLOUD', 'Cover 3 Double Cloud'], ['x:COVER 1 DOUBLE', 'Cover 1 Double'], ['x:BRACKET', 'Bracket'], ['x:RED ZONE', 'Red zone coverage'], ['x:GOAL LINE', 'Goal line coverage'], ['x:PREVENT', 'Prevent'], ['x:COVER 0', 'Cover 0 (passes only)'], ['x:COVER 1', 'Cover 1 (passes only)'], ['x:COVER 2', 'Cover 2 (passes only)'], ['x:COVER 2 MAN', '2-Man (passes only)'], ['x:COVER 3', 'Cover 3 standard (passes only)'], ['x:COVER 4', 'Cover 4 (passes only)'], ['x:COVER 6', 'Cover 6 (passes only)'], ['x:MISCELLANEOUS', 'Other coverage'], ['bl', 'Blitzes'], ['rot', 'Disguised (rotated)']];
 function fbarPass(P) {
   const s = $('fsit').value, pe = $('fpers').value, f = $('fform').value, c = $('fcov').value;
-  if (s && !sitOk(s, P)) return false; if (pe && P.pe !== pe) return false; if (f && P.f !== f) return false; if ($('fplay').value && playO(P) !== $('fplay').value) return false;
+  if (s && !sitOk(s, P)) return false; if (pe && P.pe !== pe) return false; if (f && P.f !== f) return false; if ($('fplay').value && !playMatch(P, $('fplay').value)) return false;
   if (c === 'bl') return !!P.bl; if (c === 'rot') return !!(P.ms && P.mp && P.ms !== P.mp); if (c.startsWith('x:')) return P.rp === 'P' && P.cv === c.slice(2); if (c && c !== 'rot' && covFam(P) !== c) return false;
   return true;
 }
@@ -1133,20 +1146,21 @@ function fillFilters(SRC) {
   if (!$('fsit').options.length) { opts($('fsit'), SITS); opts($('fcov'), COVOPTS); }
   const cnt = (k) => { const C = {}; for (const [P] of SRC) if (P[k]) C[P[k]] = (C[P[k]] || 0) + 1; return Object.entries(C).sort((a, b) => b[1] - a[1]); };
   opts($('fpers'), [['', 'All personnel']].concat(cnt('pe').slice(0, 12).map(([k, n]) => [k, `${k} personnel (${n})`])), true);
-  { const C = {}; for (const [P] of SRC) { const k = playO(P); if (k) C[k] = (C[k] || 0) + 1; } opts($('fplay'), [['', 'All play types']].concat(Object.entries(C).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, `${k} (${n})`])), true); }
+  { const C = {}, D = {}; for (const [P] of SRC) { const k = playO(P), c = passCon(P); if (k) C[k] = (C[k] || 0) + 1; if (c) D[c] = (D[c] || 0) + 1; } const so = (X, pre) => Object.entries(X).sort((a, b) => b[1] - a[1]).map(([k, n]) => [pre + k, `${k} (${n})`]); opts($('fplay'), [['', 'All play types']].concat(so(C, ''), Object.keys(D).length ? [['-', '— Pass concepts —']] : [], so(D, 'c:')), true); const h = [...$('fplay').options].find((o) => o.value === '-'); if (h) h.disabled = true; }
   opts($('fform'), [['', 'All formations']].concat(cnt('f').slice(0, 25).map(([k, n]) => [k, `${k.toLowerCase()} (${n})`])), true);
 }
 ['fsit', 'fpers', 'fform', 'fcov', 'fplay'].forEach((id) => { $(id).onchange = () => { renderList(); if (ROOM !== 'game' && LIST[0] && !LIST.some(([, r]) => r === CUR)) selectPlay(LIST[0][1], false); }; });
 // ---------- rooms ----------
 async function enterRoom(r) {
   ROOM = r; [...$('room').children].forEach((c) => c.classList.toggle('on', c.dataset.r === r));
-  $('game').style.display = r === 'game' ? '' : 'none'; $('opp').style.display = r === 'scout' ? '' : 'none'; $('list').style.display = r === 'lists' ? '' : 'none';
+  $('game').style.display = r === 'game' ? '' : 'none'; $('opp').style.display = r === 'scout' ? '' : 'none'; $('list').style.display = r === 'lists' ? '' : 'none'; $('plr').style.display = r === 'player' ? '' : 'none';
   $('team').style.display = r === 'lists' ? 'none' : '';
   document.body.classList.toggle('live', r === 'live'); $('fdet').style.display = r === 'live' ? 'none' : '';
   if (r === 'game') { $('report').innerHTML = ''; await openGame($('game').value); place(); return; }
   if (r === 'scout') fillOpp();
   if (r === 'lists') { fillLists(); const L = clips()[$('list').value] || []; for (const c of L) await loadGame(UNREF(c.r)[0]); }
   else await loadTeam(whose());
+  if (r === 'player') { noFilt(); fillPlayers(); if (PLR.key && PLR.key[0] !== MODE) setMode(PLR.key[0]); }
   renderList(); if (LIST[0] && !LIST.some(([, x]) => x === CUR)) selectPlay(LIST[0][1], false);
   place();
 }
@@ -1176,6 +1190,53 @@ function playO(P) {
   if (P.scr) { const o = P.tg && P.O && P.O.find((x) => x[0] === P.tg), k = o ? o[1] : ''; return /^(HB|FB|TB|RB|WB)/.test(k) ? 'RB screen' : /^TE/.test(k) ? 'TE screen' : /WR/.test(k) ? 'WR screen' : 'Screen'; }
   const deep = P.pd != null && P.pd >= 20; if (P.pa) return deep ? 'Play-action deep shot' : 'Play action'; if (deep) return 'Deep shot'; if (P.tt != null && P.tt < 2.3 && !P.sk) return 'Quick game'; return 'Dropback';
 }
+// ---------- pass concepts, read from the charted routes ----------
+// Each side is read outside in. Full-field ideas come first (Four verticals, Mesh...), then the concept on the side the ball went to.
+const RSHORT = { flat: 1, swing: 1, 'check-flat': 1, 'jet screen': 1, angle: 1, 'check-down': 1, 'check-release': 1 };
+function routeList(P) {
+  if (P._rl) return P._rl; const L = []; for (const [n, lab, lat] of P.O || []) { const c = (P.rt || {})[n]; if (!c || isBlock(c)) continue; const t = routeLabel(c), m = /\((-?\d+)\)/.exec(c), d = m ? +m[1] : routeGeom(c)[0], bk = /^(HB|FB|RB|TB|WB|BB)/.test(lab); L.push({ n, lab, lat, t, d, bk, c }); }
+  Object.defineProperty(P, '_rl', { value: L, enumerable: false }); return L;
+}
+function sideCon(S) { // S: one side's routes, outside in
+  const is = (r, re) => re.test(r.t), W = S.filter((r) => !r.bk), a = W[0], b = W[1], vert = (r) => is(r, /^(go|seam|fade|go \(stutter\)|double move)$/) || (is(r, /^post$/) && r.d >= 16), flat = (r) => is(r, /flat|swing/) || (is(r, /^(out|out-curl)$/) && r.d <= 4), hitch = (r) => is(r, /curl/) && r.d <= 7, inn = (r) => is(r, /^(dig|slant|drag|shallow cross|slant-curl)$/), has = (f) => S.find(f), hw = (f) => W.find(f);
+  if (!a) return '';
+  if (S.length >= 3 && has((r) => is(r, /^corner$/)) && has(flat) && has((r) => is(r, /curl|slant-curl/) && r.d <= 8)) return 'Snag';
+  if (S.length >= 3 && has((r) => vert(r) || is(r, /^post$/)) && has((r) => (is(r, /^(out|corner|comeback)$/) && r.d >= 8) || (is(r, /^(over|deep over)$/) && r.d >= 8)) && has(flat)) return 'Flood';
+  if (a && b && hitch(a) && W.slice(1).some((r) => is(r, /^corner$/))) return 'Smash';
+  if (a && b && is(a, /^post$/) && W.slice(1).some((r) => is(r, /^corner$/))) return 'Scissors';
+  if (a && b && is(a, /^post$/) && W.slice(1).some((r) => is(r, /^(dig|over|curl)$/) && r.d >= 8)) return 'Mills';
+  if (a && b && is(a, /^dig$/) && a.d >= 10 && W.slice(1).some(vert)) return 'Dagger';
+  if (S.length >= 3 && vert(a) && S.slice(1).some((r) => is(r, /curl/) && r.d <= 7) && S.slice(1).some(flat)) return 'Stick';
+  if (a && b && is(a, /^post$/) && S.some((r) => is(r, /wheel/) || (r.bk && vert(r)))) return 'Post-wheel';
+  if (W.filter((r) => is(r, /^slant$/)).length >= 2) return 'Double slants';
+  if (is(a, /^slant$/) && S.slice(1).some(flat)) return 'Slant-flat';
+  if (is(a, /curl|comeback/) && a.d >= 8 && S.slice(1).some(flat)) return 'Curl-flat';
+  if (is(a, /curl|comeback/) && W.slice(1).some(vert)) return 'Curl-seam';
+  if (is(a, /^corner$/) && S.slice(1).some((r) => is(r, /^out$/) || flat(r))) return 'Corner-out';
+  if (W.filter((r) => inn(r)).length >= 2 && Math.abs(W.filter(inn)[0].d - W.filter(inn)[1].d) >= 3) return 'Levels';
+  if (W.filter((r) => is(r, /^out$/)).length >= 2) return 'Double outs';
+  if (vert(a) && S.slice(1).some((r) => is(r, /^out$/) || flat(r))) return 'Go-out';
+  if (vert(a) && W.slice(1).some((r) => is(r, /curl/))) return 'Go-curl';
+  if (vert(a) && W.slice(1).some((r) => vert(r) || is(r, /^post$/))) return 'Double verticals';
+  if (W.filter((r) => is(r, /curl/)).length >= 2) return 'Double curls';
+  return '';
+}
+function passCon(P) {
+  if (P._pc != null) return P._pc; let v = ''; const put = (x) => { Object.defineProperty(P, '_pc', { value: x, enumerable: false }); return x; }; if (P.rp !== 'P' || P.scr || !P.rt) return put('');
+  const L = routeList(P), W = L.filter((r) => !r.bk), n = (f) => L.filter(f).length, is = (re) => (r) => re.test(r.t), side = (r) => (r.lat < 0 ? 0 : 1), vert = (r) => /^(go|seam|fade|go \(stutter\))$/.test(r.t), sh = L.filter(is(/^(drag|shallow cross)$/)); if (L.length < 2) return put('');
+  const S = [0, 1].map((k) => L.filter((r) => side(r) === k).sort((a, b) => Math.abs(b.lat) - Math.abs(a.lat))), tr = L.find((r) => r.n === P.tg);
+  if (n(vert) >= 4 || (n(vert) === 3 && n((r) => vert(r) || /^(post|deep over|over)$/.test(r.t) && r.d >= 12) >= 4)) v = 'Four verticals';
+  else if (sh.length >= 2 && sh.some((r) => side(r) === 0) && sh.some((r) => side(r) === 1)) v = 'Mesh';
+  else if (L.length <= 4 && W.some((r) => /^(deep over|over)$/.test(r.t) && r.d >= 13) && W.some((r) => /^(post|go)$/.test(r.t) && r.d >= 14)) v = 'Yankee (post-cross)';
+  else if (sh.length && L.some((r) => /^dig$/.test(r.t) && r.d >= 8)) v = L.some((r) => /^dig$/.test(r.t) && r.d >= 8 && side(r) === side(sh[0])) ? 'Drive' : 'Shallow cross';
+  else if (W.some((r) => /^(deep over|over)$/.test(r.t) && r.d >= 10)) v = 'Y-cross';
+  else if (W.filter((r) => /curl/.test(r.t) && r.d <= 8).length >= 3) v = 'All hitches';
+  else if (W.filter(is(/^comeback$/)).length >= 2) v = 'Comebacks';
+  else { const k = tr ? side(tr) : S[0].length >= S[1].length ? 0 : 1; v = sideCon(S[k]) || sideCon(S[1 - k]); if (!v && tr && !tr.bk && S[k].filter((r) => !r.bk).length === 1) v = 'Isolated ' + (/^(go|fade|go \(stutter\)|double move)$/.test(tr.t) ? 'go' : tr.t); if (!v && sh.length) v = 'Shallow cross'; if (!v && W.length <= 3 && n(vert) >= 2) v = 'Max-protect shots'; }
+  return put(v || 'Other routes');
+}
+// the call by name: the run, the screen, the pass concept, or the kind of pass when the routes don't add up to one
+const callO = (P) => { const t = playO(P); if (P.rp === 'R' || P.scr) return t; const c = passCon(P); return c && c !== 'Other routes' ? c : t; }, playMatch = (P, v) => (v.startsWith('c:') ? passCon(P) === v.slice(2) : playO(P) === v);
 const covX = (P) => (P.cv ? (P.cv === 'COVER 2 MAN' ? '2-Man' : P.cv === 'COVER 3 DBL CLOUD' ? 'Cover 3 Double Cloud' : P.cv.charAt(0) + P.cv.slice(1).toLowerCase().replace(/ (\w)/g, (m) => m.toUpperCase())) : '');
 const covVal = (P) => 'x:' + P.cv;
 const NATL = __NATL__; // { situation: { O: { play: share }, D: { coverage: share } } }, every FBS and FCS snap we have
@@ -1184,7 +1245,7 @@ const FAMO = ['Run inside', 'Run outside', 'Screen', 'Quick pass', 'Dropback', '
 const TR = { open: '', top: 0 };
 const tally = (X, f) => { const C = {}; for (const [P] of X) { const k = f(P); if (k) { const o = (C[k] = C[k] || { n: 0, y: 0, P }); o.n++; o.y += P.g || 0; } } return Object.entries(C).sort((a, b) => b[1].n - a[1].n); };
 function vsNat(k, side, call, n, N) { const a = ((NATL[k] || {})[side] || {})[call]; if (!a || n < 5 || N < 15) return ''; const r = n / N / a; return r >= 1.5 ? `<em class="up" title="National average ${pct(a)}">${r.toFixed(1)}× avg</em>` : r <= 0.5 ? `<em class="dn" title="National average ${pct(a)}">rare</em>` : ''; }
-function tbars(k, side, R, N, val, more) { const mx = R.length ? R[0][1].n : 1, on = side === 'O' ? $('fplay').value : $('fcov').value, here = $('fsit').value === k;
+function tbars(k, side, R, N, val, more) { const mx = R.length ? R[0][1].n : 1, on = side !== 'D' ? $('fplay').value : $('fcov').value, here = $('fsit').value === k;
   const main = R.filter(([, o], i) => i < 3 || (o.n >= 3 && o.n / N >= 0.02)), rest = R.filter((x) => !main.includes(x)).slice(0, 6);
   return main.map(([c, o]) => { const v = val ? val(c, o) : c; return `<button class="tb${here && on === v ? ' on' : ''}" data-tk="${k}" data-ts="${side}" data-tv="${esc(v)}" title="Watch these ${o.n}"><span>${esc(c)}${vsNat(k, side, c, o.n, N)}</span><b>${pct(o.n / N)}</b><small>${o.n}${more ? ' · ' + more(o) : ''}</small><u><i style="width:${Math.round(100 * o.n / mx)}%"></i></u></button>`; }).join('') + (rest.length ? `<p>Also: ${rest.map(([c, o]) => `${esc(c)} (${o.n})`).join(', ')}</p>` : ''); }
 const topList = (R, n, N, f) => R.slice(0, n).map(([c, o]) => `${f ? f(c) : esc(c)} ${pct(o.n / N)}`).join(' · ');
@@ -1200,12 +1261,12 @@ function tendRows(L) { // one card per situation: the calls by name, and the ful
   for (const [k, lab] of SITS.slice(1, 12)) {
     const X = L.filter(([P]) => sitOk(k, P)), open = TR.open === k; if (X.length < 6) continue; const head = (n, big, sub) => `<div class="tc${open ? ' op' : ''}"><button class="th" data-to="${k}" aria-expanded="${open}"><b>${lab}</b><span>${big}</span><small>${sub}</small></button>`;
     if (MODE === 'O') {
-      const Y = X.filter(([P]) => playO(P)), N = Y.length; if (N < 6) continue; const all = tally(Y, playO), R = Y.filter(([P]) => P.rp === 'R'), Q = Y.filter(([P]) => P.rp === 'P');
+      const Y = X.filter(([P]) => playO(P)), N = Y.length; if (N < 6) continue; const all = tally(Y, callO), R = Y.filter(([P]) => P.rp === 'R'), Q = Y.filter(([P]) => P.rp === 'P');
       let h = head(N, `${pct(R.length / N)} run · ${N} plays`, topList(all, 3, N));
-      if (open) { const y = (o) => `${(o.y / o.n).toFixed(1)} yds`, tr = tally(R, playO), tp = tally(Q, playO), dr = tally(R, (P) => runDir(P.poa).replace('Their ', '').toLowerCase()), rt = tally(Q, (P) => (P.rtg ? routeLabel(P.rtg) : '')), nt = rt.reduce((a, x) => a + x[1].n, 0);
+      if (open) { const y = (o) => `${(o.y / o.n).toFixed(1)} yds`, tr = tally(R, playO), tp = tally(Q, playO), tc = tally(Q.filter(([P]) => !P.scr), passCon).filter((x) => x[0] !== 'Other routes'), dr = tally(R, (P) => runDir(P.poa).replace('Their ', '').toLowerCase()), rt = tally(Q, (P) => (P.rtg ? routeLabel(P.rtg) : '')), nt = rt.reduce((a, x) => a + x[1].n, 0);
         const who = {}; for (const [P, , G] of Q) if (P.tg) { const w = nm(G, 'O', whose(), P.tg) || jn(P.tg); who[w] = (who[w] || 0) + 1; } const tw = Object.entries(who).sort((a, b) => b[1] - a[1]).slice(0, 3), ntg = Object.values(who).reduce((a, b) => a + b, 0);
-        const looks = tally(Y, (P) => (P.pe && P.f ? `${P.pe} · ${P.f.toLowerCase()}` : '')).filter((x) => x[1].n >= 8).map(([l, o]) => { const Z = Y.filter(([P]) => `${P.pe} · ${(P.f || '').toLowerCase()}` === l), t = tally(Z, playO)[0], base = (all.find((x) => x[0] === t[0])[1].n) / N; return { l, n: o.n, c: t[0], s: t[1].n / o.n, up: t[1].n / o.n - base, run: Z.filter(([P]) => P.rp === 'R').length / o.n }; }).sort((a, b) => b.up - a.up).slice(0, 3);
-        h += `<div class="td">${tr.length ? `<h5>Runs (${R.length})</h5>${tbars(k, 'O', tr, N, null, y)}<p>Hits: ${topList(dr, 5, Math.max(1, dr.reduce((a, x) => a + x[1].n, 0)))}</p>` : ''}${tp.length ? `<h5>Passes (${Q.length})</h5>${tbars(k, 'O', tp, N, null, y)}${nt ? `<p>Routes thrown: ${topList(rt, 4, nt)}</p>` : ''}${ntg ? `<p>Targets: ${tw.map(([w, n]) => `${esc(w)} ${pct(n / ntg)}`).join(' · ')}</p>` : ''}` : ''}
+        const looks = tally(Y, (P) => (P.pe && P.f ? `${P.pe} · ${P.f.toLowerCase()}` : '')).filter((x) => x[1].n >= 8).map(([l, o]) => { const Z = Y.filter(([P]) => `${P.pe} · ${(P.f || '').toLowerCase()}` === l), t = tally(Z, callO)[0], base = (all.find((x) => x[0] === t[0])[1].n) / N; return { l, n: o.n, c: t[0], s: t[1].n / o.n, up: t[1].n / o.n - base, run: Z.filter(([P]) => P.rp === 'R').length / o.n }; }).sort((a, b) => b.up - a.up).slice(0, 3);
+        h += `<div class="td">${tr.length ? `<h5>Runs (${R.length})</h5>${tbars(k, 'O', tr, N, null, y)}<p>Hits: ${topList(dr, 5, Math.max(1, dr.reduce((a, x) => a + x[1].n, 0)))}</p>` : ''}${tp.length ? `<h5>Passes (${Q.length})</h5>${tbars(k, 'O', tp, N, null, y)}${tc.length ? `<h5>Pass concepts</h5>${tbars(k, 'C', tc, N, (c) => 'c:' + c, y)}` : ''}${nt ? `<p>Routes thrown: ${topList(rt, 4, nt)}</p>` : ''}${ntg ? `<p>Targets: ${tw.map(([w, n]) => `${esc(w)} ${pct(n / ntg)}`).join(' · ')}</p>` : ''}` : ''}
           ${looks.length ? `<h5>When you see this look</h5>${looks.map((q) => `<p><b>${esc(q.l)}</b> (${q.n}): ${esc(q.c)} ${pct(q.s)}, run ${pct(q.run)}</p>`).join('')}` : ''}${N < 15 ? '<p>⚠️ Small sample: treat it as a hint.</p>' : ''}</div>`; }
       out.push(h + '</div>');
     } else {
@@ -1223,18 +1284,19 @@ function tendRows(L) { // one card per situation: the calls by name, and the ful
 $('report').addEventListener('click', (e) => {
   if (ROOM !== 'scout') return; const o = e.target.closest('[data-to]'), b = e.target.closest('[data-tv]');
   if (o) { TR.open = TR.open === o.dataset.to ? '' : o.dataset.to; renderReport(sourcePlays()); const z = $('report').querySelector('.tc.op'), r = $('report').querySelector('.rep'); if (z && r) r.scrollTop += z.getBoundingClientRect().top - r.getBoundingClientRect().top - 6; return; }
-  if (!b) return; const f = b.dataset.ts === 'O' ? 'fplay' : 'fcov', same = $('fsit').value === b.dataset.tk && $(f).value === b.dataset.tv; for (const id of ['fpers', 'fform', 'fcov', 'fplay', 'fsit']) $(id).value = '';
+  if (!b) return; const f = b.dataset.ts !== 'D' ? 'fplay' : 'fcov', same = $('fsit').value === b.dataset.tk && $(f).value === b.dataset.tv; for (const id of ['fpers', 'fform', 'fcov', 'fplay', 'fsit']) $(id).value = '';
   if (!same) { FILTER = 'all'; [...$('chips').children].forEach((c, i) => c.classList.toggle('on', i === 0)); $('fsit').value = b.dataset.tk; $(f).value = b.dataset.tv; } renderList(); if (!same && LIST[0]) selectPlay(LIST[0][1], true);
 });
 function renderReport(SRC) {
   if (ROOM === 'live') { $('report').innerHTML = liveHtml(SRC); return; }
+  if (ROOM === 'player') { $('report').innerHTML = plrHtml(); return; }
   const R = $('report'); if (ROOM === 'game' || ROOM === 'lists' || !SRC) { R.innerHTML = ''; return; }
   const t = whose(), self = ROOM === 'scout' && $('opp').value === '__self';
   const was = R.querySelector('.rep'); if (was) TR.top = was.scrollTop;
   const T = LS.get('nniFilmTend', {})[t];
   const op = LS.get('filmRepOpen', true);
-  R.innerHTML = `<details class="rep"${op ? ' open' : ''}><summary><h4 style="display:inline">${ROOM === 'scout' ? (self ? '🪞 What opponents see: ' : '🔎 Scouting report: ') : '✂️ Cut-ups: '}${esc(t)} ${MODE === 'O' ? 'offense' : 'defense'}</h4></summary>${ROOM === 'scout' ? `<div class="tn">Tap a situation to open it. Tap any play to watch every one of them.</div>${tendRows(SRC)}` : '<div style="color:#8e9ab8">Every snap of the season in one reel. Use the filters to build a cut-up: a situation, a personnel group, a formation, a coverage.</div>'}
-    <div class="act">${ROOM === 'scout' ? `<button class="btn" id="tendb">🧠 Tendency test (10)</button>` : ''}<button class="btn" id="autob">▶ Play the reel</button></div>
+  R.innerHTML = `<details class="rep"${op ? ' open' : ''}><summary><h4 style="display:inline">${ROOM === 'scout' ? (self ? '🪞 What opponents see: ' : '🔎 Scouting report: ') : '✂️ Cut-ups: '}${esc(t)} ${MODE === 'O' ? 'offense' : 'defense'}</h4></summary>${ROOM === 'scout' ? `<div class="tn">Tap a situation to open it. Tap any play to watch every one of them.</div>${tellsHtml(SRC)}${tendRows(SRC)}` : '<div style="color:#8e9ab8">Every snap of the season in one reel. Use the filters to build a cut-up: a situation, a personnel group, a formation, a coverage.</div>'}
+    <div class="act">${ROOM === 'scout' ? `<button class="btn" data-mu="1" style="border-color:var(--gold);color:var(--gold)">🆚 Matchup sheet</button><button class="btn" id="tendb">🧠 Tendency test (10)</button>` : ''}<button class="btn" id="autob">▶ Play the reel</button></div>
     ${T ? `<div style="color:#8e9ab8;margin-top:5px">Best tendency test on ${esc(t)}: ${T.s}/${T.n}${T.s / T.n >= 0.6 ? ' · counts toward your Dynasty game plan this week' : ''}</div>` : ''}</details>`;
   R.querySelector('.rep').scrollTop = TR.top; R.querySelector('.rep').classList.toggle('sc', ROOM === 'scout');
   R.querySelector('details').ontoggle = (e) => LS.set('filmRepOpen', e.target.open);
@@ -1253,7 +1315,7 @@ function startTend() {
 function alertQ(t) { const z = $('quiz'); z.style.display = 'block'; const m = `<div class="r">${t}</div>`; z.innerHTML = m; const n = z.firstChild; setTimeout(() => { if (z.firstChild === n) z.style.display = 'none'; }, 2600); }
 function tendencyOf(P, G) { // how often this team ran each family from the same personnel + formation in the same down bucket
   const L = sourcePlays() || [], b = (Q) => (Q.dn >= 3 ? (Q.ds >= 7 ? '3l' : '3s') : Q.dn === 2 && Q.ds >= 7 ? '2l' : 'e');
-  const X = L.filter(([Q]) => Q.pe === P.pe && Q.f === P.f && b(Q) === b(P)); const C = {}; X.forEach(([Q]) => { const k = MODE === 'O' ? playO(Q) || famO(Q) : covX(Q) || '?'; C[k] = (C[k] || 0) + 1; });
+  const X = L.filter(([Q]) => Q.pe === P.pe && Q.f === P.f && b(Q) === b(P)); const C = {}; X.forEach(([Q]) => { const k = MODE === 'O' ? callO(Q) || famO(Q) : covX(Q) || '?'; C[k] = (C[k] || 0) + 1; });
   return { n: X.length, top: Object.entries(C).sort((a, b) => b[1] - a[1]).slice(0, 3) };
 }
 function askTend() {
@@ -1266,7 +1328,7 @@ function askTend() {
   z.querySelectorAll('button').forEach((b) => b.onclick = () => {
     const ok = b.dataset.v === truth; if (ok) TEST.s++;
     const td = tendencyOf(P), lab = (k) => (MODE === 'O' ? k : COVNAME[k] || k);
-    reveal(); z.innerHTML = `<div class="r">${ok ? '✅' : '❌'} <b>${esc(MODE === 'O' ? truth + (playO(P) && playO(P) !== truth ? ': ' + playO(P) : '') : COVNAME[truth] ? covX(P) || COVNAME[truth] : truth)}</b>. ${td.n >= 4 ? `From this look in this down range they showed: ${td.top.map(([k, n]) => `${esc(k)} ${pct(n / td.n)}`).join(', ')} (${td.n} snaps).` : 'Not enough snaps from this exact look to call it a tendency.'}<br><span style="color:#8e9ab8">${TEST.s}/${TEST.i + 1}</span></div>`;
+    reveal(); z.innerHTML = `<div class="r">${ok ? '✅' : '❌'} <b>${esc(MODE === 'O' ? truth + (callO(P) && callO(P) !== truth ? ': ' + callO(P) : '') : COVNAME[truth] ? covX(P) || COVNAME[truth] : truth)}</b>. ${td.n >= 4 ? `From this look in this down range they showed: ${td.top.map(([k, n]) => `${esc(k)} ${pct(n / td.n)}`).join(', ')} (${td.n} snaps).` : 'Not enough snaps from this exact look to call it a tendency.'}<br><span style="color:#8e9ab8">${TEST.s}/${TEST.i + 1}</span></div>`;
     WATCHED.add(wkey(CUR)); PLAYING = true; setPlayBtn();
   });
 }
@@ -1394,7 +1456,7 @@ function liveHtml(SRC) {
   h += `<div class="res"><b>${n} matching snap${n === 1 ? '' : 's'}</b>${LIVE.dropped.length ? ` <span class="note2">(not enough from the exact look: ignoring ${LIVE.dropped.join(', ')})</span>` : ''}`;
   if (n) {
     if (off) {
-      const F = {}; M.forEach((P) => { const k = playO(P) || 'Other'; F[k] = (F[k] || 0) + 1; }); const T8 = Object.entries(F).sort((a, b) => b[1] - a[1]);
+      const F = {}; M.forEach((P) => { const k = callO(P) || 'Other'; F[k] = (F[k] || 0) + 1; }); const T8 = Object.entries(F).sort((a, b) => b[1] - a[1]);
       h += `<div class="note2">Run ${pct(M.filter((P) => P.rp === 'R').length / n)} · pass ${pct(M.filter((P) => P.rp === 'P').length / n)}</div>` + bars(Object.fromEntries(T8.slice(0, 8)), n);
       const runs = M.filter((P) => P.rp === 'R'), passes_ = M.filter((P) => P.rp === 'P');
       if (runs.length >= 3) { const R = {}; runs.forEach((P) => { const k = P.rc && P.rc !== 'UNDEFINED' ? P.rc.toLowerCase() : ''; if (k) R[k] = (R[k] || 0) + 1; }); const D = {}; runs.forEach((P) => { const k = runDir(P.poa); if (k) D[k] = (D[k] || 0) + 1; });
@@ -1441,6 +1503,112 @@ function showBanner() {
 function fcount() { const n = ['fsit', 'fpers', 'fform', 'fcov', 'fplay'].filter((id) => $(id).value).length + (FILTER !== 'all' ? 1 : 0); $('fcount').textContent = n ? `· ${n} on` : ''; }
 if (innerWidth <= 820) $('fdet').open = false;
 try { for (const k of ['filmRec', 'filmRecHelp']) localStorage.removeItem(k); } catch (e) {} // left over from the retired video sync
-window.FILM = { get draws() { return DRAWS; }, get games() { return Object.keys(CACHE).length; }, showBanner,  LIVE,  enterRoom, TEST, get ROOM() { return ROOM; }, get CUR() { return CUR; }, get POSF() { return POSF; },  selectPlay, setCamMode, covFam, QUIZ, get SNAP() { return SNAP; }, get LIST() { return LIST; }, get ST() { return ST; }, get T() { return T; }, set T(v) { T = v; }, set PLAYING(v) { PLAYING = v; }, get MODE() { return MODE; }, get CAM() { return CAM; }, set follow(v) { follow = v; } };
+// ======================================================================== picks: any list of plays (a tell, a player's film, a matchup) shown as its own cut-up
+let PICK = null; const pickCtx = () => [ROOM, $('team').value, $('opp').value, MODE].join('|');
+function setPick(label, refs, play = true) { PICK = refs ? { label, refs: new Set(refs), ctx: pickCtx() } : null; if (PICK) { FILTER = 'all'; drawChips(); for (const id of ['fsit', 'fpers', 'fform', 'fcov', 'fplay']) $(id).value = ''; } renderList(); if (PICK && play && LIST[0]) { selectPlay(LIST[0][1], true); if (innerWidth <= 820) window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+$('plays').addEventListener('click', (e) => { if (e.target.closest('[data-unpick]')) setPick(null); });
+const avgOf = (X, f) => (X.length ? X.reduce((a, x) => a + (f(x) || 0), 0) / X.length : 0), sgn = (v, d = 1) => (v > 0 ? '+' : '') + v.toFixed(d);
+// ======================================================================== 🚨 strongest tells: every look against what followed, compared with what they usually do in that down and distance
+const bucketOf = (P) => (P.dn >= 3 ? (P.ds >= 7 ? '3l' : P.ds >= 3 ? '3m' : '3s') : P.dn === 2 ? (P.ds >= 7 ? '2l' : '2s') : P.ds > 10 ? '1l' : '1d') + (P.x0 >= 90 ? 'g' : ''), BKT = { '1d': '1st & 10', '1l': '1st & long', '2l': '2nd & long', '2s': '2nd & medium/short', '3s': '3rd/4th & short', '3m': '3rd/4th & medium', '3l': '3rd/4th & long' };
+function lookO(P) { // what a defense can see before the snap
+  const o = []; if (P.pe) o.push(['pe', `${P.pe} personnel`]); const f = fmOf(P); if (f) o.push(['fm', f === 'Trips' ? 'trips' : f === 'Heavy' ? 'heavy set' : f.toLowerCase()]); if (P.f && !/^(OTHER|UNKNOWN)/.test(P.f)) o.push(['f', P.f.toLowerCase()]);
+  const B = (P.O || []).filter((x) => /^(HB|FB|RB|TB)/.test(x[1])), q = (P.O || []).find((x) => x[1] === 'QB'); if (!B.length) o.push(['bk', 'empty backfield']); else if (P.sh === 'P') o.push(['bk', 'pistol']); else if (!P.sh) o.push(['bk', 'under center']); else if (B.length === 1) o.push(['bk', Math.abs(B[0][2]) < 0.6 ? 'back behind the QB' : `back to the ${B[0][2] < 0 ? 'left' : 'right'}`]); else o.push(['bk', 'two backs']);
+  const m = (P.mv || []).filter((x) => x[1]).pop(); if (m) { const c = /^([LRB]):([LRB])(x)?/.exec(String(m[2]).split('>').pop()); if (c && c[1] !== 'B' && c[2] !== 'B') o.push(['mo', c[3] ? `motion across to the ${c[2] === 'L' ? 'left' : 'right'}` : `motion ${c[2] === 'L' ? 'left' : 'right'}, staying outside`]); else if (c) o.push(['mo', c[2] === 'B' ? 'motion into the backfield' : 'motion out of the backfield']); } else if (!(P.mv || []).length) o.push(['mo', 'no motion']);
+  const te = (P.O || []).filter((x) => /^TE/.test(x[1])); if (te.length === 1) o.push(['te', `tight end ${te[0][2] < 0 ? 'left' : 'right'}`]); if (P.h && P.h !== 'C') o.push(['h', `ball on the ${P.h === 'L' ? 'left' : 'right'} hash`]); return o;
+}
+function doesO(P) { const o = [P.rp === 'R' ? 'Run' : 'Pass'], c = callO(P); if (c && !/^(Other routes|Dropback|Isolated)/.test(c)) o.push(c); if (P.rp === 'R' && playO(P)) { const s = /LEFT|^L/.test(P.poa || '') ? 'left' : /RIGHT|^R/.test(P.poa || '') ? 'right' : ''; if (s) o.push('Run ' + s); } return o; }
+function lookD(P) { const o = []; if (P.ms) o.push(['ms', P.ms === 'O' ? '2-high look' : '1-high look']); if (P.fr) o.push(['fr', P.fr.toLowerCase() + ' front']); o.push(['mug', P.mug ? 'mugged A gaps' : 'no mug']); if (P.box) o.push(['bx', P.box >= 8 ? '8+ in the box' : P.box <= 5 ? '5 or fewer in the box' : P.box + ' in the box']); o.push(['pr', (P.prs || []).length ? 'press corners' : 'no press']); if (P.pk) o.push(['pk', P.pk.toLowerCase() + ' package']); const f = fmOf(P); if (f) o.push(['fm', `vs ${f === '2x2' || f === '2x1' ? f : f.toLowerCase()}`]); if (P.pe) o.push(['pe', `vs ${P.pe} personnel`]); return o; }
+function doesD(P) { const o = [P.bl ? 'Blitz' : 'No blitz'], c = covX(P); if (c) o.push(c); if (covFam(P)) o.push(isMan(P) ? 'Man coverage' : 'Zone coverage'); if (P.ms && P.mp && P.ms !== P.mp) o.push('Shell rotates'); if (P.stn) o.push('Stunt'); if (pressOf(P).sim) o.push('Simulated pressure'); return o; }
+function findTells(SRC, off, max = 8) {
+  const X = SRC.filter(([P]) => (off ? playO(P) : P.rp === 'P' && P.ru)).map(([P, r]) => ({ r, b: bucketOf(P), L: (off ? lookO : lookD)(P), A: (off ? doesO : doesD)(P) })); if (X.length < 60) return [];
+  const base = {}, nb = {}; for (const x of X) { nb[x.b] = (nb[x.b] || 0) + 1; const m = (base[x.b] = base[x.b] || {}); for (const a of x.A) m[a] = (m[a] || 0) + 1; }
+  const M = new Map(); X.forEach((x, i) => { const T = x.L.concat([['dn', BKT[x.b.replace('g', '')] || x.b]]), n = T.length, put = (k) => { let v = M.get(k); if (!v) M.set(k, (v = [])); v.push(i); }; const s = (...ix) => ix.map((k) => T[k][0] + '=' + T[k][1]).join('&'); for (let a = 0; a < n; a++) { put(s(a)); for (let b = a + 1; b < n; b++) { put(s(a, b)); for (let c = b + 1; c < n; c++) put(s(a, b, c)); } } });
+  const C = []; for (const [k, I] of M) { const n = I.length; if (n < 10) continue; const P = k.split('&').map((q) => q.split('=')), kk = P.map((q) => q[0]); if (kk.includes('fm') && kk.includes('f')) continue; if (P.length === 1 && kk[0] === 'dn') continue; const A = {}; for (const i of I) for (const a of X[i].A) A[a] = (A[a] || 0) + 1;
+    for (const a in A) { if (/^No blitz|Zone coverage|^Pass$/.test(a) && A[a] < n * 0.9) continue; if (/^Run (left|right)$/.test(a) && !/left|right/.test(k)) continue; const c = A[a], dr = /^Run /.test(a), m = dr ? A.Run : n; if (c < 5 || m < 10) continue; let e = 0; for (const i of I) if (!dr || X[i].A[0] === 'Run') e += (base[X[i].b][a] || 0) / (dr ? base[X[i].b].Run : nb[X[i].b]); const p = c / m, b = e / m; if (p < (/^(Run|Pass|Blitz|No blitz|Man coverage|Zone coverage|Run left|Run right)$/.test(a) ? 0.72 : 0.34) || p - b < 0.18 || p < b * 1.35) continue;
+      const w = (p + 1.35 / m - 1.64 * Math.sqrt(p * (1 - p) / m + 0.67 / (m * m))) / (1 + 2.69 / m), z = (p - b) / Math.sqrt(Math.max(0.02, b * (1 - b)) / m); if (w - b < 0.06) continue; C.push({ L: P.map((q) => q[1]), a, n: m, c, dr, p, b, s: z - P.length * 0.55 + (/^(Run|Pass|No blitz|Zone coverage)$/.test(a) ? 0 : 0.6), I }); } }
+  C.sort((x, y) => y.s - x.s); const out = []; for (const t of C) { if (out.length >= max) break; if (out.some((o) => o.a === t.a && (() => { const S = new Set(o.I); let q = 0; for (const i of t.I) q += S.has(i); return q / Math.min(o.I.length, t.I.length) > 0.5; })())) continue; if (out.filter((o) => o.a === t.a).length >= 2) continue; t.refs = t.I.map((i) => X[i].r); t.hit = t.I.filter((i) => X[i].A.includes(t.a)).map((i) => X[i].r); out.push(t); } return out;
+}
+const TELLC = new Map(); function tellsFor(team, off, SRC, max) { const k = team + off + SRC.length + max; if (!TELLC.has(k)) { if (TELLC.size > 12) TELLC.clear(); TELLC.set(k, findTells(SRC, off, max)); } return TELLC.get(k); }
+const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function tellsHtml(SRC) { const off = MODE === 'O', t = whose(), T = tellsFor(t, off, SRC, 8), op = LS.get('filmTellOpen', true); return `<details class="tl"${op ? ' open' : ''}><summary>🚨 Strongest tells</summary>${T.length ? T.map((x, i) => `<button class="tb" data-tell="${i}" title="Watch these ${x.n}"><span>${esc(cap1(x.L.join(', ')))}</span><b>${pct(x.p)}</b><small>→ <strong>${esc(x.a)}</strong> on ${x.c} of ${x.n}${x.dr ? ' runs' : ''} (usually ${pct(x.b)})</small></button>`).join('') + '<p class="tn">Compared with what they normally do on the same down and distance. With this many looks searched, a few will be luck: trust the bigger samples.</p>' : '<p class="tn">No strong giveaways yet. Either they’re balanced or there aren’t enough plays.</p>'}</details>`; }
+$('report').addEventListener('click', (e) => { const b = e.target.closest('[data-tell]'); if (b && ROOM === 'scout') { const T = tellsFor(whose(), MODE === 'O', sourcePlays(), 8)[+b.dataset.tell]; if (T) setPick(cap1(T.L.join(', ')), T.refs); } if (e.target.closest('[data-mu]')) openSheet(); });
+$('report').addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('tl')) LS.set('filmTellOpen', e.target.open); }, true);
+// ======================================================================== 🆚 matchup sheet
+function sidePlays(team, off) { return (TCACHE[team] || []).flatMap((G) => G.plays.map((P, i) => [P, REF(G.id, i), G]).filter(([P]) => (G.teams[G.codes.indexOf(P.o)] === team) === off)); }
+function halfSheet(A, B, X, Y) { // A's offense (X) against B's defense (Y)
+  const epa = (Z) => avgOf(Z, (z) => z[0].epa), by = (Z, f) => { const m = {}; for (const z of Z) { const k = f(z[0]); if (k) (m[k] = m[k] || []).push(z); } return m; }, shr = (Z, k = 12) => (Z ? Z.reduce((a, z) => a + (z[0].epa || 0), 0) / (Z.length + k) : 0), ok = (c) => c && !/^(Other|Dropback|QB sneak|Isolated|Deep shot|Play-action deep)/.test(c), cx = by(X, callO), cy = by(Y, callO);
+  const R = Object.keys(cx).filter((c) => ok(c) && cx[c].length >= 6).map((c) => ({ c, a: cx[c], d: cy[c] || [], run: cx[c][0][0].rp === 'R', s: shr(cx[c]) + shr(cy[c], 12) })).sort((p, q) => q.s - p.s), row = (r) => `<tr><td>${esc(r.c)}</td><td>${r.a.length}</td><td>${avgOf(r.a, (z) => z[0].g).toFixed(1)}</td><td class="${epa(r.a) >= 0 ? 'pos' : 'neg'}">${sgn(epa(r.a), 2)}</td><td>${r.d.length || '—'}</td><td>${r.d.length ? avgOf(r.d, (z) => z[0].g).toFixed(1) : '—'}</td><td class="${epa(r.d) >= 0 ? 'pos' : 'neg'}">${r.d.length >= 3 ? sgn(epa(r.d), 2) : '—'}</td></tr>`, hd = '<tr><th>Play</th><th>Times</th><th>Yds</th><th>EPA</th><th>Seen</th><th>Yds</th><th>EPA</th></tr>', gh = `<tr><th></th><th colspan="3">${esc(A)}</th><th colspan="3">${esc(B)} allows</th></tr>`;
+  const yp = Y.filter(([P]) => P.rp === 'P' && P.ru), xp = X.filter(([P]) => P.rp === 'P'), cv = Object.entries(by(yp, covX)).sort((p, q) => q[1].length - p[1].length).slice(0, 4), xc = by(xp, covX), nY = yp.filter(([P]) => P.cv).length;
+  const best = (Z) => { const m = by(Z || [], callO), b = Object.entries(m).filter(([c, z]) => ok(c) && z.length >= 4).sort((p, q) => shr(q[1], 8) - shr(p[1], 8))[0]; return b && shr(b[1], 8) > 0 ? `${esc(b[0])} (${avgOf(b[1], (z) => z[0].g).toFixed(1)} yds, ${b[1].length})` : '—'; };
+  const cov = cv.map(([c, z]) => `<tr><td>${esc(c)}</td><td>${pct(z.length / nY)}</td><td class="${epa(xc[c] || []) >= 0 ? 'pos' : 'neg'}">${(xc[c] || []).length >= 5 ? sgn(epa(xc[c]), 2) : '—'}</td><td>${best(xc[c])}</td></tr>`).join('');
+  const xr = X.filter(([P]) => P.rp === 'R' && playO(P)), yr = Y.filter(([P]) => P.rp === 'R'), fy = Object.entries(by(yr, (P) => P.fr)).sort((p, q) => q[1].length - p[1].length).slice(0, 3), fx = by(xr, (P) => P.fr), fr = fy.map(([f, z]) => `<tr><td>${esc(cap1(f.toLowerCase()))}</td><td>${pct(z.length / Math.max(1, yr.length))}</td><td class="${epa(fx[f] || []) >= 0 ? 'pos' : 'neg'}">${(fx[f] || []).length >= 5 ? sgn(epa(fx[f]), 2) : '—'}</td><td>${best(fx[f])}</td></tr>`).join('');
+  const bz = yp.filter(([P]) => P.bl), xb = xp.filter(([P]) => P.bl), xn = xp.filter(([P]) => !P.bl), st = yp.filter(([P]) => P.stn), si = yp.filter(([P]) => pressOf(P).sim), sit = [['1d', '1st & 10'], ['2l', '2nd & long'], ['3s', '3rd & short'], ['3m', '3rd & medium'], ['3l', '3rd & long'], ['rz', 'Red zone']].map(([k, l]) => { const a = X.filter(([P]) => sitOk(k, P) && callO(P)), d = yp.filter(([P]) => sitOk(k, P)), t = tally(a, callO).filter((x) => ok(x[0])).slice(0, 2), c = tally(d, covX).slice(0, 1), n = d.filter(([P]) => P.cv).length; return `<tr><td>${l}</td><td>${a.length ? pct(a.filter(([P]) => P.rp === 'R').length / a.length) + ' run' : '—'}${t.length ? ': ' + t.map(([q, o]) => `${esc(q)} ${pct(o.n / a.length)}`).join(', ') : ''}</td><td>${c.length ? `${esc(c[0][0])} ${pct(c[0][1].n / n)}` : '—'}${d.length ? `, blitz ${pct(d.filter(([P]) => P.bl).length / d.length)}` : ''}</td></tr>`; }).join('');
+  const good = R.filter((r) => r.s > 0), gr = good.filter((r) => r.run).slice(0, 3), gp = good.filter((r) => !r.run).slice(0, 4), bad = R.filter((r) => r.s < 0).slice(-3).reverse();
+  return `<section><h2>When ${esc(A)} has the ball</h2><h3>Best bets</h3><table>${gh}${hd}${gr.concat(gp).map(row).join('') || '<tr><td colspan="7">Nothing stands out.</td></tr>'}</table>${bad.length ? `<h3>Worst matchups</h3><table>${hd}${bad.map(row).join('')}</table>` : ''}
+    <div class="two"><div><h3>${esc(B)}’s coverages</h3><table><tr><th>Coverage</th><th>Use</th><th>${esc(A)} EPA</th><th>${esc(A)}’s best call</th></tr>${cov}</table></div><div><h3>${esc(B)}’s run fronts</h3><table><tr><th>Front</th><th>Use</th><th>${esc(A)} EPA</th><th>${esc(A)}’s best run</th></tr>${fr}</table></div></div>
+    <p><b>Pressure:</b> ${esc(B)} blitzes ${pct(bz.length / Math.max(1, yp.length))}, stunts ${pct(st.length / Math.max(1, yp.length))}, simulated pressure ${pct(si.length / Math.max(1, yp.length))}. ${esc(A)} passing: ${sgn(epa(xb), 2)} EPA against the blitz, ${sgn(epa(xn), 2)} without one.</p>
+    <h3>By situation</h3><table><tr><th></th><th>${esc(A)} calls</th><th>${esc(B)} shows</th></tr>${sit}</table></section>`;
+}
+async function openSheet() {
+  const me = $('team').value, op = $('opp').value === '__self' ? NEXT[me] : $('opp').value; if (!op) { alertQ('Pick an opponent first.'); return; } let z = $('msheet'); if (!z) { z = document.createElement('div'); z.id = 'msheet'; document.body.append(z); z.addEventListener('click', (e) => { const b = e.target.closest('[data-ms]'); if (!b) return; if (b.dataset.ms === 'x') { z.remove(); document.body.classList.remove('sheeton'); } else window.print(); }); }
+  document.body.classList.add('sheeton'); z.innerHTML = `<div class="ms"><p>Building the ${esc(me)} vs ${esc(op)} sheet…</p></div>`; const keep = $('plays').innerHTML; await loadTeam(me); const mo = sidePlays(me, true), md = sidePlays(me, false); await loadTeam(op); $('plays').innerHTML = keep; const oo = sidePlays(op, true), od = sidePlays(op, false); await loadTeam(whose()); renderList(); if (!$('msheet')) return;
+  const tl = (T) => (T.length ? `<ul>${T.map((x) => `<li>${esc(cap1(x.L.join(', ')))}: <b>${esc(x.a)}</b> ${pct(x.p)} (${x.c} of ${x.n}${x.dr ? ' runs' : ''}, usually ${pct(x.b)})</li>`).join('')}</ul>` : '<p>No strong giveaways found.</p>');
+  z.innerHTML = `<div class="ms"><div class="mst"><h1>${esc(me)} vs ${esc(op)}</h1><div><button class="btn" data-ms="p">🖨 Print or save PDF</button><button class="btn" data-ms="x" aria-label="Close">✕ Close</button></div></div>${halfSheet(me, op, mo, od)}<section><h2>${esc(op)}’s strongest tells</h2><div class="two"><div><h3>Offense</h3>${tl(tellsFor(op, true, oo, 5))}</div><div><h3>Defense</h3>${tl(tellsFor(op, false, od, 5))}</div></div></section>${halfSheet(op, me, oo, md)}<p class="tn">2026 charted plays. EPA is points added per play: above zero is good for the offense. “Best bets” weigh how well the offense runs a play and how poorly this defense has stopped it, and small samples are pulled toward average.</p></div>`; z.scrollTop = 0;
+}
+// ======================================================================== 👤 player film
+const PLR = { key: '', role: 'all' }, PGRP = [['Quarterbacks', /^QB/], ['Running backs', /^(HB|FB|RB|TB|WB|BB)/], ['Receivers', /WR/], ['Tight ends', /^TE/], ['O-line', /^(LT|LG|C|RG|RT)$/], ['D-line', /^(LE|DLT|NT|DRT|RE|NLT|NRT)$/], ['Edge', /^(LEO|REO|LOLB|ROLB)$/], ['Linebackers', /LB$/], ['Corners', /CB/], ['Safeties', /^(FS|SS)/]];
+function fillPlayers() {
+  const t = $('team').value, GS = TCACHE[t] || [], C = {}; for (const G of GS) for (const P of G.plays) { const off = G.teams[G.codes.indexOf(P.o)] === t; for (const x of off ? P.O : P.D) { const k = (off ? 'O|' : 'D|') + x[0], o = (C[k] = C[k] || { n: 0, p: {}, nm: '' }); o.n++; o.p[x[1]] = (o.p[x[1]] || 0) + 1; if (!o.nm) o.nm = fullnm(G, off ? 'O' : 'D', t, x[0]); } }
+  const gr = PGRP.map(([l]) => [l, []]); for (const [k, o] of Object.entries(C)) { if (o.n < 8) continue; const c = {}; for (const p in o.p) { const g = PGRP.findIndex(([, r]) => r.test(p)); if (g >= 0) c[g] = (c[g] || 0) + o.p[p]; } const g = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if (g) gr[g[0]][1].push([k, o]); }
+  $('plr').innerHTML = gr.filter((g) => g[1].length).map(([l, L]) => `<optgroup label="${l}">${L.sort((a, b) => b[1].n - a[1].n).map(([k, o]) => `<option value="${esc(k)}">${jn(k.slice(2))} ${esc(o.nm || 'Unknown')} (${o.n})</option>`).join('')}</optgroup>`).join(''); if ([...$('plr').options].some((o) => o.value === PLR.key)) $('plr').value = PLR.key; else { PLR.key = $('plr').value; PLR.role = 'all'; }
+}
+const ROLES = [['tgt', 'Targets', (P, n) => P.rp === 'P' && P.tg === n, 'O'], ['ctc', 'Catches', (P, n) => P.rp === 'P' && P.tg === n && P.pr === 'COMPLETE', 'O'], ['car', 'Carries', (P, n) => P.rp === 'R' && P.bc === n && !/KNEEL/.test(P.poa || ''), 'O'], ['thr', 'Dropbacks', (P, n) => P.rp === 'P' && P.qb === n, 'O'], ['rte', 'Routes run', (P, n) => P.rp === 'P' && P.rt && P.rt[n] && !isBlock(P.rt[n]), 'O'], ['pal', 'Pressures allowed', (P, n) => (P.prd || []).some((x) => x[2] === n), 'O'], ['pbk', 'Pass blocks', (P, n) => (P.pb || []).includes(n), 'O'],
+  ['prs', 'Pressures', (P, n) => (P.prd || []).some((x) => x[0] === n), 'D'], ['sck', 'Sacks', (P, n) => P.sk && (P.fc === n || P.tk === n), 'D'], ['tak', 'Tackles', (P, n) => P.tk === n || (P.ta || []).includes(n), 'D'], ['mis', 'Missed tackles', (P, n) => (P.mt || []).includes(n), 'D'], ['cov', 'Targeted in coverage', (P, n) => P.rp === 'P' && P.c1 === n && P.tg, 'D'], ['bz', 'Blitzes', (P, n) => pressOf(P).blitz.some((b) => b.num === n), 'D'], ['dr', 'Drops', (P, n) => pressOf(P).drops.some((b) => b.num === n), 'D'], ['pbu', 'Breakups & picks', (P, n) => P.bu === n || P.it === n, 'D'], ['up', 'Graded up', (P, n, s) => ((P[s].find((x) => x[0] === n) || [])[4] || 0) > 0, ''], ['dn', 'Graded down', (P, n, s) => ((P[s].find((x) => x[0] === n) || [])[4] || 0) < 0, '']];
+function plrPlays() { const [s, n] = [PLR.key[0], PLR.key.slice(2)], t = $('team').value; return (TCACHE[t] || []).flatMap((G) => G.plays.map((P, i) => [P, REF(G.id, i), G]).filter(([P]) => (G.teams[G.codes.indexOf(P.o)] === t) === (s === 'O') && P[s].some((x) => x[0] === n))); }
+function plrHtml() {
+  if (!PLR.key) return ''; const s = PLR.key[0], n = PLR.key.slice(2), X = plrPlays(), G0 = X[0] && X[0][2], nmx = G0 ? fullnm(X.find((x) => fullnm(x[2], s, $('team').value, n))?.[2] || G0, s, $('team').value, n) : '', cnt = ROLES.filter((r) => !r[3] || r[3] === s).map((r) => [r, X.filter(([P]) => r[2](P, n, s))]).filter((x) => x[1].length), g = (k) => (cnt.find((x) => x[0][0] === k) || [0, []])[1], L = [], epa = (Z) => sgn(avgOf(Z, (z) => z[0].epa), 2), yd = (Z) => Math.round(Z.reduce((a, z) => a + (z[0].g || 0), 0)), top = (Z, f, m = 3) => { const T = tally(Z, f), N = T.reduce((a, x) => a + x[1].n, 0); return T.slice(0, m).map(([c, o]) => `${esc(c)} ${pct(o.n / N)}`).join(' · '); };
+  if (g('thr').length > 15) { const Z = g('thr'), A = Z.filter(([P]) => P.tg), c = Z.filter(([P]) => P.pr === 'COMPLETE'), pr = Z.filter(([P]) => P.pres), cl = Z.filter(([P]) => !P.pres); L.push(`${c.length} of ${A.length} on targeted throws, ${yd(c)} yards, ${epa(Z)} EPA a dropback`, `Kept clean ${epa(cl)} EPA, under pressure ${epa(pr)} (${pct(pr.length / Z.length)} of dropbacks)`, `Best concepts by use: ${top(Z.filter(([P]) => passCon(P) !== 'Other routes'), passCon)}`); }
+  if (g('tgt').length) { const Z = g('tgt'), c = g('ctc'); L.push(`${c.length} catches on ${Z.length} targets, ${yd(c)} yards, ${epa(Z)} EPA a target`, `Routes thrown to him: ${top(Z, (P) => (P.rtg ? routeLabel(P.rtg) : ''), 4)}`); if (g('rte').length > 20) { const mn = Z.filter(([P]) => covFam(P) && isMan(P)), zn = Z.filter(([P]) => covFam(P) && !isMan(P)); L.push(`Vs man ${mn.length ? epa(mn) : '—'} EPA (${mn.length}), vs zone ${zn.length ? epa(zn) : '—'} (${zn.length})`); } }
+  if (g('car').length) { const Z = g('car'), yc = Z.filter(([P]) => P.yc != null); L.push(`${Z.length} carries, ${(yd(Z) / Z.length).toFixed(1)} a carry, ${yc.length ? avgOf(yc, (z) => z[0].yc).toFixed(1) : '—'} after contact`, `Most used: ${top(Z, playO)}`); }
+  if (g('pbk').length > 20 && /^(LT|LG|C|RG|RT)$/.test(((X[0] || [])[0]?.O.find((x) => x[0] === n) || [])[1] || '')) { const Z = g('pal'), h = {}; for (const [P] of Z) for (const x of P.prd) if (x[2] === n) { const k = /^O|^BO/.test(x[1]) ? 'outside' : /^I|^BI/.test(x[1]) ? 'inside' : /^B$|^C[LR]|^BB/.test(x[1]) ? 'straight back' : x[1] === 'U' ? 'let through' : 'late cleanup'; h[k] = (h[k] || 0) + 1; } L.push(`${Z.length} pressures allowed on ${g('pbk').length} pass blocks (${pct(Z.length / g('pbk').length)})`, Object.keys(h).length ? `Beaten: ${Object.entries(h).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}` : ''); }
+  if (s === 'D') { const ru = X.filter(([P]) => (P.ru || []).includes(n)); if (g('prs').length || ru.length > 25) { const h = {}; for (const [P] of g('prs')) for (const x of P.prd) if (x[0] === n) { const k = /^O|^BO/.test(x[1]) ? 'outside' : /^I|^BI/.test(x[1]) ? 'inside' : /^B$|^C[LR]|^BB/.test(x[1]) ? 'power' : x[1] === 'U' ? 'unblocked' : 'effort'; h[k] = (h[k] || 0) + 1; } L.push(`${g('prs').length} pressures on ${ru.length} rushes (${pct(g('prs').length / Math.max(1, ru.length))})${Object.keys(h).length ? ': ' + Object.entries(h).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') : ''}`); } if (g('tak').length || g('mis').length) L.push(`${g('tak').length} tackles, ${g('mis').length} missed`); if (g('cov').length) { const Z = g('cov'), c = Z.filter(([P]) => P.pr === 'COMPLETE'); L.push(`Targeted ${Z.length} times: ${c.length} catches, ${yd(c)} yards, ${epa(Z)} EPA`); } }
+  return `<div class="rep" style="max-height:none"><h4>👤 ${jn(n)} ${esc(nmx || 'Unknown')}</h4>${L.filter(Boolean).map((x) => `<p style="margin:4px 0">${x}</p>`).join('')}<div class="chips" style="padding:6px 0 0">${[[['all', 'All snaps'], X]].concat(cnt).map(([r, Z]) => `<button class="chip${PLR.role === r[0] ? ' on' : ''}" data-pr="${r[0]}">${r[1]} ${Z.length}</button>`).join('')}</div></div>`;
+}
+function noFilt() { FILTER = 'all'; drawChips(); for (const id of ['fsit', 'fpers', 'fform', 'fcov', 'fplay']) $(id).value = ''; }
+$('plr').onchange = () => { PLR.key = $('plr').value; PLR.role = 'all'; noFilt(); const m = PLR.key[0]; if (m !== MODE) setMode(m); else { renderList(); if (LIST[0]) selectPlay(LIST[0][1], false); } };
+$('report').addEventListener('click', (e) => { const b = e.target.closest('[data-pr]'); if (!b) return; PLR.role = b.dataset.pr; noFilt(); renderList(); if (LIST[0]) selectPlay(LIST[0][1], true); });
+// ======================================================================== 👀 who's coming? tap the rushers before the snap
+const WHO = { on: false, act: false, done: false, sel: new Set() };
+function startWho() {
+  WHO.act = true; WHO.done = true; WHO.sel.clear(); if (innerWidth <= 820) window.scrollTo({ top: 0, behavior: 'smooth' }); PLAYING = false; setPlayBtn(); if (CAM === 'safety' || CAM === 'qb' || CAM === 'free') setCamMode('all22'); const z = $('quiz'); z.style.display = 'block'; NEED = 40;
+  const ui = () => { z.innerHTML = `<div class="q">👀 Who’s coming? Tap every rusher (${WHO.sel.size} picked)</div><div class="opts"><button data-w="go"${WHO.sel.size ? '' : ' disabled'}>Lock it in</button></div>`; z.querySelector('[data-w]').onclick = endWho; }; WHO.ui = ui; ui();
+}
+function endWho() {
+  WHO.act = false; const P = ST.P, R = new Set(P.ru), N = (n) => { const x = nm(GAME, 'D', ST.defTeam, n); return jn(n) + (x ? ' ' + x : ''); }, hit = [...WHO.sel].filter((n) => R.has(n)), bad = [...WHO.sel].filter((n) => !R.has(n)), miss = [...R].filter((n) => !WHO.sel.has(n)), all = !bad.length && !miss.length, S = LS.get('filmWho', { n: 0, perfect: 0, hit: 0, tot: 0, bz: 0, bzt: 0 }), bz = pressOf(P).blitz.map((b) => b.num);
+  S.n++; S.perfect += all ? 1 : 0; S.hit += hit.length; S.tot += R.size; S.bz += bz.filter((n) => WHO.sel.has(n)).length; S.bzt += bz.length; LS.set('filmWho', S); QUIZ.revealed = true; reveal(); NEED = 40;
+  const z = $('quiz'); z.innerHTML = `<div class="r">${all ? '✅ <b>Every rusher.</b>' : `${hit.length ? `✅ Got ${hit.map(N).join(', ')}. ` : ''}${miss.length ? `❌ Missed ${miss.map(N).join(', ')}. ` : ''}${bad.length ? `🪂 ${bad.map(N).join(', ')} dropped.` : ''}`}<br><span style="color:#8e9ab8">Perfect ${S.perfect} of ${S.n} · rushers ${pct(S.hit / Math.max(1, S.tot))}${S.bzt ? ` · blitzers ${pct(S.bz / S.bzt)}` : ''}</span></div>`;
+  setTimeout(() => { PLAYING = true; setPlayBtn(); }, 1200); setTimeout(() => { if (!WHO.act && !QUIZ.active) z.style.display = 'none'; }, 6500);
+}
+$('whob').onclick = () => { WHO.on = !WHO.on; $('whob').classList.toggle('on', WHO.on); if (WHO.on) { if (QUIZ.on) $('quizb').click(); if (MODE !== 'D') setMode('D'); FILTER = 'P'; drawChips(); PICK = null; renderList(); const L = LIST.filter(([P]) => (P.ru || []).length); if (L.length) selectPlay(L[Math.floor(Math.random() * L.length)][1], true); } else { WHO.act = false; $('quiz').style.display = 'none'; if (CUR) selectPlay(CUR, false); } };
+$('quizb').addEventListener('click', () => { if (WHO.on && QUIZ.on) { WHO.on = WHO.act = false; $('whob').classList.remove('on'); } });
+function tapWho(e) { if (!WHO.act || !ST || !ST.items) return false; const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let b = null, bd = 1e9; for (const it of ST.items) if (it.hit && it.q.side === 'D') { const d = Math.hypot(it.hit[0] - x, it.hit[1] - y); if (d < Math.max(20, it.hit[2] * 1.3) && d < bd) { bd = d; b = it.q; } } if (!b) return false; WHO.sel.has(b.num) ? WHO.sel.delete(b.num) : WHO.sel.add(b.num); WHO.ui(); NEED = 40; return true; }
+// ======================================================================== ✏️ drawing on the field: strokes live in field coordinates, so they stay put when the camera moves, and they're kept with the play
+const INK = { on: false, tool: 'pen', col: '#ffcf4a', cur: null }; const inkAll = () => LS.get('filmInk', {}), inkOf = (r) => inkAll()[r] || [];
+function inkSet(r, L) { const A = inkAll(); if (L.length) A[r] = L; else delete A[r]; const K = Object.keys(A); if (K.length > 80) delete A[K[0]]; LS.set('filmInk', A); INK.c = null; inkBar(); NEED = 40; }
+function groundAt(sx, sy) { const a = (sx - W / 2) / cam.focal, b = (H / 2 - sy) / cam.focal, d = [0, 1, 2].map((i) => cam.f[i] + cam.r[i] * a + cam.u[i] * b); if (d[1] > -0.01) return null; const t = -cam.pos[1] / d[1]; return [clamp(cam.pos[0] + d[0] * t, -5, 125), clamp(cam.pos[2] + d[2] * t, -6, 60)]; }
+function drawInk() {
+  if (CUR == null) return; if (!INK.c || INK.r !== CUR) { INK.c = inkOf(CUR); INK.r = CUR; } const L = INK.cur ? INK.c.concat([INK.cur]) : INK.c; if (!L.length) return; ctx.globalAlpha = 0.95;
+  for (const s of L) { const p = s.p, w = 0.28; if (p.length < 2) continue; if (s.t === 'circle') { const [a, b] = [p[0], p[p.length - 1]], R = Math.max(0.6, dist(a, b)); let q = null; for (let k = 0; k <= 30; k++) { const c = [a[0] + Math.cos(k / 15 * Math.PI) * R, a[1] + Math.sin(k / 15 * Math.PI) * R]; if (q) lineGround(q, c, w, s.c, 0.07); q = c; } continue; }
+    const pts = s.t === 'arrow' && !s.free ? [p[0], p[p.length - 1]] : p; for (let k = 1; k < pts.length; k++) lineGround(pts[k - 1], pts[k], w, s.c, 0.07); if (s.t === 'arrow') { const e = pts[pts.length - 1], d = pts[0], l = dist(e, d) || 1, u = (e[0] - d[0]) / l, v = (e[1] - d[1]) / l, z = 1; polyGround([[e[0] + u * z, e[1] + v * z, 0.07], [e[0] - v * z * 0.65, e[1] + u * z * 0.65, 0.07], [e[0] + v * z * 0.65, e[1] - u * z * 0.65, 0.07]], s.c); } } ctx.globalAlpha = 1;
+}
+function inkBar() { const z = $('inkbar'); z.style.display = INK.on ? 'flex' : 'none'; if (!INK.on) return; z.innerHTML = [['pen', '✏️', 'Freehand'], ['arrow', '↗', 'Arrow'], ['circle', '◯', 'Circle']].map(([k, l, t]) => `<button data-ik="${k}" class="${INK.tool === k ? 'on' : ''}" title="${t}" aria-label="${t}">${l}</button>`).join('') + ['#ffcf4a', '#ff5468', '#4fd6ff', '#ffffff'].map((c) => `<button data-ic="${c}" class="dot${INK.col === c ? ' on' : ''}" style="--c:${c}" aria-label="Color"></button>`).join('') + `<button data-ik="undo" title="Undo">↶</button><button data-ik="clear" title="Clear this play">Clear</button><button data-ik="done">Done</button>`; }
+$('inkb').onclick = () => { INK.on = !INK.on; $('inkb').classList.toggle('on', INK.on); if (INK.on) { PLAYING = false; setPlayBtn(); if (CAM === 'qb' || CAM === 'safety') setCamMode('all22'); } inkBar(); NEED = 40; };
+$('inkbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || CUR == null) return; const k = b.dataset.ik; if (b.dataset.ic) INK.col = b.dataset.ic; else if (k === 'undo') return inkSet(CUR, inkOf(CUR).slice(0, -1)); else if (k === 'clear') return inkSet(CUR, []); else if (k === 'done') return $('inkb').click(); else INK.tool = k; inkBar(); });
+const inkPt = (e) => { const r = cv.getBoundingClientRect(), g = groundAt(e.clientX - r.left, e.clientY - r.top); return g && g.map((v) => Math.round(v * 10) / 10); };
+cv.addEventListener('pointerdown', (e) => { if (tapWho(e)) { e.stopImmediatePropagation(); return; } if (!INK.on || CUR == null) return; e.stopImmediatePropagation(); if (PLAYING) { PLAYING = false; setPlayBtn(); } const p = inkPt(e); if (p) { INK.cur = { t: INK.tool, c: INK.col, p: [p] }; cv.setPointerCapture(e.pointerId); } }, true);
+cv.addEventListener('pointermove', (e) => { if (!INK.cur) return; e.stopImmediatePropagation(); const p = inkPt(e), L = INK.cur.p; if (p && dist(p, L[L.length - 1]) > 0.35) { if (INK.cur.t === 'pen') L.push(p); else L[1] = p; NEED = 40; } }, true);
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { if (!INK.cur) return; const s = INK.cur; INK.cur = null; if (s.p.length > 1) inkSet(CUR, inkOf(CUR).concat([s])); NEED = 40; }, true);
+
+window.FILM = { PLR, WHO, INK, findTells, tellsFor, passCon, callO, openSheet, get PICK() { return PICK; }, groundAt, get draws() { return DRAWS; }, get games() { return Object.keys(CACHE).length; }, showBanner,  LIVE,  enterRoom, TEST, get ROOM() { return ROOM; }, get CUR() { return CUR; }, get POSF() { return POSF; },  selectPlay, setCamMode, covFam, QUIZ, get SNAP() { return SNAP; }, get LIST() { return LIST; }, get ST() { return ST; }, get T() { return T; }, set T(v) { T = v; }, set PLAYING(v) { PLAYING = v; }, get MODE() { return MODE; }, get CAM() { return CAM; }, set follow(v) { follow = v; } };
 }
 </script></body></html>
