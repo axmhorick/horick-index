@@ -7,6 +7,7 @@ colors = {r['team']: r['color'] for r in D['colors'] if r.get('color')}
 salt = re.search(r'const S="([^"]*)"', open('/home/claude/horick-index/private/index.html').read()).group(1)
 t = open('film_tpl.html', encoding='utf-8').read()
 t = t.replace('__INDEX__', json.dumps(idx, separators=(',', ':'), ensure_ascii=False)).replace('__ROUTES__', json.dumps(routes, separators=(',', ':')))
+import subprocess; subprocess.run(['node', 'natl.js'], check=True, stdout=subprocess.DEVNULL); t = t.replace('__NATL__', open('out/natl.json').read())
 nxt = {}
 try:
     rows = sorted([r for r in csv.DictReader(open('/home/claude/inj22/picks.csv')) if not (r.get('result') or '').strip()], key=lambda r: (r.get('date') or '', r.get('kickoff') or ''))
