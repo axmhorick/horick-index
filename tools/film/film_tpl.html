@@ -707,13 +707,14 @@ function playerSprites(st, fr, t) {
   }
   return items;
 }
+const PS = PHONE ? 1.65 : 1.4;   // players drawn a little bigger than life, so they read from the high camera
 function drawPlayer(it, st, t) {
   const { q, x, y } = it, off = q.side === 'O';
-  const base = proj(x, 0, y), top = proj(x, 2.0, y); if (!base || !top) return;
-  const r = Math.max(1.2, 0.4 * cam.focal / base[2]), hgt = base[1] - top[1];
+  const base = proj(x, 0, y), top = proj(x, 2.0 * PS, y); if (!base || !top) return;
+  const r = Math.max(1.2, 0.4 * PS * cam.focal / base[2]), hgt = base[1] - top[1];
   const tc = off ? colorOf(st.offTeam) : colorOf(st.defTeam);
   const jersey = off ? tc : '#f2f4f8', trim = off ? '#ffffff' : tc, pants = off ? '#e9eaee' : mix(tc, '#222', 0.15), helm = off ? mix(tc, '#000', 0.12) : tc;
-  const P = (h) => proj(x, h, y);
+  const P = (h) => proj(x, h * PS, y);
   // facing: where he is moving, else downfield for the offense / toward the ball for the defense
   let hx = it.vx || 0, hy = it.vy || 0; const sp = Math.hypot(hx, hy);
   if (sp < 0.02) { hx = off ? 1 : -1; hy = 0; } else { hx /= sp; hy /= sp; }
@@ -780,16 +781,12 @@ function drawBall(st, t, fr) {
 // ======================================================================== cameras
 let CAM = 'off', ZM = 1; // the film view, from behind the offense ('off') or behind the defense ('def')
 let follow = null;
-function frameOf(st) { // frame the play: everyone at the snap plus where the ball goes, never wider than the field
-  if (st.fr0) return st.fr0; const f0 = Math.min(st.frames.length - 1, Math.round(st.snap / DT)), fe = Math.min(st.frames.length - 1, Math.round(st.tEnd / DT)); let a = 99, b = -99; for (let i = 0; i < st.pl.length; i++) { const y = st.frames[f0][i * 2 + 1]; a = Math.min(a, y); b = Math.max(b, y); } for (let f = f0; f <= fe; f += 4) { const y = st.ballAt(f * DT, st.frames[f])[1]; a = Math.min(a, y); b = Math.max(b, y); }
-  const w = Math.max(30, b - a + 7); return (st.fr0 = [lerp((a + b) / 2, 26.67, 0.15), clamp(53 / w, 1, 1.55)]);
-}
 function updateCam(st, t, fr) {
   const b = st.ballAt(t, fr); if (!follow) follow = [b[0], b[1]]; const k = PHONE ? 0.22 : 0.12; follow[0] = lerp(follow[0], b[0], k); follow[1] = lerp(follow[1], b[1], k);
   cam.focal = Math.min(W, H * 1.6) * 0.9;
-  const df = CAM === 'def', fx = df ? clamp(Math.max(st.los, follow[0]), 10, 112) : clamp(Math.max(st.los, follow[0] - 6), 0, 110), z = clamp((ZM - 1) / 1.6, 0, 1), [mid, fit] = frameOf(st), ly = lerp(mid, follow[1], z);   // zooming in slides the picture onto the ball
-  if (df) setCam([fx + 40, 28, lerp(26.67, ly, 0.7)], [lerp(fx + 1, follow[0] + 2, z), 0, ly]); else setCam([fx - 33, 27, lerp(26.67, ly, 0.7)], [lerp(fx + 7, follow[0] + 3, z), 0, ly]);
-  cam.focal = (PHONE ? Math.min(W * (df ? 0.88 : 0.93), H * 1.5) : Math.min(W * 0.78, H * 1.5) * (df ? 1.08 : 1)) * fit * ZM;
+  const df = CAM === 'def', z = clamp((ZM - 1) / 1.6, 0, 1), ly = lerp(26.67, follow[1], z), fx = df ? clamp(Math.max(st.los, follow[0]), 10, 112) : clamp(Math.max(st.los, follow[0] - 6), 4, 112), dn = df ? clamp(Math.max(...st.pl.filter((q) => q.side === 'D').map((q) => q.p0[0])) - st.los + 2, 9, 24) : Math.min(...st.pl.map((q) => q.p0[0])) - st.los - 3;   // dn: the nearest grass that matters (the deep safety, or the backfield)
+  if (df) setCam([fx + 58, 40, lerp(26.67, ly, 0.7)], [lerp(fx - 4, follow[0] + 2, z), 0, ly]); else setCam([fx - 48, 40, lerp(26.67, ly, 0.7)], [lerp(fx + 14, follow[0] + 3, z), 0, ly]);
+  { const c = [fx + dn - cam.pos[0], -cam.pos[1], 0], depth = c[0] * cam.f[0] + c[1] * cam.f[1]; cam.focal = Math.min(W * 0.485 / 26.67 * depth, H * 2.4) * ZM; }   // both sidelines fit at that distance
 }
 // ======================================================================== state + loop
 let ST = null, T = 0, PLAYING = false, SPEED = 1, LAST = 0, CUR = null;
