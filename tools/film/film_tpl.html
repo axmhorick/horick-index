@@ -31,16 +31,17 @@ select:focus, input:focus { outline:none; border-color:var(--neon); }
 .tag { display:inline-block; font:700 9.5px/1 Inter; padding:2px 5px; border-radius:5px; margin-right:4px; vertical-align:1px; }
 .tag.td { background:#ffcf4a; color:#111; } .tag.to { background:var(--bad); color:#fff; } .tag.big { background:#3ee0ff; color:#061018; }
 .main { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; }
-.stage { position:relative; flex:1; min-height:0; }
+.stage { position:relative; flex:1; min-height:0; display:flex; flex-direction:column; background:#070b16; }
+.cvw { position:relative; flex:1; min-height:0; overflow:hidden; }
 canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:pan-y; }
-.hud { position:absolute; left:12px; top:10px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; pointer-events:none; }
-.sit { background:rgba(5,8,16,.72); border:1px solid var(--line); border-radius:12px; padding:8px 11px; backdrop-filter:blur(6px); max-width:min(620px, 70%); }
+.hud { flex:none; height:52px; padding:7px 12px; box-sizing:border-box; display:flex; justify-content:space-between; align-items:center; gap:10px; overflow:hidden; border-bottom:1px solid var(--line); }
+.sit { min-width:0; } .sit b, .sit .k { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sit b { font:700 15px/1.2 Oswald, sans-serif; letter-spacing:.04em; text-transform:uppercase; }
 .sit .k { color:var(--mut); font-size:12px; margin-top:2px; }
-.cams { display:flex; gap:4px; pointer-events:auto; align-self:flex-start; flex-wrap:wrap; justify-content:flex-end; }
+.cams { display:flex; gap:4px; flex:none; }
 .cams button { font:600 11.5px/1 Inter; padding:7px 9px; border-radius:9px; border:1px solid var(--line); background:rgba(5,8,16,.75); color:#cfe0ff; cursor:pointer; }
 .cams button.on { border-color:var(--neon); color:#fff; box-shadow:0 0 10px rgba(62,224,255,.35); }
-.quiz { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); background:rgba(5,8,16,.86); border:1px solid var(--gold); color:#fff; border-radius:12px; padding:9px 13px; font-weight:600; display:none; text-align:center; max-width:90%; }
+.quiz { flex:none; margin:6px 12px; min-height:88px; box-sizing:border-box; background:#0b1222; border:1px solid var(--gold); color:#fff; border-radius:12px; padding:9px 13px; font-weight:600; display:none; text-align:center; }
 .bar { display:flex; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid var(--line); background:rgba(8,12,22,.95); flex-wrap:wrap; }
 .bar .btn { cursor:pointer; padding:7px 11px; }
 .bar .btn.on { border-color:var(--gold); color:var(--gold); }
@@ -101,29 +102,32 @@ canvas { position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .modal textarea { font:inherit; color:var(--fg); background:rgba(8,12,22,.9); border:1px solid rgba(130,160,230,.28); border-radius:9px; padding:7px 9px; min-height:70px; }
 .ptag { color:#3ee0ff; font-weight:700; }
 /*VIS*/
-.inkbar { position:absolute; left:50%; transform:translateX(-50%); top:64px; display:none; gap:4px; align-items:center; background:rgba(6,11,24,.92); border:1px solid var(--line); border-radius:12px; padding:5px; z-index:3; max-width:96%; } .inkbar button { min-width:36px; height:36px; border:0; border-radius:8px; background:transparent; color:#e8edf8; font:600 13px/1 Inter, sans-serif; cursor:pointer; padding:0 8px; } .inkbar button.on { background:rgba(62,224,255,.22); } .inkbar .dot { min-width:26px; width:26px; height:26px; padding:0; border-radius:50%; background:var(--c); border:2px solid transparent; } .inkbar .dot.on { border-color:#3ee0ff; background:var(--c); }
+.inkbar { flex:none; display:none; gap:4px; align-items:center; justify-content:center; flex-wrap:wrap; padding:5px 8px; border-bottom:1px solid var(--line); } .inkbar button { min-width:36px; height:36px; border:0; border-radius:8px; background:transparent; color:#e8edf8; font:600 13px/1 Inter, sans-serif; cursor:pointer; padding:0 8px; } .inkbar button.on { background:rgba(62,224,255,.22); } .inkbar .dot { min-width:26px; width:26px; height:26px; padding:0; border-radius:50%; background:var(--c); border:2px solid transparent; } .inkbar .dot.on { border-color:#3ee0ff; background:var(--c); }
 .lsort { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:7px 10px; font-size:12px; color:#b6c1d9; } .lsort .seg button { padding:7px 9px; font-size:11.5px; white-space:nowrap; } .lsort span button { background:none; border:1px solid var(--line); border-radius:6px; color:#fff; padding:3px 7px; cursor:pointer; } .lbest { margin-top:9px; padding-top:8px; border-top:1px solid rgba(130,160,230,.2); } .lbest > b { color:#ffd76a; }
 .qx { display:flex; gap:7px; justify-content:center; margin-top:8px; } .qx button { font:600 12px/1 Inter, sans-serif; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:transparent; color:#b6c1d9; cursor:pointer; } .qx button[data-qx=next] { border-color:var(--gold); color:var(--gold); }
+.steps { display:flex; gap:5px; } #stepb, #stepf { min-width:36px; font-size:17px; line-height:1; } #atend { max-width:150px; }
+@media (min-width: 821px) { .info { height:152px; max-height:152px; box-sizing:border-box; align-content:start; } }   /* fixed, so the field never changes size mid-play */
+@media (max-width: 820px) { .bar .tm { display:none; } .bar > .btn { min-width:38px; } .steps { order:9; } #speed { width:64px; } #atend { flex:1; min-width:104px; max-width:none; } .foot { height:112px; } .stage { height:64vh; min-height:450px; } .frow { height:27px; } .rban small { display:none; } .rban { font-size:11.5px !important; letter-spacing:0; padding:6px 7px !important; } #scrub { flex:1 1 120px !important; } }
 .tl { border:1px solid rgba(255,207,74,.35); border-radius:9px; margin:6px 0; padding:7px 8px; background:rgba(255,207,74,.05); } .tl summary { cursor:pointer; font:600 12.5px/1.2 Oswald, sans-serif; letter-spacing:.06em; text-transform:uppercase; color:#ffd76a; } .tl .tb { border-top:1px dotted rgba(130,160,230,.2); border-radius:0; } .tl .tb strong { color:#7ff0b4; }
 #msheet { position:fixed; inset:0; z-index:50; overflow:auto; background:#070b16; color:#dfe6f5; font:400 14px/1.45 Inter, sans-serif; } .ms { max-width:980px; margin:0 auto; padding:18px; } .mst { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; } .ms .btn { cursor:pointer; padding:10px 13px; } .ms h1 { font:700 26px/1.1 Oswald, sans-serif; margin:0; color:#fff; } .ms h2 { font:600 19px/1.2 Oswald, sans-serif; color:#ffd76a; margin:22px 0 4px; } .ms h3 { font:600 14px/1.2 Oswald, sans-serif; letter-spacing:.04em; color:#9fe9ff; margin:14px 0 4px; } .ms table { width:100%; border-collapse:collapse; } .ms td, .ms th { text-align:left; padding:5px 7px; border-bottom:1px solid rgba(130,160,230,.18); font-size:13px; } .ms th { color:#93a0bd; font-weight:600; font-size:12px; } .ms .two { display:grid; grid-template-columns:1fr 1fr; gap:18px; } .ms ul { margin:4px 0; padding-left:18px; } .ms li { margin:3px 0; }
-@media (max-width: 820px) { .ms { padding:12px; } .ms .two { grid-template-columns:1fr; gap:0; } .ms td, .ms th { padding:5px 4px; font-size:12px; } .inkbar { top:auto; bottom:44px; } }
+@media (max-width: 820px) { .ms { padding:12px; } .ms .two { grid-template-columns:1fr; gap:0; } .ms td, .ms th { padding:5px 4px; font-size:12px; } .inkbar button { min-width:33px; padding:0 6px; } }
 @media print { body.sheeton > *:not(#msheet) { display:none !important; } html, body.sheeton { height:auto !important; overflow:visible !important; background:#fff !important; } #msheet { position:static; background:#fff; color:#111; font-size:10.5pt; } .ms { max-width:none; padding:0; } .ms h1, .ms h2, .ms h3 { color:#111; } .ms th { color:#444; } .ms .btn { display:none; } .ms td, .ms th { border-color:#bbb; font-size:9pt; padding:3px 5px; } .ms .pos, .ms .neg { color:#111; } .ms section { break-inside:auto; } .ms tr, .ms li { break-inside:avoid; } .ms h2, .ms h3 { break-after:avoid; } .ms .two { grid-template-columns:1fr 1fr; } }
-.rcap { position:absolute; left:12px; bottom:50px; display:flex; flex-direction:column; align-items:flex-start; gap:4px; max-width:min(440px, 88%); pointer-events:none; } .rcap span { background:rgba(6,11,24,.84); color:#eef2ff; font:600 12.5px/1.3 Inter, sans-serif; padding:4px 9px; border-radius:6px; border-left:4px solid var(--c); } .quiz[style*="block"] ~ .rcap { display:none; }
-@media (max-width: 820px) { .rcap { left:6px; bottom:36px; } .rcap span { font-size:11px; padding:3px 7px; } }
-.bug { position:absolute; left:12px; bottom:12px; display:flex; align-items:stretch; border-radius:8px; overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,.45); font:700 13px/1 Oswald, Inter, sans-serif; letter-spacing:.04em; pointer-events:none; }
+.foot { flex:none; height:84px; box-sizing:border-box; padding:7px 12px; display:flex; flex-direction:column; gap:6px; overflow:hidden; border-top:1px solid var(--line); } .frow { display:flex; align-items:center; gap:10px; height:30px; }
+.rcap { display:flex; flex-wrap:wrap; gap:4px 6px; overflow:hidden; } .rcap span { background:rgba(130,160,230,.1); color:#eef2ff; font:600 12px/1.25 Inter, sans-serif; padding:4px 8px; border-radius:6px; border-left:4px solid var(--c); }
+.bug { flex:none; display:flex; align-items:stretch; border-radius:8px; overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,.45); font:700 13px/1 Oswald, Inter, sans-serif; letter-spacing:.04em; pointer-events:none; }
 .bug > span { display:flex; align-items:center; padding:7px 10px; }
 .bug .tm1, .bug .tm2 { color:#fff; min-width:54px; justify-content:center; text-shadow:0 1px 2px rgba(0,0,0,.5); }
 .bug .mid { background:#0b1222; color:#eef2ff; gap:8px; }
 .bug .dd { background:#ffcf4a; color:#111; }
-.rban { position:absolute; left:50%; top:42%; transform:translate(-50%,-50%) scale(.6); opacity:0; pointer-events:none; padding:10px 26px; border-radius:10px; font:700 clamp(22px,4vw,44px)/1 Oswald, sans-serif; letter-spacing:.08em; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.6); box-shadow:0 10px 40px rgba(0,0,0,.5); transition:transform .35s cubic-bezier(.2,1.6,.4,1), opacity .25s; }
-.rban.on { transform:translate(-50%,-50%) scale(1); opacity:1; }
-.rban small { display:block; font:600 13px/1.3 Inter, sans-serif; letter-spacing:0; margin-top:4px; opacity:.9; text-align:center; }
+.rban { opacity:0; transform:translateX(-8px); transition:opacity .2s, transform .2s; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:6px 12px; border-radius:8px; font:700 17px/1 Oswald, sans-serif; letter-spacing:.05em; color:#fff; }
+.rban.on { transform:none; opacity:1; }
+.rban small { font:600 12px/1 Inter, sans-serif; letter-spacing:0; margin-left:9px; opacity:.92; }
 .bar .tools { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; padding-left:8px; border-left:1px solid var(--line); }
 #fdet { padding:0 0 4px; } #fdet > summary { cursor:pointer; list-style:none; padding:2px 14px 6px; color:var(--mut); font:600 11.5px/1 Inter, sans-serif; letter-spacing:.06em; text-transform:uppercase; }
 #fdet > summary::-webkit-details-marker { display:none; } #fdet > summary::before { content:'▸ '; } #fdet[open] > summary::before { content:'▾ '; }
 #fdet > summary b { color:#ffd76a; }
 @media (max-width: 820px) {
-  .bug { left:6px; bottom:6px; font-size:11px; } .bug > span { padding:5px 7px; } .bug .tm1, .bug .tm2 { min-width:40px; }
+  .bug { font-size:11px; } .bug > span { padding:5px 7px; } .bug .tm1, .bug .tm2 { min-width:40px; }
   .bar .tools { margin-left:0; padding-left:0; border-left:0; flex-basis:100%; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
   .bar .tools .btn { flex:none; }
 }
@@ -131,23 +135,22 @@ canvas { position:absolute; inset:0; width:100%; height:100%; display:block; tou
   html, body { height:auto; }
   .app { display:flex; flex-direction:column; height:auto; }
   .main { order:-1; }
-  .stage { flex:none; height:50vh; min-height:300px; }
+  .stage { flex:none; height:62vh; min-height:430px; } .foot { height:88px; padding:6px 8px; } .rcap span { font-size:10.5px; padding:3px 6px; } .rban { font-size:13px; padding:6px 8px; } .rban small { font-size:10.5px; margin-left:6px; }
   .side { max-height:none; border-right:0; border-top:1px solid var(--line); }
   .plays { overflow:visible; }
   .toggle-side { display:none; }
   .info { grid-template-columns:1fr; max-height:none; }
-  .hud { left:6px; right:6px; top:6px; }
-  .sit { max-width:66%; padding:5px 8px; border-radius:9px; }
+  .hud { height:66px; padding:4px 8px; gap:8px; } .sit b { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; } .cams button { padding:7px 8px !important; }
   .sit b { font-size:12px; } .sit .k { font-size:10.5px; }
-  .cams { flex-direction:column; gap:3px; }
+  .cams { flex-direction:column; gap:4px; }
   .cams button { padding:7px 8px; } .cams button span { font-size:11px; }
   .bar { gap:5px; padding:6px 8px; } .bar .btn, .bar select { padding:6px 8px; }
   #scrub { order:10; flex-basis:100%; }
-  .quiz { bottom:6px; padding:6px 8px; width:96%; max-width:96%; }
+  .quiz { padding:6px 8px; margin:5px 6px; }
   .quiz .q { font-size:12px; } .quiz .opts { gap:4px; margin-top:5px; } .quiz .opts button { padding:6px 7px; font-size:11.5px; } .quiz .r { font-size:12px; }
 }
 /*PERF*/
-.quiz[style*="block"] ~ .bug { display:none; }  /* never cover an answer */
+.quiz[style*="block"] ~ .foot { display:none; }
 .quiz { z-index:6; }
 body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list shows run or pass */
 .moreb { display:block; margin:10px auto 16px; }
@@ -177,24 +180,24 @@ body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list sho
   </aside>
   <section class="main">
     <div class="stage" id="stage">
-      <canvas id="cv"></canvas>
       <div class="hud">
         <div class="sit" id="sit"><b>Loading…</b></div>
         <div class="cams" id="cams"></div>
       </div>
-      <div class="quiz" id="quiz"></div>
       <div class="inkbar" id="inkbar"></div>
-      <div class="rcap" id="rcap"></div>
-      <div class="bug" id="bug"></div>
-      <div class="rban" id="rban"></div>
+      <div class="cvw" id="cvw"><canvas id="cv"></canvas></div>
+      <div class="quiz" id="quiz"></div>
+      <div class="foot"><div class="frow"><div class="bug" id="bug"></div><div class="rban" id="rban"></div></div><div class="rcap" id="rcap"></div></div>
     </div>
     <div class="bar">
       <button class="btn" id="prev" title="Previous play (←)">⏮</button>
       <button class="btn" id="play" title="Play / pause (space)">▶</button>
       <button class="btn" id="next" title="Next play (→)">⏭</button>
+      <span class="steps"><button class="btn" id="snapb" title="Replay from the snap (R)">↺ Snap</button><button class="btn" id="stepb" title="Step back a tenth of a second (,)" aria-label="Step back">‹</button><button class="btn" id="stepf" title="Step forward a tenth of a second (.)" aria-label="Step forward">›</button></span>
       <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Scrub through the play">
       <span class="tm" id="tm">0.0s</span>
       <select id="speed" aria-label="Speed"><option value="0.35">0.35×</option><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select>
+      <select id="atend" aria-label="When the clip ends" title="When the clip ends"><option value="stop">⏹ Stop at end</option><option value="loop">🔁 Loop clip</option><option value="next">⏭ Next clip</option></select>
       <div class="tools">
       <button class="btn on" id="rushb" title="Rush overlay: blitzers red, stunts purple, linemen orange, droppers blue">⚡ Rush</button>
       <button class="btn" id="trails" title="Show routes and paths">Routes</button>
@@ -205,6 +208,7 @@ body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list sho
       <button class="btn" id="quizb" title="Guess the throw: the play freezes when the QB lets it go; tap the receiver you think he's throwing to">🎯 Guess the throw</button>
       <button class="btn" id="whob" title="The play freezes before the snap: tap every defender you think will rush">👀 Who’s coming?</button>
       <button class="btn" id="inkb" title="Draw on the field. Your drawing is kept with the play.">✏️ Draw</button>
+      <button class="btn" id="inkx" style="display:none" title="Remove the drawing from this play">🧽 Clear drawing</button>
       </div>
     </div>
     <div class="info" id="info"></div>
@@ -560,6 +564,7 @@ let W = 0, H = 0, DPR = 1;
 const PHONE = Math.min(screen.width, innerWidth) <= 820;
 function resize() { const d = Math.min(PHONE ? 1.5 : 2, window.devicePixelRatio || 1), r = cv.getBoundingClientRect(); if (d === DPR && Math.abs(r.width - W) < 1 && Math.abs(r.height - H) < 1 && W) return; DPR = d; W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 window.addEventListener('resize', () => { resize(); draw(); });
+if (window.ResizeObserver) new ResizeObserver(() => { resize(); NEED = 40; if (ST) draw(); }).observe(document.getElementById('cvw'));   // the field takes whatever room the panels leave
 const cam = { pos: [0, 0, 0], f: [1, 0, 0], r: [0, 0, 1], u: [0, 1, 0], focal: 600, near: 0.3 };
 function setCam(pos, look) {   // world as [x, height, y]
   const f = norm(sub(look, pos)), up = [0, 1, 0]; let r = norm(cross(f, up)); const u = cross(r, f);
@@ -787,7 +792,10 @@ function updateCam(st, t, fr) {
   cam.focal = Math.min(W, H * 1.6) * 0.9;
   const df = CAM === 'def', z = clamp((ZM - 1) / 1.6, 0, 1), ly = lerp(26.67, follow[1], z), fx = df ? clamp(Math.max(st.los, follow[0]), 10, 112) : clamp(Math.max(st.los, follow[0] - 6), 4, 112), dn = df ? clamp(Math.max(...st.pl.filter((q) => q.side === 'D').map((q) => q.p0[0])) - st.los + 2, 9, 24) : Math.min(...st.pl.map((q) => q.p0[0])) - st.los - 3;   // dn: the nearest grass that matters (the deep safety, or the backfield)
   if (df) setCam([fx + 58, 40, lerp(26.67, ly, 0.7)], [lerp(fx - 4, follow[0] + 2, z), 0, ly]); else setCam([fx - 48, 40, lerp(26.67, ly, 0.7)], [lerp(fx + 14, follow[0] + 3, z), 0, ly]);
-  { const c = [fx + dn - cam.pos[0], -cam.pos[1], 0], depth = c[0] * cam.f[0] + c[1] * cam.f[1]; cam.focal = Math.min(W * 0.485 / 26.67 * depth, H * 2.4) * ZM; }   // both sidelines fit at that distance
+  { // tilt and lens: both sidelines fit at the nearest grass that matters, that grass sits near the bottom, and the far end zone fits at the top whenever there's room
+    const X = cam.pos[0], h = cam.pos[1], sg = df ? -1 : 1, near = Math.atan2(h, Math.abs(fx + dn - X)), far = Math.atan2(h, Math.abs((df ? 0 : 120) - X)), base = Math.atan2(h, Math.abs(cam.pos[0] + cam.f[0] / -cam.f[1] * h - X)); let a = base, F = 1;
+    for (let k = 0; k < 5; k++) { F = Math.min(W * 0.485 / 26.67 * Math.hypot(h, fx + dn - X) * Math.cos(near - a), H * 2.4); const v = Math.atan(0.43 * H / F), lo = near - v, hi = far + v; a = hi > lo ? (lo + hi) / 2 : lo; }
+    a = lerp(a, base, z); setCam(cam.pos, [X + sg * h / Math.tan(a), 0, cam.pos[2] + (ly - cam.pos[2])]); cam.focal = F * ZM; }
 }
 // ======================================================================== state + loop
 let ST = null, T = 0, PLAYING = false, SPEED = 1, LAST = 0, CUR = null;
@@ -823,7 +831,7 @@ function loop(ts) {
     else if (WHO.on && !TEST.on && MODE === 'D' && ST.isPass && (ST.P.ru || []).length && !WHO.done && T >= SNAP - 0.05) { T = SNAP - 0.05; startWho(); }
     else if (QUIZ.on && !QUIZ.pos && MODE === 'D' && !QUIZ.done && T >= SNAP - 0.05) { T = SNAP - 0.05; startDQuiz(); }
     else if (QUIZ.on && !QUIZ.pos && !TEST.on && MODE === 'O' && ST.isPass && ST.tThrow && ST.target && !QUIZ.done && T >= ST.tThrow - 0.05) { T = ST.tThrow - 0.05; startQuiz(); }
-    if (T >= ST.T) { T = ST.T; PLAYING = false; setPlayBtn(); if (TEST.on && TEST.asked) setTimeout(nextTend, 1400); else if (AUTO) setTimeout(() => nextPlay(1), 900); }
+    if (T >= ST.T) { T = ST.T; PLAYING = false; setPlayBtn(); if (TEST.on && TEST.asked) setTimeout(nextTend, 1400); else clipEnd(); }
   }
   if (ST && CUR != null && NOSPOIL && T >= (ST.tEnd || ST.T) - 0.05 && !(QUIZ.on && !QUIZ.done)) watched();
   LAST = ts; requestAnimationFrame(loop);
@@ -837,7 +845,12 @@ let NEED = 40, DKEY = '', DST = null, DREW = 0, DRAWS = 0, ONSCREEN = true;   //
 if (window.IntersectionObserver) new IntersectionObserver((e) => { ONSCREEN = e[e.length - 1].isIntersecting; NEED = 40; }).observe(document.getElementById('stage'));
 document.addEventListener('visibilitychange', () => { NEED = 40; LAST = 0; });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { NEED = 40; });
-let AUTO = false;
+let AUTO = false, ENDM = 'stop', ENDT = 0;   // ENDM: what a clip does when it finishes
+function setEnd(m, keep) { ENDM = m; AUTO = m === 'next'; document.getElementById('atend').value = m; if (keep) { try { localStorage.setItem('filmEnd', m); } catch (e) {} } }
+function fromSnap() { if (!ST) return; T = Math.max(0, SNAP - 0.9); PLAYING = true; setPlayBtn(); }
+function clipEnd() { // a loop starts just before the snap, so you don't sit through the motion again
+  if (ENDM === 'stop' || TEST.on) return; const r = CUR, q = document.getElementById('quiz'); clearTimeout(ENDT); ENDT = setTimeout(() => { if (CUR !== r || PLAYING || T < ST.T) return; if (WHO.act || QUIZ.active || ((QUIZ.on || WHO.on) && q.style.display === 'block')) return; if (ENDM === 'loop') fromSnap(); else if (ENDM === 'next') { nextPlay(1); if (CUR === r) alertQ('That’s the last clip in this list.'); } }, ENDM === 'loop' ? 700 : 1100);
+}
 function setPlayBtn() { document.getElementById('play').textContent = PLAYING ? '⏸' : '▶'; }
 function startQuiz() {
   PLAYING = false; setPlayBtn(); QUIZ.active = true;
@@ -1021,6 +1034,7 @@ function selectPlay(ref, autoplay) {
   PLAYING = !!autoplay; setPlayBtn(); hideForQuiz();
 }
 function afterSelect() {
+  inkBtn(); if (INK.on) inkBar();
   if (!ST) return; const P = ST.P; ST.qAt = POSF ? qAtFor(POSF, P, ST) : null;
   const pn = POSF ? posNote(POSF, P) : '', cl = clipOf(CUR);
   if ((pn || (cl && cl.n)) && !hidden()) { const add = `${cl && cl.n ? `<div class="note" style="color:#ffd76a">📝 ${esc(cl.n)}</div>` : ''}${pn ? `<div class="note"><span class="ptag">${POSL[POSF]} focus:</span> ${pn}</div>` : ''}`; if (!spoilHidden()) $('info').insertAdjacentHTML('beforeend', add); if (ST.full) ST.full[1] += add; }
@@ -1049,7 +1063,7 @@ function hideForQuiz() {
   $('info').innerHTML = `<div><h3>🧠 ${TEST.on ? 'Tendency test' : WHO.on ? 'Who’s coming?' : 'Read the D'}</h3><div class="desc">${TEST.on ? 'The play freezes just before the snap. Make your call from the look, and the full breakdown shows up after you answer.' : ''}</div><div class="desc"${WHO.on ? '' : ' hidden'}>The play freezes just before the snap. Tap every defender you think will rush, then lock it in.</div><div class="desc"${TEST.on || WHO.on ? ' hidden' : ''}>The play freezes at the snap. Call the coverage, the rush and the shell (or, on runs, where it's going). The full breakdown shows up once you've answered.</div></div>`;
 }
 function reveal() { QUIZ.revealed = true; if (ST && ST.full) { $('sit').innerHTML = ST.full[0]; $('info').innerHTML = ST.full[1]; hideSpoil(); } }
-function nextPlay(d) { if (!LIST.length) return; const k = LIST.findIndex(([, r]) => r === CUR); const n = LIST[clamp(k + d, 0, LIST.length - 1)]; if (n && n[1] !== CUR) selectPlay(n[1], true); else AUTO = false; }
+function nextPlay(d) { if (!LIST.length) return; const k = LIST.findIndex(([, r]) => r === CUR); const n = LIST[clamp(k + d, 0, LIST.length - 1)]; if (n && n[1] !== CUR) selectPlay(n[1], true); }
 async function openGame(id, playIdx) {
   $('sit').innerHTML = '<b>Loading game…</b>';
   GAME = await loadGame(id); if (Object.keys(CACHE).length > 30) prune(); renderList();
@@ -1061,6 +1075,8 @@ $('team').onchange = () => { fillGames($('team').value); if (ROOM === 'game') op
 $('shellb').onclick = (e) => { SHOW_SHELL = !SHOW_SHELL; e.target.classList.toggle('on', SHOW_SHELL); };
 $('game').onchange = () => openGame($('game').value);
 $('play').onclick = () => { if (!ST) return; if (T >= ST.T) { T = 0; QUIZ.done = false; } PLAYING = !PLAYING; setPlayBtn(); };
+$('atend').onchange = (e) => { setEnd(e.target.value, true); if (ENDM !== 'stop' && ST && T >= ST.T && !PLAYING) clipEnd(); }; { let m = 'stop'; try { m = localStorage.getItem('filmEnd') || 'stop'; } catch (e) {} setEnd(m); }
+$('snapb').onclick = fromSnap; const stepBy = (d) => { if (!ST) return; PLAYING = false; setPlayBtn(); T = clamp(T + d, 0, ST.T); NEED = 40; }; $('stepb').onclick = () => stepBy(-0.1); $('stepf').onclick = () => stepBy(0.1);
 $('prev').onclick = () => nextPlay(-1); $('next').onclick = () => nextPlay(1);
 $('scrub').oninput = (e) => { if (!ST) return; PLAYING = false; setPlayBtn(); T = e.target.value / 1000 * ST.T; };
 $('speed').onchange = (e) => { SPEED = +e.target.value; };
@@ -1073,7 +1089,7 @@ $('tside').onclick = () => { $('side').classList.toggle('min'); $('tside').textC
 const CAMS = [['off', '⚔️ Offense view'], ['def', '🛡 Defense view']];
 $('cams').innerHTML = CAMS.map(([k, l]) => { const [ic, ...rest] = l.split(' '); return `<button data-c="${k}" class="${k === CAM ? 'on' : ''}" title="${rest.join(' ')}">${ic}<span> ${rest.join(' ')}</span></button>`; }).join('');
 $('cams').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; CAM = b.dataset.c; [...$('cams').children].forEach((c) => c.classList.toggle('on', c === b)); };
-document.addEventListener('keydown', (e) => { if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return; if (e.key === ' ') { e.preventDefault(); $('play').click(); } else if (e.key === 'ArrowRight') nextPlay(1); else if (e.key === 'ArrowLeft') nextPlay(-1); });
+document.addEventListener('keydown', (e) => { if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return; if (e.key === ' ') { e.preventDefault(); $('play').click(); } else if (e.key === 'ArrowRight') nextPlay(1); else if (e.key === 'ArrowLeft') nextPlay(-1); else if (e.key === ',') stepBy(-0.1); else if (e.key === '.') stepBy(0.1); else if (e.key === 'r' || e.key === 'R') fromSnap(); else if (e.key === 'l' || e.key === 'L') setEnd(ENDM === 'loop' ? 'stop' : 'loop', true); });
 // pinch, scroll or double-tap to zoom; tap a receiver in quiz mode
 let drag = null; const pts = new Map();
 cv.addEventListener('pointerdown', (e) => {
@@ -1297,7 +1313,7 @@ function renderReport(SRC) {
   R.querySelector('.rep').scrollTop = TR.top; R.querySelector('.rep').classList.toggle('sc', ROOM === 'scout');
   R.querySelector('details').ontoggle = (e) => LS.set('filmRepOpen', e.target.open);
   const tb = $('tendb'); if (tb) tb.onclick = startTend;
-  $('autob').onclick = () => { AUTO = true; if (LIST[0]) selectPlay(LIST[0][1], true); };
+  $('autob').onclick = () => { setEnd('next'); if (LIST[0]) selectPlay(LIST[0][1], true); };
 }
 // ---------- tendency test: "from this look, what's coming?" ----------
 const TEST = { on: false, items: [], i: 0, s: 0, asked: false, ans: null };
@@ -1488,7 +1504,7 @@ $('report').addEventListener('click', (e) => {
   const b = e.target.closest('[data-lv],[data-lvgo],[data-lvreset]'); if (!b || ROOM !== 'live') return;
   if (b.dataset.lv) { const k = b.dataset.lv; LIVE[k] = LIVE[k] === b.dataset.v ? '' : b.dataset.v; renderList(); }
   else if (b.dataset.lvreset) { for (const k of ['pe', 'fm', 'qb', 'dn', 'ds', 'fz']) LIVE[k] = ''; renderList(); }
-  else if (b.dataset.lvgo && LIVE.M.length) { LIVE.fx = null; LIVE.sort = 'best'; renderList(); AUTO = true; selectPlay(LIST[0][1], true); if (innerWidth <= 820) $('stage').scrollIntoView({ behavior: 'smooth' }); }
+  else if (b.dataset.lvgo && LIVE.M.length) { LIVE.fx = null; LIVE.sort = 'best'; renderList(); setEnd('next'); selectPlay(LIST[0][1], true); if (innerWidth <= 820) $('stage').scrollIntoView({ behavior: 'smooth' }); }
 });
 
 // ---------- 📺 score bug + result banner ----------
@@ -1507,7 +1523,7 @@ function showBanner() {
   else if (P.fd) { txt = 'FIRST DOWN'; sub = g > 0 ? `+${g} yards` : ''; } else { txt = g > 0 ? `+${g} YARDS` : g < 0 ? `LOSS OF ${-g}` : 'NO GAIN'; col = g > 0 ? col : '#3a4256'; }
   if (P.epa != null && !P.td) sub = (sub ? sub + ' · ' : '') + `EPA ${P.epa > 0 ? '+' : ''}${P.epa.toFixed(2)}`;
   z.style.background = `linear-gradient(180deg, ${mix(col, '#ffffff', 0.12)}, ${mix(col, '#000000', 0.25)})`; z.innerHTML = esc(txt) + (sub ? `<small>${esc(sub)}</small>` : '');
-  z.classList.add('on'); clearTimeout(BANT); BANT = setTimeout(() => z.classList.remove('on'), 2400);
+  z.classList.add('on'); clearTimeout(BANT);
 }
 function fcount() { const n = ['fsit', 'fpers', 'fform', 'fcov', 'fplay'].filter((id) => $(id).value).length + (FILTER !== 'all' ? 1 : 0); $('fcount').textContent = n ? `· ${n} on` : ''; }
 if (innerWidth <= 820) $('fdet').open = false;
@@ -1604,16 +1620,21 @@ $('quizb').addEventListener('click', () => { if (WHO.on && QUIZ.on) { WHO.on = W
 function tapWho(e) { if (!WHO.act || !ST || !ST.items) return false; const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let b = null, bd = 1e9; for (const it of ST.items) if (it.hit && it.q.side === 'D') { const d = Math.hypot(it.hit[0] - x, it.hit[1] - y); if (d < Math.max(20, it.hit[2] * 1.3) && d < bd) { bd = d; b = it.q; } } if (!b) return false; WHO.sel.has(b.num) ? WHO.sel.delete(b.num) : WHO.sel.add(b.num); WHO.ui(); NEED = 40; return true; }
 // ======================================================================== ✏️ drawing on the field: strokes live in field coordinates, so they stay put when the camera moves, and they're kept with the play
 const INK = { on: false, tool: 'pen', col: '#ffcf4a', cur: null }; const inkAll = () => LS.get('filmInk', {}), inkOf = (r) => inkAll()[r] || [];
-function inkSet(r, L) { const A = inkAll(); if (L.length) A[r] = L; else delete A[r]; const K = Object.keys(A); if (K.length > 80) delete A[K[0]]; LS.set('filmInk', A); INK.c = null; inkBar(); NEED = 40; }
+function inkSet(r, L) { const A = inkAll(); if (L.length) A[r] = L; else delete A[r]; const K = Object.keys(A); if (K.length > 80) delete A[K[0]]; LS.set('filmInk', A); INK.c = null; inkBar(); inkBtn(); NEED = 40; }
+let INKU = null; // the last thing cleared, for undo
+function inkBtn() { const b = $('inkx'); if (!b) return; const has = CUR != null && inkOf(CUR).length, un = INKU && (INKU.all || INKU.r === CUR) && !has; b.style.display = has || un ? '' : 'none'; b.textContent = has ? '🧽 Clear drawing' : '↶ Undo clear'; }
+function inkClear() { const L = inkOf(CUR); if (!L.length) return; INKU = { r: CUR, L }; inkSet(CUR, []); }
+function inkClearAll() { const A = inkAll(); if (!Object.keys(A).length) return; INKU = { all: A }; LS.set('filmInk', {}); INK.c = null; inkBar(); inkBtn(); NEED = 40; }
 function groundAt(sx, sy) { const a = (sx - W / 2) / cam.focal, b = (H / 2 - sy) / cam.focal, d = [0, 1, 2].map((i) => cam.f[i] + cam.r[i] * a + cam.u[i] * b); if (d[1] > -0.01) return null; const t = -cam.pos[1] / d[1]; return [clamp(cam.pos[0] + d[0] * t, -5, 125), clamp(cam.pos[2] + d[2] * t, -6, 60)]; }
 function drawInk() {
   if (CUR == null) return; if (!INK.c || INK.r !== CUR) { INK.c = inkOf(CUR); INK.r = CUR; } const L = INK.cur ? INK.c.concat([INK.cur]) : INK.c; if (!L.length) return; ctx.globalAlpha = 0.95;
   for (const s of L) { const p = s.p, w = 0.28; if (p.length < 2) continue; if (s.t === 'circle') { const [a, b] = [p[0], p[p.length - 1]], R = Math.max(0.6, dist(a, b)); let q = null; for (let k = 0; k <= 30; k++) { const c = [a[0] + Math.cos(k / 15 * Math.PI) * R, a[1] + Math.sin(k / 15 * Math.PI) * R]; if (q) lineGround(q, c, w, s.c, 0.07); q = c; } continue; }
     const pts = s.t === 'arrow' && !s.free ? [p[0], p[p.length - 1]] : p; for (let k = 1; k < pts.length; k++) lineGround(pts[k - 1], pts[k], w, s.c, 0.07); if (s.t === 'arrow') { const e = pts[pts.length - 1], d = pts[0], l = dist(e, d) || 1, u = (e[0] - d[0]) / l, v = (e[1] - d[1]) / l, z = 1; polyGround([[e[0] + u * z, e[1] + v * z, 0.07], [e[0] - v * z * 0.65, e[1] + u * z * 0.65, 0.07], [e[0] + v * z * 0.65, e[1] - u * z * 0.65, 0.07]], s.c); } } ctx.globalAlpha = 1;
 }
-function inkBar() { const z = $('inkbar'); z.style.display = INK.on ? 'flex' : 'none'; if (!INK.on) return; z.innerHTML = [['pen', '✏️', 'Freehand'], ['arrow', '↗', 'Arrow'], ['circle', '◯', 'Circle']].map(([k, l, t]) => `<button data-ik="${k}" class="${INK.tool === k ? 'on' : ''}" title="${t}" aria-label="${t}">${l}</button>`).join('') + ['#ffcf4a', '#ff5468', '#4fd6ff', '#ffffff'].map((c) => `<button data-ic="${c}" class="dot${INK.col === c ? ' on' : ''}" style="--c:${c}" aria-label="Color"></button>`).join('') + `<button data-ik="undo" title="Undo">↶</button><button data-ik="clear" title="Clear this play">Clear</button><button data-ik="done">Done</button>`; }
+function inkBar() { const z = $('inkbar'); z.style.display = INK.on ? 'flex' : 'none'; if (!INK.on) return; z.innerHTML = [['pen', '✏️', 'Freehand'], ['arrow', '↗', 'Arrow'], ['circle', '◯', 'Circle']].map(([k, l, t]) => `<button data-ik="${k}" class="${INK.tool === k ? 'on' : ''}" title="${t}" aria-label="${t}">${l}</button>`).join('') + ['#ffcf4a', '#ff5468', '#4fd6ff', '#ffffff'].map((c) => `<button data-ic="${c}" class="dot${INK.col === c ? ' on' : ''}" style="--c:${c}" aria-label="Color"></button>`).join('') + `<button data-ik="undo" title="Undo the last mark">↶</button><button data-ik="clear">Clear play</button>${Object.keys(inkAll()).length > (inkOf(CUR).length ? 1 : 0) ? '<button data-ik="all">Clear all</button>' : ''}<button data-ik="done">Done</button>`; }
 $('inkb').onclick = () => { INK.on = !INK.on; $('inkb').classList.toggle('on', INK.on); cv.style.touchAction = INK.on ? 'none' : ''; if (INK.on) { PLAYING = false; setPlayBtn(); } inkBar(); NEED = 40; };
-$('inkbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || CUR == null) return; const k = b.dataset.ik; if (b.dataset.ic) INK.col = b.dataset.ic; else if (k === 'undo') return inkSet(CUR, inkOf(CUR).slice(0, -1)); else if (k === 'clear') return inkSet(CUR, []); else if (k === 'done') return $('inkb').click(); else INK.tool = k; inkBar(); });
+$('inkx').onclick = () => { if (inkOf(CUR).length) inkClear(); else if (INKU) { if (INKU.all) { LS.set('filmInk', INKU.all); INK.c = null; inkBar(); NEED = 40; } else inkSet(INKU.r, INKU.L); INKU = null; inkBtn(); } };
+$('inkbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || CUR == null) return; const k = b.dataset.ik; if (b.dataset.ic) INK.col = b.dataset.ic; else if (k === 'undo') return inkSet(CUR, inkOf(CUR).slice(0, -1)); else if (k === 'clear') return inkClear(); else if (k === 'all') { if (b.dataset.sure) return inkClearAll(); b.dataset.sure = 1; b.textContent = 'Sure? Clear every play'; b.style.color = '#ff8a94'; return; } else if (k === 'done') return $('inkb').click(); else INK.tool = k; inkBar(); });
 const inkPt = (e) => { const r = cv.getBoundingClientRect(), g = groundAt(e.clientX - r.left, e.clientY - r.top); return g && g.map((v) => Math.round(v * 10) / 10); };
 cv.addEventListener('pointerdown', (e) => { if (tapWho(e)) { e.stopImmediatePropagation(); return; } if (!INK.on || CUR == null) return; e.stopImmediatePropagation(); if (PLAYING) { PLAYING = false; setPlayBtn(); } const p = inkPt(e); if (p) { INK.cur = { t: INK.tool, c: INK.col, p: [p] }; cv.setPointerCapture(e.pointerId); } }, true);
 cv.addEventListener('pointermove', (e) => { if (!INK.cur) return; e.stopImmediatePropagation(); const p = inkPt(e), L = INK.cur.p; if (p && dist(p, L[L.length - 1]) > 0.35) { if (INK.cur.t === 'pen') L.push(p); else L[1] = p; NEED = 40; } }, true);
@@ -1624,6 +1645,6 @@ new MutationObserver(() => { const z = $('quiz'); if (!z.firstChild || z.querySe
   const d = document.createElement('div'); d.className = 'qx'; d.innerHTML = (done ? '<button data-qx="next">Quiz the next play</button>' : '') + `<button data-qx="off">${done || !on ? 'Close' : TEST.on ? 'Stop the test' : 'Skip the quiz'}</button>`; z.append(d); }).observe($('quiz'), { childList: true });
 $('quizb').addEventListener('click', () => { if (!QUIZ.on || !ST || TEST.on) return; const at = QUIZ.pos ? ST.qAt : MODE === 'D' ? SNAP - 0.1 : ST.tThrow; if (at != null && T >= at - 0.1) T = 0; if (MODE === 'O' && !QUIZ.pos && !(ST.isPass && ST.target)) { quizNext(); return; } PLAYING = true; setPlayBtn(); }); // asked: roll the play to its question (a run has no throw to guess, so take the next pass)
 $('quiz').addEventListener('click', (e) => { const b = e.target.closest('[data-qx]'); if (!b) return; e.stopPropagation(); if (b.dataset.qx === 'next') { quizNext(); return; } const mid = WHO.act || QUIZ.active || $('quiz').querySelector('.opts'); quizOff(); reveal(); $('quiz').style.display = 'none'; if (mid && ST && T < ST.T) { PLAYING = true; setPlayBtn(); } });
-window.FILM = { get TON() { return TEST.on; }, PLR, WHO, INK, findTells, tellsFor, passCon, callO, openSheet, get PICK() { return PICK; }, groundAt, get draws() { return DRAWS; }, get games() { return Object.keys(CACHE).length; }, showBanner,  LIVE,  enterRoom, TEST, get ROOM() { return ROOM; }, get CUR() { return CUR; }, get POSF() { return POSF; },  selectPlay, setCamMode, covFam, QUIZ, get SNAP() { return SNAP; }, get LIST() { return LIST; }, get ST() { return ST; }, get T() { return T; }, set T(v) { T = v; }, set PLAYING(v) { PLAYING = v; }, get MODE() { return MODE; }, get CAM() { return CAM; }, set follow(v) { follow = v; } };
+window.FILM = { get ENDM() { return ENDM; }, get PLAYING() { return PLAYING; }, get TON() { return TEST.on; }, PLR, WHO, INK, findTells, tellsFor, passCon, callO, openSheet, get PICK() { return PICK; }, groundAt, get draws() { return DRAWS; }, get games() { return Object.keys(CACHE).length; }, showBanner,  LIVE,  enterRoom, TEST, get ROOM() { return ROOM; }, get CUR() { return CUR; }, get POSF() { return POSF; },  selectPlay, setCamMode, covFam, QUIZ, get SNAP() { return SNAP; }, get LIST() { return LIST; }, get ST() { return ST; }, get T() { return T; }, set T(v) { T = v; }, set PLAYING(v) { PLAYING = v; }, get MODE() { return MODE; }, get CAM() { return CAM; }, set follow(v) { follow = v; } };
 }
 </script></body></html>
