@@ -40,35 +40,40 @@ def players(s):
     return out
 def kv(s, pat=r'([\w-]+)\^?\s*\(([-+\d.]+)\)'):
     return {a: float(b) for a, b in re.findall(pat, s or '')}
+def clamp(v, a, b): return max(a, min(b, v))
 def grades(s): return {a: float(b) for a, b in re.findall(r'(\w+ D?\d+) \(([-\d.]+)\)', s or '')}
 
 # ---------- offense spots (lateral + = offense right, depth = yards behind the LOS) ----------
 OL = {'C': 0.0, 'LG': -1.3, 'RG': 1.3, 'LT': -2.6, 'RT': 2.6}
 TE = {'TE-L': -3.9, 'TE-R': 3.9, 'TE-iL': -3.9, 'TE-iR': 3.9, 'TE-oL': -5.2, 'TE-oR': 5.2}
-def off_spot(lab, wa, shot, rbdepth):
+def off_spot(lab, wa, shot, rbdepth, ball=26.67, on=None):
+    # PFF measures receiver splits from the middle of the field, not from the ball (checked on 45,000 snaps and on film)
+    if lab in wa: return clamp(26.67 + wa[lab], 1.2, 52.1) - ball, 0.6 if on is None or lab in on else 1.6
     if lab in OL: return OL[lab], 0.6
-    if lab in TE: return TE[lab], 0.8
-    if lab == 'QB': return 0.0, 5.0 if shot == 'S' else 4.0 if shot == 'P' else 1.0
+    if lab in TE: return TE[lab], 0.7 if on is None or lab in on else 1.6
+    if lab == 'QB': return 0.0, 4.6 if shot == 'S' else 4.0 if shot == 'P' else 1.0
     if lab.startswith('HB') or lab == 'RB':
-        lat = -1.6 if lab.endswith('-L') else 1.6 if lab.endswith('-R') else 0.0
-        d = rbdepth or (5.0 if shot in ('S',) else 4.5 if shot == 'P' else 7.0)
-        if shot == 'S' and lab == 'HB': d = max(d, 7.0)
+        lat = (-1.4 if lab.endswith('L') else 1.4 if lab.endswith('R') else 0.0) if '-' in lab else 0.0
+        d = (rbdepth or {}).get(lab) or (5.0 if shot in ('S',) else 4.5 if shot == 'P' else 7.0)
+        if shot == 'S' and lab == 'HB' and not (rbdepth or {}).get(lab): d = 7.0
         return lat, d
-    if lab.startswith('FB'): return (-1.0 if lab.endswith('-L') else 1.0 if lab.endswith('-R') else 0.0), 4.0
-    if lab in wa: return wa[lab], 1.0
+    if lab.startswith('FB'): return (-1.4 if lab.endswith('L') else 1.4 if lab.endswith('R') else 0.0), (rbdepth or {}).get(lab) or 4.0
     m = re.match(r'S?([LR])', lab)
-    if 'WR' in lab and m: return (-1 if m.group(1) == 'L' else 1) * (12.0 if lab.startswith('S') else 18.0), 1.0
+    if 'WR' in lab and m: return (-1 if m.group(1) == 'L' else 1) * (12.0 if lab.startswith('S') else 18.0) + (26.67 - ball), 1.0
     return 0.0, 3.0
 
 # ---------- defense spots ----------
 LBLAT = {'LLB': 3.6, 'LILB': 1.6, 'MLB': 0.0, 'RILB': -1.6, 'RLB': -3.6, 'LOLB': 5.6, 'ROLB': -5.6, 'WLB': 3.0, 'SLB': -3.0}
 SAF = {'FS': 0.0, 'SS': -3.0, 'SSL': 5.0, 'SSR': -5.0, 'FSL': 8.0, 'FSR': -8.0}
-def def_spots(D, tech, lbd, dbd, offspots):
+def def_spots(D, tech, lbd, dbd, offspots, box=None, ball=26.67):
+    box = box or {}; labs = {lab for _, _, lab in D}; mid = (26.67 + ball) / 2 - ball; two = len(labs & {'FSL', 'FSR'}) == 2
     wrs = sorted([v for k, v in offspots.items() if ('WR' in k or k.startswith('TE')) and k != 'QB'])
     right = [x for x in wrs if x > 0]; left = [x for x in wrs if x < 0]
     out = {}
     for pid, n, lab in D:
-        if lab in tech:
+        if pid in box and not lab.endswith('CB') and not lab.startswith('SCB'):  # everyone in the box has a charted technique: 22 is over the ball
+            out[pid] = ((22 - box[pid]) * 0.4, dbd.get(lab, lbd.get(lab, 1.0 if lab not in LBLAT and not lab.endswith('LB') and lab not in SAF else 4.5)))
+        elif lab in tech:
             out[pid] = ((22 - tech[lab]) * 0.4, 1.0)
         elif lab in ('LEO', 'LE', 'DLT', 'NT', 'DRT', 'RE', 'REO', 'NLT', 'NRT'):
             out[pid] = ({'LEO': 5, 'LE': 3.5, 'DLT': 1.5, 'NT': 0, 'DRT': -1.5, 'RE': -3.5, 'REO': -5, 'NLT': 0.6, 'NRT': -0.6}[lab], 1.0)
@@ -76,7 +81,7 @@ def def_spots(D, tech, lbd, dbd, offspots):
             out[pid] = (LBLAT.get(lab, 0.0), lbd.get(lab, 4.5))
         elif lab in ('LCB', 'RCB'):
             side = right if lab == 'LCB' else left
-            lat = (max(side) if lab == 'LCB' else min(side)) if side else (16 if lab == 'LCB' else -16)
+            lat = (max(side) - 0.6 if lab == 'LCB' else min(side) + 0.6) if side else (14 if lab == 'LCB' else -14) + mid
             out[pid] = (lat, dbd.get(lab, 6.0))
         elif lab.startswith('SCB'):
             L = lab.endswith('L') or 'L' in lab[3:]
@@ -87,7 +92,7 @@ def def_spots(D, tech, lbd, dbd, offspots):
             else: lat = 9.0 if L else -9.0
             out[pid] = (lat, dbd.get(lab, 4.0))
         elif lab in SAF:
-            out[pid] = (SAF[lab], dbd.get(lab, 12.0))
+            out[pid] = ((mid + (9.7 if lab == 'FSL' else -9.7)) if two and lab in ('FSL', 'FSR') else mid + SAF[lab], dbd.get(lab, 12.0))
         else:
             out[pid] = (0.0, 6.0)
     return out
@@ -117,13 +122,13 @@ for fn in FEEDS:
         if len(O) < 9 or len(D) < 9: continue
         wa = kv(r['pff_WRALIGNMENT'])
         shot = r['pff_SHOTGUN'] or ('P' if r['pff_PISTOL'] == '1' else '')
-        rbd = num(r['pff_RBDEPTH'])
-        offs = {}; ospot = {}
+        rbd = {a: abs(b) for a, b in kv(r['pff_RBDEPTH']).items()}
+        offs = {}; ospot = {}; ball = HASH.get(hash_, 26.67); on = {l for o_, n_, l in O if o_ in (r['pff_ONLOS'] or '')} if r['pff_ONLOS'] else None
         for oid, n, lab in O:
-            lat, dep = off_spot(lab, wa, shot, rbd)
+            lat, dep = off_spot(lab, wa, shot, rbd, ball, on)
             offs[oid] = (n, lab, lat, dep); ospot[lab] = lat
         tech = {a: float(b) for a, b in re.findall(r'(\w+) \((\d+)\)', r['pff_DLTECHNIQUES'] or '')}
-        dsp = def_spots(D, tech, kv(r['pff_LBDEPTH']), kv(r['pff_DBDEPTH']), ospot)
+        dsp = def_spots(D, tech, kv(r['pff_LBDEPTH']), kv(r['pff_DBDEPTH']), ospot, {a: int(b) for a, b in re.findall(r'(\w+ D\d+) \((\d\d)\)', r['pff_BOXPLAYERS'] or '')}, ball)
         G = grades(r['pff_OFFPLAYERSRATINGS']); G.update(grades(r['pff_DEFPLAYERSRATINGS']))
         routes = {}
         for part in (r['pff_PASSPATTERNBYPLAYER'] or '').split(';'):
@@ -166,9 +171,19 @@ for fn in FEEDS:
                      sc=r['pff_QBSCRAMBLE'] not in ('', None), pres=bool(r['pff_QBPRESSURE']), it=short(intc), rtg=r['pff_PASSROUTETARGET'])
         else:
             P.update(rc=r['pff_RUNCONCEPTPRIMARY'], poa=r['pff_POAACTUAL'], qb=short(qb))
+        # detail the animation follows: motion, first contact, help tackles, who won the rush, rollouts, fakes
+        LL = lambda c: [short(x.split(' (')[0].strip()) for x in (r[c] or '').split(';') if re.match(r'\s*\w+ D?\d+', x)]
+        bcx = lambda s_: s_ if s_ in 'LR' else ''
+        P.update(mv=[[short(a), 1 if b else 0, c] for a, b, c in re.findall(r'(\w+ \d+)(\*?) \(([^)]*)\)', r['pff_SHIFTMOTION'] or '')],
+                 fc=(LL('pff_FIRSTCONTACT') or [''])[0], yc=num(r['pff_YARDSAFTERCONTACT']), ta=LL('pff_TACKLEASSIST'), mt=LL('pff_MISSEDTACKLE'), nt=(r['pff_NON_TACKLE_TYPE'] or '')[:3])
+        if r['pff_RUNPASS'] == 'P':
+            P.update(dbt=r['pff_DROPBACKTYPE'] if r['pff_DROPBACKTYPE'] != 'SD' else '', scd=r['pff_QBSCRAMBLE'], pb=LL('pff_PASSBLOCKING'), c1=(LL('pff_PASSCOVERAGE1') or [''])[0], bu=(LL('pff_PASSBREAKUP') or [''])[0],
+                     pf=(LL('pff_PLAYACTIONFAKE') or [''])[0], prd=[[short(a), b, short(c)] for a, b, c in re.findall(r'(\w+ D\d+) \((\w+)\) ?(\w+ \d+)?', r['pff_PRESSUREDETAIL'] or '')], tpr=num(r['pff_TIMETOPRESSURE']), ic=r['pff_INCOMPLETIONTYPE'], rpo=r['pff_RUNPASSOPTION'] == '1')
+        else:
+            P.update(rd=(r['pff_RBDIRECTION'] or '')[:1], pi=r['pff_POAINTENDED'] if r['pff_POAINTENDED'] != r['pff_POAACTUAL'] else '', c2=r['pff_RUNCONCEPTSECONDARY'], rpo=r['pff_RUNPASSOPTION'] == '1')
         P.update(bc=short(bc), tk=short(tk), td=bool(r['pff_TOUCHDOWN']), to=r['pff_TURNOVER'] == '1', pen=r['pff_PENALTY'],
                  fd=r['pff_FIRST_DOWN_GAINED'] == '1')
-        P = {k: v for k, v in P.items() if v not in (None, '', [], {}, False)}
+        P = {k: v for k, v in P.items() if v not in (None, '', [], {}, False) or (k in ('pd', 'yc', 'yac', 'g', 'tmo', 'tmd') and v is not None and v is not False)}  # a real 0 counts (a throw at the line, no gain)
         gid = r['pff_GAMEID']
         games[gid].append((int(r['pff_SORTORDER'] or 0), P))
         if gid not in meta:
