@@ -90,7 +90,7 @@ canvas { position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .th { display:grid; grid-template-columns:1fr auto; gap:2px 8px; width:100%; text-align:left; background:none; border:0; color:#dfe6f5; padding:8px 9px; font:400 12px/1.35 Inter, sans-serif; cursor:pointer; } .th b { font-weight:700; font-size:12.5px; color:#fff; } .th span { color:#ffd76a; font-variant-numeric:tabular-nums; } .th small { grid-column:1 / -1; font-size:12px; color:#b6c1d9; }
 .td { padding:0 9px 9px; } .td h5 { margin:9px 0 3px; font:600 11.5px/1.2 Oswald, sans-serif; letter-spacing:.06em; text-transform:uppercase; color:#9fe9ff; } .td p { margin:4px 0 0; color:#b6c1d9; line-height:1.4; } .td p b { color:#fff; }
 .tb { display:grid; grid-template-columns:1fr auto; gap:1px 8px; width:100%; text-align:left; background:none; border:0; border-radius:7px; color:#e8edf8; padding:6px 5px; font:500 12.5px/1.3 Inter, sans-serif; cursor:pointer; } .tb:hover, .tb.on { background:rgba(255,154,61,.14); } .tb.on { outline:1px solid var(--gold); } .tb b { font-variant-numeric:tabular-nums; } .tb small { grid-column:1 / -1; color:#93a0bd; font-size:11px; }
-.tb u { grid-column:1 / -1; display:block; height:5px; border-radius:4px; background:rgba(130,160,230,.15); overflow:hidden; } .tb u i { display:block; height:100%; background:linear-gradient(90deg,#ff9a3d,#ffd76a); } .tb em { font:700 10.5px/1 Inter, sans-serif; margin-left:6px; padding:2px 5px; border-radius:5px; white-space:nowrap; } .tb em.up { background:rgba(53,208,127,.2); color:#7ff0b4; } .tb em.dn { background:rgba(130,160,230,.18); color:#a9b6d3; }
+.tb u { grid-column:1 / -1; display:block; height:5px; border-radius:4px; background:rgba(130,160,230,.15); overflow:hidden; } .tb u i { display:block; height:100%; background:linear-gradient(90deg,#ff9a3d,#ffd76a); } .td em, .tb em { font:700 10.5px/1 Inter, sans-serif; margin-left:6px; padding:2px 5px; border-radius:5px; white-space:nowrap; } .td em.up, .tb em.up { background:rgba(53,208,127,.2); color:#7ff0b4; } .td em.dn, .tb em.dn { background:rgba(130,160,230,.18); color:#a9b6d3; }
 @media (max-width: 820px) { .rep.sc { max-height:none; } .tb { padding:9px 5px; } .th { padding:11px 9px; } }
 .rep .act { display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }
 .rep .act .btn { cursor:pointer; padding:6px 9px; font-size:12px; }
@@ -101,6 +101,8 @@ canvas { position:absolute; inset:0; width:100%; height:100%; display:block; tou
 .modal textarea { font:inherit; color:var(--fg); background:rgba(8,12,22,.9); border:1px solid rgba(130,160,230,.28); border-radius:9px; padding:7px 9px; min-height:70px; }
 .ptag { color:#3ee0ff; font-weight:700; }
 /*VIS*/
+.rcap { position:absolute; left:12px; bottom:50px; display:flex; flex-direction:column; align-items:flex-start; gap:4px; max-width:min(440px, 88%); pointer-events:none; } .rcap span { background:rgba(6,11,24,.84); color:#eef2ff; font:600 12.5px/1.3 Inter, sans-serif; padding:4px 9px; border-radius:6px; border-left:4px solid var(--c); } .quiz[style*="block"] ~ .rcap { display:none; }
+@media (max-width: 820px) { .rcap { left:6px; bottom:36px; } .rcap span { font-size:11px; padding:3px 7px; } }
 .bug { position:absolute; left:12px; bottom:12px; display:flex; align-items:stretch; border-radius:8px; overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,.45); font:700 13px/1 Oswald, Inter, sans-serif; letter-spacing:.04em; pointer-events:none; }
 .bug > span { display:flex; align-items:center; padding:7px 10px; }
 .bug .tm1, .bug .tm2 { color:#fff; min-width:54px; justify-content:center; text-shadow:0 1px 2px rgba(0,0,0,.5); }
@@ -173,6 +175,7 @@ body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list sho
         <div class="cams" id="cams"></div>
       </div>
       <div class="quiz" id="quiz"></div>
+      <div class="rcap" id="rcap"></div>
       <div class="bug" id="bug"></div>
       <div class="rban" id="rban"></div>
     </div>
@@ -184,6 +187,7 @@ body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list sho
       <span class="tm" id="tm">0.0s</span>
       <select id="speed" aria-label="Speed"><option value="0.35">0.35×</option><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option></select>
       <div class="tools">
+      <button class="btn on" id="rushb" title="Rush overlay: blitzers red, stunts purple, linemen orange, droppers blue">⚡ Rush</button>
       <button class="btn" id="trails" title="Show routes and paths">Routes</button>
       <button class="btn" id="spoilb" title="Hide each play's result until you've watched it to the end">🙈 No spoilers</button>
       <button class="btn" id="labels" title="Labels: numbers, positions, names">#</button>
@@ -292,6 +296,24 @@ const jn = (n) => '#' + String(n).replace(/^D/, '').replace(/^0(?=\d)/, '');
 // The offense always attacks toward +x. Everything charted is used as charted: spots, motion, routes, throw, run concept and direction,
 // hole, first contact, yards after contact, tacklers, pressures. What isn't charted (exact steps, who each blocker takes) follows the concept's rules.
 const DT = 0.05; let SNAP = 1.4;
+// Who's coming and how, from the charting: blitzers (rushed from off the ball) and their gap, linemen and edges who dropped, stunts, simulated pressure.
+// PFF names the looper only when he came free (type S); otherwise the pair is read from who won inside or outside, and marked likely.
+const GAPX = { A: 0.65, B: 1.95, C: 3.3, D: 4.4, E: 5.4 }, gapOf = (l) => (Math.abs(l) < 1.35 ? 'A' : Math.abs(l) < 2.7 ? 'B' : Math.abs(l) < 4.1 ? 'C' : 'E');
+function pressOf(P) {
+  if (P._pr) return P._pr; const out = { n: (P.ru || []).length, blitz: [], drops: [], bail: [], stunt: null, sim: false, mug: P.mug || '' }; if (P.rp !== 'P' || !P.ru) return out;
+  const Q = new Map(P.D.map((d) => [d[0], { num: d[0], lab: d[1], lat: d[2], dep: d[3] }])), R = P.ru.map((n) => Q.get(n)).filter(Boolean), up = (d) => d.dep <= 1.6 && /^(LEO|LE|DLT|NT|DRT|RE|REO|NLT|NRT|LOLB|ROLB)$/.test(d.lab), ub = new Map((P.ub || []).map((x) => [x[0], x])), prd = new Map((P.prd || []).map((x) => [x[0], x]));
+  const front = R.filter(up).sort((a, b) => a.lat - b.lat), used = front.map((d) => d.lat);
+  for (const d of R) if (!up(d)) { const u = ub.get(d.num); let x; if (u && GAPX[u[1][1]]) x = GAPX[u[1][1]] * (u[1][0] === 'R' ? 1 : -1); else if (d.dep <= 1.6 && Math.abs(d.lat) < 6) x = d.lat || 0.4; else { let bs = 1e9; for (const g of ['A', 'B', 'C', 'E']) for (const s of [-1, 1]) { const y = GAPX[g] * s, c = Math.abs(y - clamp(d.lat, -5.4, 5.4)) + (used.some((z) => Math.abs(z - y) < 0.7) ? 1.2 : 0); if (c < bs) { bs = c; x = y; } } } used.push(x); out.blitz.push({ num: d.num, lab: d.lab, lat: x, gap: gapOf(x), side: x > 0 ? 'right' : 'left', sure: !!u }); }
+  for (const n of P.cp || []) { const d = Q.get(n); if (d && up(d)) out.drops.push(d); else if (d && P.mug && d.dep <= 1.6 && Math.abs(d.lat) < 4) out.bail.push(d); }
+  out.sim = out.n <= 4 && out.blitz.length > 0 && out.drops.length > 0;
+  if (P.stn && front.length > 1) {
+    const nb = (d, s) => front.filter((x) => x !== d && (s > 0 ? x.lat > d.lat : x.lat < d.lat)).sort((a, b) => Math.abs(a.lat - d.lat) - Math.abs(b.lat - d.lat))[0]; let loop = front.find((d) => (ub.get(d.num) || [])[2] === 'S'), exit = null, sure = false;
+    if (loop) { const u = ub.get(loop.num); exit = GAPX[u[1][1]] ? GAPX[u[1][1]] * (u[1][0] === 'R' ? 1 : -1) : null; sure = true; }
+    else { const how = (d) => (prd.get(d.num) || [])[1], edge = (d) => Math.abs(d.lat) > 3; loop = front.find((d) => how(d) === 'U') || front.find((d) => (edge(d) && how(d) === 'I') || (!edge(d) && how(d) === 'O')); if (!loop) { const E = front.filter(edge); loop = E.length ? E[(P.i || 0) % E.length] : front[0]; } }
+    const wide = Math.abs(loop.lat) > 3, sg = exit != null ? Math.sign(exit - loop.lat) || 1 : wide ? -Math.sign(loop.lat) : Math.sign(loop.lat) || 1, pick = nb(loop, sg) || nb(loop, -sg);
+    if (pick) { if (exit == null) exit = wide ? Math.sign(loop.lat) * 0.65 : Math.sign(pick.lat - loop.lat) * 5; out.stunt = { loop: loop.num, pick: pick.num, exit, gap: gapOf(exit), sure }; } }
+  Object.defineProperty(P, '_pr', { value: out, enumerable: false }); return out;
+}
 function buildPlay(G, P) {
   let seed = (P.i || 1) % 2147483647; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; rnd(); // same play, same picture every time
   const offTeam = G.teams[G.codes.indexOf(P.o)], defTeam = G.teams[G.codes.indexOf(P.o) ^ 1];
@@ -452,6 +474,12 @@ function buildPlay(G, P) {
       put(mid || Z.slice().sort((a, b) => b.p0[0] - a.p0[0])[0], 18, 26.67); for (const c of cor) if (!land.has(c)) { const s = side(c); if (s === cl) put(c, 5.5, s ? 47.5 : 5.8); else put(c, 17, s ? 44.4 : 8.9); } spread(/SEAM/.test(cv) ? 10 : 9, /SEAM/.test(cv) ? [7, 18.5, 26.67, 34.8, 46] : [7, 20, 33.3, 46]); }
     else spread(9, [8, 17, 26.67, 36, 45]);
   }
+  // ---------------- the rush: every rusher gets a lane; stunts cross, blitzers hit their gap
+  const press = pressOf(P), lane = new Map(); if (isPass) { const how = new Map((P.prd || []).map((x) => [x[0], x[1]])), sn = press.stunt; for (const q of D) { if (!rushers.has(q.num)) continue; const l = lat(q), s = Math.sign(l) || 1, h = how.get(q.num) || '', bz = press.blitz.find((b) => b.num === q.num);
+      if (sn && q.num === sn.loop) { const pk = find(sn.pick, 'D'); lane.set(q, { end: 1.9, loop: true, v: 5, pts: [[los + 1.5, CY(by + lerp(l, lat(pk), 0.25))], [los + 1.5, CY(by + lerp(lat(pk), sn.exit, 0.7))], [los - 1.4, CY(by + sn.exit)]] }); }
+      else if (sn && q.num === sn.pick) { const lp = find(sn.loop, 'D'); lane.set(q, { end: 1.1, v: 3.6, pts: [[los - 0.5, CY(by + lerp(l, lat(lp), 0.62))]] }); }
+      else if (bz) lane.set(q, { end: 1.3, v: 6.4, pts: [[los + 0.4, CY(by + bz.lat)], [los - 1.3, CY(by + bz.lat)]] });
+      else { const o = /^O|^BO/.test(h) ? 1.1 : /^I|^BI/.test(h) ? -1.1 : Math.abs(l) > 3.4 ? 0.5 : 0; lane.set(q, { end: 0.8, v: 4.6, pts: [[los - 0.7, CY(by + l + s * o)]] }); } } }
   // ---------------- simulate: blockers and defenders react to each other; charted events happen on time
   const st = pl.map((q) => { const p = posAt(q, 0); return { x: p[0], y: p[1], vx: 0, vy: 0 }; }), S = (q) => st[IX.get(q)], byD = new Map(); for (const [q, j] of jobs) if (j.d && !j.help) byD.set(j.d, [q, j]);
   const star = new Map(); // defenders with an appointment: [time, how far off]
@@ -477,7 +505,8 @@ function buildPlay(G, P) {
       if (ap && t > SNAP + 0.25) { const [ta, gap, miss] = ap, c = carry && carry.side === 'O' ? carry : handoff.q; if (t < ta) { const e = posAt(c, ta), sd = Math.sign(s.y - e[1]) || 1, ex = e[0] + gap * 0.75, ey = CY(e[1] + sd * gap * 0.65), need = Math.hypot(ex - s.x, ey - s.y) / Math.max(DT, ta - t); if (need > (t >= (isPass ? Math.min(handoff.t, tThrow) : handoff.t) - 0.2 ? 2.6 : 5.6) || (ta - t < 0.7 && t > handoff.t)) { step(s, ex, ey, Math.min(10, need * 1.02), 0, 0.6); continue; } }
         else if (miss) { if (t < ta + 1.1) { step(s, s.x, s.y, 0, 0, 0.3); continue; } } else { const e = posAt(c, t); step(s, e[0] + gap * 0.75, CY(e[1] + (Math.sign(s.y - e[1]) || 1) * gap * 0.65), 7.5, 0.05, 0.6); continue; } }
       if (isPass && t < tEnd) {
-        if (rushers.has(q.num)) { const pr = prT.has(q.num), t1 = P.sk ? tEnd : tPress, run = t - SNAP; let stop = pr ? Math.max(1.05, 3.4 * clamp((t1 - 0.15 - t) / Math.max(0.5, t1 - SNAP), 0, 1) + 1) : Math.max(1.9, 4.3 - run * 0.5), v = bk && !P.scr ? (Math.hypot(S(bk[0]).x - s.x, S(bk[0]).y - s.y) < 1.35 ? (pr ? 3.4 : 1.7) : 4.4) : dep(q) > 2 ? 6 : 4.8; if (!bk && pr) v = Math.max(3, Math.min(6.5, (Math.hypot(qp[0] - s.x, qp[1] - s.y) - 1.05) / Math.max(0.1, t1 - t))); if (carry === qb && P.sc && t > tThrow) { v = 5; stop = 1.8; }
+        if (rushers.has(q.num)) { const ln = lane.get(q); if (ln && ln.pts.length && t - SNAP < ln.end && !(P.scr && t > tThrow)) { const w = ln.pts[0], b = bk && !ln.loop && Math.hypot(S(bk[0]).x - s.x, S(bk[0]).y - s.y) < 1.1; step(s, w[0], w[1], b ? ln.v * 0.5 : ln.v, 0, 0.4); if (Math.hypot(w[0] - s.x, w[1] - s.y) < 0.55) ln.pts.shift(); continue; }
+          const pr = prT.has(q.num), t1 = P.sk ? tEnd : tPress, run = t - SNAP; let stop = pr ? Math.max(1.05, 3.4 * clamp((t1 - 0.15 - t) / Math.max(0.5, t1 - SNAP), 0, 1) + 1) : Math.max(1.9, 4.3 - run * 0.5), v = bk && !P.scr ? (Math.hypot(S(bk[0]).x - s.x, S(bk[0]).y - s.y) < 1.35 ? (pr ? 3.4 : 1.7) : 4.4) : dep(q) > 2 ? 6 : 4.8; if (!bk && pr) v = Math.max(3, Math.min(6.5, (Math.hypot(qp[0] - s.x, qp[1] - s.y) - 1.05) / Math.max(0.1, t1 - t))); if (carry === qb && P.sc && t > tThrow) { v = 5; stop = 1.8; }
           const w = Math.abs(lat(q)) > 3.4 && run < 1.7 ? [qp[0] + 1.2, qp[1] + Math.sign(lat(q)) * 2] : qp; step(s, w[0], w[1], v * late, stop, 0.35); continue; }
         if (q === bu && t > tThrow - 0.25) { const e = throwInfo.to, need = Math.hypot(e[0] - s.x, e[1] - s.y) / Math.max(DT, throwInfo.t1 - t); step(s, e[0] - 0.3, e[1] + 0.35, Math.min(9.5, t < throwInfo.t1 ? need : 2), 0.1, 0.6); continue; }
         const r = mm.get(q), L = land.get(q), tight = q === c1 ? (P.pr === 'COMPLETE' ? 1.6 : 1) : 1.3;
@@ -511,7 +540,7 @@ function buildPlay(G, P) {
     if (t < SNAP) return [C.p0[0] + 0.5, C.p0[1], 0.15];
     const last = ballPath[ballPath.length - 1]; if (last.hold) { const i = IX.get(last.hold); return [fr[i * 2] + 0.35, fr[i * 2 + 1] + 0.25, 1.0]; } return [last.to[0], last.to[1], 0.12];
   };
-  return { deepIdx: pl.reduce((bi, q, i) => q.side === 'D' && (bi < 0 || q.p0[0] > pl[bi].p0[0]) ? i : bi, -1), mm, fam, rushers, genericRoutes, G, P, pl, frames, T, tEnd, tContact, tThrow: isPass ? tThrow : null, throwInfo, target, qb, los, by, xe, offTeam, defTeam, ballAt, path, isPass, carrier: handoff ? handoff.q : null, routes, jobs, snap: SNAP };
+  return { deepIdx: pl.reduce((bi, q, i) => q.side === 'D' && (bi < 0 || q.p0[0] > pl[bi].p0[0]) ? i : bi, -1), mm, fam, rushers, genericRoutes, G, P, pl, frames, T, tEnd, tContact, tThrow: isPass ? tThrow : null, throwInfo, target, qb, los, by, xe, offTeam, defTeam, ballAt, path, isPass, carrier: handoff ? handoff.q : null, routes, jobs, snap: SNAP, press };
 }
 
 // ======================================================================== 3D renderer (canvas, perspective projection, near-plane clipping)
@@ -613,7 +642,7 @@ function drawField(st) {
   lineGround([st.los, 0], [st.los, 53.33], 1.0, 'rgba(70,150,255,.18)', 0.035); lineGround([st.los, 0], [st.los, 53.33], 0.3, 'rgba(90,170,255,.98)', 0.04);
   if (st.P.dn && st.P.ds && st.los + st.P.ds < 110) { const fx = st.los + st.P.ds; lineGround([fx, 0], [fx, 53.33], 1.1, 'rgba(255,214,0,.2)', 0.035); lineGround([fx, 0], [fx, 53.33], 0.32, 'rgba(255,224,40,.98)', 0.04); }
 }
-let SHOW_TRAILS = false, LABELS = 1, SHOW_SHELL = false;
+let SHOW_TRAILS = false, LABELS = 1, SHOW_SHELL = false, SHOW_RUSH = true;
 function zoneRect(x0, x1, y0, y1, fill, label) {
   polyGround([[x0, y0, 0.03], [x1, y0, 0.03], [x1, y1, 0.03], [x0, y1, 0.03]], fill);
   for (const [a, b] of [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]]) lineGround(a, b, 0.12, 'rgba(255,255,255,.35)', 0.04);
@@ -630,6 +659,24 @@ function drawShell(st, fr) {
   else if (f === '1') { deep(13.3, 40, 'DEEP MIDDLE'); und(20, 33.3, 'ROBBER', 5, 11); }
   for (const [d, r] of st.mm) { const i = st.pl.indexOf(d), j = st.pl.indexOf(r); lineGround([fr[i * 2], fr[i * 2 + 1]], [fr[j * 2], fr[j * 2 + 1]], 0.16, 'rgba(255,84,104,.85)', 0.06); }
 }
+const RCOL = { bz: '#ff5468', st: '#c08bff', dl: '#ff9a3d', dr: '#4fd6ff' };
+function rushKind(st, q) { const p = st.press; if (!p || q.side !== 'D') return ''; if (st.rushers.has(q.num)) return p.stunt && (q.num === p.stunt.loop || q.num === p.stunt.pick) ? 'st' : p.blitz.some((b) => b.num === q.num) ? 'bz' : 'dl'; return p.drops.concat(p.bail).some((d) => d.num === q.num) ? 'dr' : ''; }
+function drawRush(st, t) { // each rusher's track since the snap; once you've seen the play, the whole path shows faintly from the start
+  if (!SHOW_RUSH || !st.isPass || hidden()) return; const f0 = Math.round(st.snap / DT), fe = Math.min(st.frames.length - 1, Math.round(Math.min(st.tThrow || st.tEnd, st.tEnd) / DT)), fn = clamp(Math.round(t / DT), f0, fe), all = !spoilHidden();
+  for (let i = 0; i < st.pl.length; i++) {
+    const k = rushKind(st, st.pl[i]); if (!k) continue; const c = RCOL[k], w = k === 'dl' ? 0.2 : 0.3, at = (f) => [st.frames[f][i * 2], st.frames[f][i * 2 + 1]];
+    const line = (a, b) => { for (let f = a; f < b; f += 3) lineGround(at(f), at(Math.min(b, f + 3)), w, c, 0.05); const e = at(b), d = at(Math.max(a, b - 6)), dx = e[0] - d[0], dy = e[1] - d[1], L = Math.hypot(dx, dy); if (L > 0.25) { const u = dx / L, v = dy / L, z = 0.75; polyGround([[e[0] + u * z, e[1] + v * z, 0.05], [e[0] - v * z * 0.6, e[1] + u * z * 0.6, 0.05], [e[0] + v * z * 0.6, e[1] - u * z * 0.6, 0.05]], c); } };
+    if (all && fn < fe) { ctx.globalAlpha = 0.32; line(f0, fe); } if (fn > f0 + 2) { ctx.globalAlpha = 0.9; line(f0, fn); }
+  } ctx.globalAlpha = 1;
+}
+const GAPN = { A: 'A gap', B: 'B gap', C: 'C gap', E: 'edge' };
+function rushText(P, N) { // [kind, text] parts for the caption and the breakdown
+  const p = pressOf(P), o = []; if (P.rp !== 'P') { if (P.bl) o.push(['bz', 'Run blitz called']); return o; } if (!p.n) return o;
+  o.push([P.bl || p.sim ? 'bz' : 'dl', `${p.n}-man ${p.sim ? 'simulated pressure' : P.bl ? 'blitz' : 'rush'}`]); if (p.blitz.length) o.push(['bz', p.blitz.map((b) => `${N(b.num)} (${b.lab}) ${b.side} ${GAPN[b.gap]}`).join(', ')]);
+  if (p.stunt) o.push(['st', `Stunt${p.stunt.sure ? '' : ' (likely)'}: ${N(p.stunt.loop)} loops around ${N(p.stunt.pick)}`]); else if (P.stn) o.push(['st', 'Stunt up front']);
+  if (p.drops.length) o.push(['dr', `${p.drops.map((d) => N(d.num)).join(', ')} drop${p.drops.length === 1 ? 's' : ''} into coverage`]); if (p.bail.length) o.push(['dr', `${p.bail.map((d) => N(d.num)).join(', ')} showed blitz, then dropped`]); if (p.mug) o.push(['bz', `${p.mug[0]}${p.mug.slice(1).toLowerCase()} look`]); return o;
+}
+let RCAP = ''; function rushCap(st, t) { const z = $('rcap'); if (!z) return; const on = SHOW_RUSH && !hidden() && !QUIZ.active && (t >= st.snap + 0.25 || !spoilHidden()), h = on ? rushText(st.P, jn).map(([k, x]) => `<span style="--c:${RCOL[k]}">${esc(x)}</span>`).join('') : ''; if (h !== RCAP) { RCAP = h; z.innerHTML = h; } }
 function drawTrails(st, t) {
   ctx.globalAlpha = 0.9;
   for (const q of st.pl) {
@@ -667,7 +714,7 @@ function drawPlayer(it, st, t) {
   const run = clamp(sp / 0.35, 0, 1), ph = (t * 11 + (x + y) * 0.7), sw = Math.sin(ph) * run;
   // shadow
   const sh = proj(x + 0.3, 0, y + 0.3); if (sh) { ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], r * 1.3, r * 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
-  if (SHOW_SHELL && !hidden() && !off && st.isPass && st.rushers.has(q.num)) { const blz = !DLAB.test(q.lab) && q.p0[0] - st.los > 1.5; ctx.strokeStyle = blz ? '#ff5468' : '#ff9a3d'; ctx.lineWidth = Math.max(1.5, r * 0.25); ctx.beginPath(); ctx.ellipse(base[0], base[1], r * 1.7, r * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); }
+  if ((SHOW_RUSH || SHOW_SHELL) && !hidden() && !off && st.isPass && (t >= st.snap || !spoilHidden())) { const k = rushKind(st, q); if (k) { ctx.strokeStyle = RCOL[k]; ctx.lineWidth = Math.max(1.5, r * 0.25); ctx.beginPath(); ctx.ellipse(base[0], base[1], r * 1.7, r * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); } }
   const hip = P(0.95), sho = P(1.55), head = P(1.83); if (!hip || !sho || !head) return;
   const lw = Math.max(1, r * 0.42);
   // legs: pants to the knee, then socks and cleats; they swing along the running direction
@@ -751,6 +798,7 @@ function draw() {
   drawField(ST);
   drawShell(ST, fr);
   if (SHOW_TRAILS) drawTrails(ST, T);
+  drawRush(ST, T); rushCap(ST, T);
   const items = playerSprites(ST, fr, T).sort((a, b) => b.z - a.z);
   const bz = (() => { const b = ST.ballAt(T, fr); const c = toCam([b[0], b[2], b[1]]); return c[2]; })();
   let ballDone = false;
@@ -776,7 +824,7 @@ function loop(ts) {
   if (ST && CUR != null && NOSPOIL && T >= (ST.tEnd || ST.T) - 0.05 && !(QUIZ.on && !QUIZ.done)) watched();
   LAST = ts; requestAnimationFrame(loop);
   if (document.hidden || !ONSCREEN) return;
-  const key = [CUR, T, CAM, LABELS, SHOW_TRAILS, SHOW_SHELL, POSF, QUIZ.active, QUIZ.on, QUIZ.done, ORBIT.yaw, ORBIT.pitch, ORBIT.dist, W, H, NOSPOIL].join();
+  const key = [CUR, T, CAM, LABELS, SHOW_TRAILS, SHOW_SHELL, SHOW_RUSH, POSF, QUIZ.active, QUIZ.on, QUIZ.done, ORBIT.yaw, ORBIT.pitch, ORBIT.dist, W, H, NOSPOIL].join();
   if (key !== DKEY || ST !== DST) { DKEY = key; DST = ST; NEED = 40; }
   if (NEED <= 0 || (PHONE && ts - DREW < 30)) return;
   NEED--; DREW = ts; DRAWS++; draw();
@@ -840,7 +888,7 @@ function gamesFor(t) { return INDEX.filter((g) => g.teams.includes(t)).sort((a, 
 function gameLabel(g, t) { const o = g.teams[0] === t ? g.teams[1] : g.teams[0]; const d = new Date(g.date + 'T12:00:00'); let s = `${d.getMonth() + 1}/${d.getDate()} vs ${o}`; if (g.final) { const a = g.final[t], b = g.final[o]; if (a != null && b != null) s += ` · ${a > b ? 'W' : a < b ? 'L' : 'T'} ${a}-${b}`; } return s + ` (${g.n} plays)`; }
 function fillGames(t, pickId) { const L = gamesFor(t); $('game').innerHTML = L.map((g) => `<option value="${g.id}">${gameLabel(g, t)}</option>`).join(''); $('game').value = pickId || (L.length ? L[L.length - 1].id : ''); }
 const FILTERS = { O: [['all', 'All'], ['P', 'Passes'], ['R', 'Runs'], ['big', 'Big plays'], ['td', 'TDs'], ['3d', '3rd/4th down'], ['to', 'Turnovers'], ['sk', 'Sacks']],
-  D: [['all', 'All'], ['P', 'Pass D'], ['R', 'Run D'], ['bz', 'Blitzes'], ['pr', 'Sacks & pressure'], ['to', 'Takeaways'], ['stop', 'Stops'], ['bust', 'Big plays allowed'], ['rot', 'Disguised shells'], ['3d', '3rd/4th down']] };
+  D: [['all', 'All'], ['P', 'Pass D'], ['R', 'Run D'], ['bz', 'Blitzes'], ['stn', 'Stunts'], ['sim', 'Sim pressures'], ['dld', 'Linemen drop'], ['mug', 'Mug looks'], ['pr', 'Sacks & pressure'], ['to', 'Takeaways'], ['stop', 'Stops'], ['bust', 'Big plays allowed'], ['rot', 'Disguised shells'], ['3d', '3rd/4th down']] };
 function drawChips() { $('chips').innerHTML = FILTERS[MODE].map(([k, l]) => `<button class="chip${k === FILTER ? ' on' : ''}" data-f="${k}">${l}</button>`).join(''); }
 drawChips();
 $('mode').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.dataset.m === MODE) return; setMode(b.dataset.m); };
@@ -889,7 +937,7 @@ function situation(G, P) {
 function passes(P) {
   switch (FILTER) {
     case 'P': return P.rp === 'P'; case 'R': return P.rp === 'R';
-    case 'bz': return P.bl; case 'pr': return P.sk || P.pres; case 'stop': return (P.epa || 0) <= -0.8; case 'bust': return (P.epa || 0) >= 1.8 || (P.g || 0) >= 20;
+    case 'bz': return P.bl; case 'stn': return P.rp === 'P' && P.stn; case 'sim': return pressOf(P).sim; case 'dld': return pressOf(P).drops.length > 0; case 'mug': return !!P.mug; case 'pr': return P.sk || P.pres; case 'stop': return (P.epa || 0) <= -0.8; case 'bust': return (P.epa || 0) >= 1.8 || (P.g || 0) >= 20;
     case 'rot': return P.ms && P.mp && P.ms !== P.mp;
     case 'big': return (P.epa || 0) >= 1.8 || (P.g || 0) >= 20; case 'td': return P.td; case '3d': return P.dn >= 3; case 'to': return P.to || P.it; case 'sk': return P.sk;
     default: return true;
@@ -947,8 +995,7 @@ function selectPlay(ref, autoplay) {
     if (P.pk) rows.push(['Package', P.pk.toLowerCase() + (P.fr ? ' · ' + P.fr.toLowerCase() + ' front' : '')]);
     if (P.box) rows.push(['Box', P.box + ' defenders']);
     const dep = (num) => +((P.D.find((x) => x[0] === num) || [])[3] || 0);
-    if (P.ru && P.rp === 'P') { const bl = P.ru.filter((n) => !DLAB.test(lab(n)) && dep(n) > 1.5); rows.push(['Rush', `${P.ru.length}-man${bl.length ? ', blitzing: ' + bl.map((n) => N(n) + ' (' + lab(n) + ')').join(', ') : ''}${P.stn ? ' · stunt up front' : ''}`]); }
-    if (P.mug) rows.push(['Mugged A-gaps', P.mug.toLowerCase()]);
+    { const x = rushText(P, N); if (x.length) rows.push(['Rush', x.map((y) => y[1]).join(' · ')]); }
     if (P.prs && P.prs.length) rows.push(['Press', P.prs.map(N).join(', ')]);
     if (P.rp === 'P' && P.tt != null) rows.push(['Time to throw', P.tt.toFixed(1) + 's' + (P.pres ? ' · QB pressured' : '') + (P.sk ? ' · sacked' : '')]);
     if (P.rp === 'R' && P.poa) rows.push(['Run went', (runDir(P.poa) || P.poa) + (P.rc ? ' · ' + P.rc.toLowerCase() : '')]);
@@ -1047,6 +1094,7 @@ const RHASH = location.hash;
 // ======================================================================== rooms, filters, position focus, tests, clips (Dec 22)
 const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const NEXT = __NEXT__;
+setTimeout(() => { SHOW_RUSH = LS.get('filmRush', true); $('rushb').classList.toggle('on', SHOW_RUSH); $('rushb').onclick = (e) => { SHOW_RUSH = !SHOW_RUSH; LS.set('filmRush', SHOW_RUSH); e.currentTarget.classList.toggle('on', SHOW_RUSH); }; }, 0);
 const LS = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const pct = (x) => Math.round(x * 100) + '%';
 function gameHead(G, t) { const o = G.teams[0] === t ? G.teams[1] : G.teams[0]; const d = new Date(G.date + 'T12:00:00'); let s = `${d.getMonth() + 1}/${d.getDate()} vs ${o}`; if (G.final && G.final[t] != null && G.final[o] != null) s += ` · ${G.final[t] > G.final[o] ? 'W' : G.final[t] < G.final[o] ? 'L' : 'T'} ${G.final[t]}-${G.final[o]}`; return s; }
@@ -1140,6 +1188,13 @@ function tbars(k, side, R, N, val, more) { const mx = R.length ? R[0][1].n : 1, 
   const main = R.filter(([, o], i) => i < 3 || (o.n >= 3 && o.n / N >= 0.02)), rest = R.filter((x) => !main.includes(x)).slice(0, 6);
   return main.map(([c, o]) => { const v = val ? val(c, o) : c; return `<button class="tb${here && on === v ? ' on' : ''}" data-tk="${k}" data-ts="${side}" data-tv="${esc(v)}" title="Watch these ${o.n}"><span>${esc(c)}${vsNat(k, side, c, o.n, N)}</span><b>${pct(o.n / N)}</b><small>${o.n}${more ? ' · ' + more(o) : ''}</small><u><i style="width:${Math.round(100 * o.n / mx)}%"></i></u></button>`; }).join('') + (rest.length ? `<p>Also: ${rest.map(([c, o]) => `${esc(c)} (${o.n})`).join(', ')}</p>` : ''); }
 const topList = (R, n, N, f) => R.slice(0, n).map(([c, o]) => `${f ? f(c) : esc(c)} ${pct(o.n / N)}`).join(' · ');
+const PRK = [['Stunts', (P) => P.stn, 'st'], ['Simulated pressure', (P) => pressOf(P).sim, 'sim'], ['Lineman or edge drops', (P) => pressOf(P).drops.length > 0, 'dr'], ['Mug looks', (P) => P.mug, 'mug']];
+function presHtml(Q, k) { // how they bring pressure in this situation
+  const Z = Q.filter(([P]) => P.ru), n = Z.length; if (n < 6) return ''; const nat = (NATL[k] || {}).P || {}, cmp = (v, a) => (!a || n < 15 ? '' : v >= a * 1.5 ? ` <em class="up" title="National average ${pct(a)}">${(v / a).toFixed(1)}× avg</em>` : v <= a * 0.5 ? ` <em class="dn" title="National average ${pct(a)}">rare</em>` : '');
+  const who = {}, gap = {}; let nb = 0; for (const [P, , G] of Z) for (const b of pressOf(P).blitz) { const w = nm(G, 'D', whose(), b.num) || jn(b.num); who[w] = (who[w] || 0) + 1; gap[b.gap] = (gap[b.gap] || 0) + 1; nb++; }
+  const tp = (o, m, f) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, m).map(([a, c]) => `${f ? f(a) : esc(a)} ${pct(c / nb)}`).join(' · ');
+  return `<h5>Pressure (${n})</h5>${PRK.map(([a, f, c]) => { const v = Z.filter(([P]) => f(P)).length / n; return `<p>${a}: <b>${pct(v)}</b>${cmp(v, nat[c])}</p>`; }).join('')}${nb >= 3 ? `<p>Who blitzes: ${tp(who, 4)}</p><p>Where: ${tp(gap, 4, (g) => GAPN[g])}</p>` : ''}`;
+}
 function tendRows(L) { // one card per situation: the calls by name, and the full breakdown when it's opened
   const out = [];
   for (const [k, lab] of SITS.slice(1, 12)) {
@@ -1158,7 +1213,7 @@ function tendRows(L) { // one card per situation: the calls by name, and the ful
       let h = head(N, `${pct(bl / Q.length)} blitz · ${Q.length} passes`, topList(all, 3, N));
       if (open) { const av = (Z, f) => { const v = Z.map(([P]) => f(P)).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }, R = X.filter(([P]) => P.rp === 'R' && playO(P)), rot = Q.filter(([P]) => P.ms && P.mp), ru = av(Q, (P) => (P.ru ? P.ru.length : null)), bx = av(X, (P) => P.box), fr = tally(X, (P) => (P.fr || '').toLowerCase()), nf = fr.reduce((a, x) => a + x[1].n, 0), pk = tally(X, (P) => (P.pk || '').toLowerCase()), np = pk.reduce((a, x) => a + x[1].n, 0), ag = tally(R, playO).filter((x) => x[1].n >= 3).sort((a, b) => b[1].y / b[1].n - a[1].y / a[1].n);
         h += `<div class="td"><h5>Coverages (${N})</h5>${tbars(k, 'D', all, N, (c, o) => covVal(o.P), (o) => { const Z = C.filter(([P]) => P.cv === o.P.cv); return `${(o.y / o.n).toFixed(1)} yds, blitz ${pct(Z.filter(([P]) => P.bl).length / Z.length)}`; })}
-          <p>${ru != null ? `${ru.toFixed(1)} rushers on average` : ''}${rot.length ? ` · shell rotates ${pct(rot.filter(([P]) => P.ms !== P.mp).length / rot.length)}` : ''}${bx != null ? ` · ${bx.toFixed(1)} in the box` : ''}</p><h5>Front and package</h5><p>${topList(fr, 3, Math.max(1, nf))}</p><p>${topList(pk, 3, Math.max(1, np))}</p>
+          <p>${ru != null ? `${ru.toFixed(1)} rushers on average` : ''}${rot.length ? ` · shell rotates ${pct(rot.filter(([P]) => P.ms !== P.mp).length / rot.length)}` : ''}${bx != null ? ` · ${bx.toFixed(1)} in the box` : ''}</p>${presHtml(Q, k)}<h5>Front and package</h5><p>${topList(fr, 3, Math.max(1, nf))}</p><p>${topList(pk, 3, Math.max(1, np))}</p>
           ${ag.length ? `<h5>Runs against them (${R.length})</h5><p>Most yards: ${ag.slice(0, 3).map(([c, o]) => `${esc(c)} ${(o.y / o.n).toFixed(1)} (${o.n})`).join(' · ')}</p>${ag.length > 3 ? `<p>Fewest: ${ag.slice(-2).reverse().map(([c, o]) => `${esc(c)} ${(o.y / o.n).toFixed(1)} (${o.n})`).join(' · ')}</p>` : ''}` : ''}${N < 15 ? '<p>⚠️ Small sample: treat it as a hint.</p>' : ''}</div>`; }
       out.push(h + '</div>');
     }

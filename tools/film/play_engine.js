@@ -3,6 +3,24 @@
 // The offense always attacks toward +x. Everything charted is used as charted: spots, motion, routes, throw, run concept and direction,
 // hole, first contact, yards after contact, tacklers, pressures. What isn't charted (exact steps, who each blocker takes) follows the concept's rules.
 const DT = 0.05; let SNAP = 1.4;
+// Who's coming and how, from the charting: blitzers (rushed from off the ball) and their gap, linemen and edges who dropped, stunts, simulated pressure.
+// PFF names the looper only when he came free (type S); otherwise the pair is read from who won inside or outside, and marked likely.
+const GAPX = { A: 0.65, B: 1.95, C: 3.3, D: 4.4, E: 5.4 }, gapOf = (l) => (Math.abs(l) < 1.35 ? 'A' : Math.abs(l) < 2.7 ? 'B' : Math.abs(l) < 4.1 ? 'C' : 'E');
+function pressOf(P) {
+  if (P._pr) return P._pr; const out = { n: (P.ru || []).length, blitz: [], drops: [], bail: [], stunt: null, sim: false, mug: P.mug || '' }; if (P.rp !== 'P' || !P.ru) return out;
+  const Q = new Map(P.D.map((d) => [d[0], { num: d[0], lab: d[1], lat: d[2], dep: d[3] }])), R = P.ru.map((n) => Q.get(n)).filter(Boolean), up = (d) => d.dep <= 1.6 && /^(LEO|LE|DLT|NT|DRT|RE|REO|NLT|NRT|LOLB|ROLB)$/.test(d.lab), ub = new Map((P.ub || []).map((x) => [x[0], x])), prd = new Map((P.prd || []).map((x) => [x[0], x]));
+  const front = R.filter(up).sort((a, b) => a.lat - b.lat), used = front.map((d) => d.lat);
+  for (const d of R) if (!up(d)) { const u = ub.get(d.num); let x; if (u && GAPX[u[1][1]]) x = GAPX[u[1][1]] * (u[1][0] === 'R' ? 1 : -1); else if (d.dep <= 1.6 && Math.abs(d.lat) < 6) x = d.lat || 0.4; else { let bs = 1e9; for (const g of ['A', 'B', 'C', 'E']) for (const s of [-1, 1]) { const y = GAPX[g] * s, c = Math.abs(y - clamp(d.lat, -5.4, 5.4)) + (used.some((z) => Math.abs(z - y) < 0.7) ? 1.2 : 0); if (c < bs) { bs = c; x = y; } } } used.push(x); out.blitz.push({ num: d.num, lab: d.lab, lat: x, gap: gapOf(x), side: x > 0 ? 'right' : 'left', sure: !!u }); }
+  for (const n of P.cp || []) { const d = Q.get(n); if (d && up(d)) out.drops.push(d); else if (d && P.mug && d.dep <= 1.6 && Math.abs(d.lat) < 4) out.bail.push(d); }
+  out.sim = out.n <= 4 && out.blitz.length > 0 && out.drops.length > 0;
+  if (P.stn && front.length > 1) {
+    const nb = (d, s) => front.filter((x) => x !== d && (s > 0 ? x.lat > d.lat : x.lat < d.lat)).sort((a, b) => Math.abs(a.lat - d.lat) - Math.abs(b.lat - d.lat))[0]; let loop = front.find((d) => (ub.get(d.num) || [])[2] === 'S'), exit = null, sure = false;
+    if (loop) { const u = ub.get(loop.num); exit = GAPX[u[1][1]] ? GAPX[u[1][1]] * (u[1][0] === 'R' ? 1 : -1) : null; sure = true; }
+    else { const how = (d) => (prd.get(d.num) || [])[1], edge = (d) => Math.abs(d.lat) > 3; loop = front.find((d) => how(d) === 'U') || front.find((d) => (edge(d) && how(d) === 'I') || (!edge(d) && how(d) === 'O')); if (!loop) { const E = front.filter(edge); loop = E.length ? E[(P.i || 0) % E.length] : front[0]; } }
+    const wide = Math.abs(loop.lat) > 3, sg = exit != null ? Math.sign(exit - loop.lat) || 1 : wide ? -Math.sign(loop.lat) : Math.sign(loop.lat) || 1, pick = nb(loop, sg) || nb(loop, -sg);
+    if (pick) { if (exit == null) exit = wide ? Math.sign(loop.lat) * 0.65 : Math.sign(pick.lat - loop.lat) * 5; out.stunt = { loop: loop.num, pick: pick.num, exit, gap: gapOf(exit), sure }; } }
+  Object.defineProperty(P, '_pr', { value: out, enumerable: false }); return out;
+}
 function buildPlay(G, P) {
   let seed = (P.i || 1) % 2147483647; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; rnd(); // same play, same picture every time
   const offTeam = G.teams[G.codes.indexOf(P.o)], defTeam = G.teams[G.codes.indexOf(P.o) ^ 1];
@@ -163,6 +181,12 @@ function buildPlay(G, P) {
       put(mid || Z.slice().sort((a, b) => b.p0[0] - a.p0[0])[0], 18, 26.67); for (const c of cor) if (!land.has(c)) { const s = side(c); if (s === cl) put(c, 5.5, s ? 47.5 : 5.8); else put(c, 17, s ? 44.4 : 8.9); } spread(/SEAM/.test(cv) ? 10 : 9, /SEAM/.test(cv) ? [7, 18.5, 26.67, 34.8, 46] : [7, 20, 33.3, 46]); }
     else spread(9, [8, 17, 26.67, 36, 45]);
   }
+  // ---------------- the rush: every rusher gets a lane; stunts cross, blitzers hit their gap
+  const press = pressOf(P), lane = new Map(); if (isPass) { const how = new Map((P.prd || []).map((x) => [x[0], x[1]])), sn = press.stunt; for (const q of D) { if (!rushers.has(q.num)) continue; const l = lat(q), s = Math.sign(l) || 1, h = how.get(q.num) || '', bz = press.blitz.find((b) => b.num === q.num);
+      if (sn && q.num === sn.loop) { const pk = find(sn.pick, 'D'); lane.set(q, { end: 1.9, loop: true, v: 5, pts: [[los + 1.5, CY(by + lerp(l, lat(pk), 0.25))], [los + 1.5, CY(by + lerp(lat(pk), sn.exit, 0.7))], [los - 1.4, CY(by + sn.exit)]] }); }
+      else if (sn && q.num === sn.pick) { const lp = find(sn.loop, 'D'); lane.set(q, { end: 1.1, v: 3.6, pts: [[los - 0.5, CY(by + lerp(l, lat(lp), 0.62))]] }); }
+      else if (bz) lane.set(q, { end: 1.3, v: 6.4, pts: [[los + 0.4, CY(by + bz.lat)], [los - 1.3, CY(by + bz.lat)]] });
+      else { const o = /^O|^BO/.test(h) ? 1.1 : /^I|^BI/.test(h) ? -1.1 : Math.abs(l) > 3.4 ? 0.5 : 0; lane.set(q, { end: 0.8, v: 4.6, pts: [[los - 0.7, CY(by + l + s * o)]] }); } } }
   // ---------------- simulate: blockers and defenders react to each other; charted events happen on time
   const st = pl.map((q) => { const p = posAt(q, 0); return { x: p[0], y: p[1], vx: 0, vy: 0 }; }), S = (q) => st[IX.get(q)], byD = new Map(); for (const [q, j] of jobs) if (j.d && !j.help) byD.set(j.d, [q, j]);
   const star = new Map(); // defenders with an appointment: [time, how far off]
@@ -188,7 +212,8 @@ function buildPlay(G, P) {
       if (ap && t > SNAP + 0.25) { const [ta, gap, miss] = ap, c = carry && carry.side === 'O' ? carry : handoff.q; if (t < ta) { const e = posAt(c, ta), sd = Math.sign(s.y - e[1]) || 1, ex = e[0] + gap * 0.75, ey = CY(e[1] + sd * gap * 0.65), need = Math.hypot(ex - s.x, ey - s.y) / Math.max(DT, ta - t); if (need > (t >= (isPass ? Math.min(handoff.t, tThrow) : handoff.t) - 0.2 ? 2.6 : 5.6) || (ta - t < 0.7 && t > handoff.t)) { step(s, ex, ey, Math.min(10, need * 1.02), 0, 0.6); continue; } }
         else if (miss) { if (t < ta + 1.1) { step(s, s.x, s.y, 0, 0, 0.3); continue; } } else { const e = posAt(c, t); step(s, e[0] + gap * 0.75, CY(e[1] + (Math.sign(s.y - e[1]) || 1) * gap * 0.65), 7.5, 0.05, 0.6); continue; } }
       if (isPass && t < tEnd) {
-        if (rushers.has(q.num)) { const pr = prT.has(q.num), t1 = P.sk ? tEnd : tPress, run = t - SNAP; let stop = pr ? Math.max(1.05, 3.4 * clamp((t1 - 0.15 - t) / Math.max(0.5, t1 - SNAP), 0, 1) + 1) : Math.max(1.9, 4.3 - run * 0.5), v = bk && !P.scr ? (Math.hypot(S(bk[0]).x - s.x, S(bk[0]).y - s.y) < 1.35 ? (pr ? 3.4 : 1.7) : 4.4) : dep(q) > 2 ? 6 : 4.8; if (!bk && pr) v = Math.max(3, Math.min(6.5, (Math.hypot(qp[0] - s.x, qp[1] - s.y) - 1.05) / Math.max(0.1, t1 - t))); if (carry === qb && P.sc && t > tThrow) { v = 5; stop = 1.8; }
+        if (rushers.has(q.num)) { const ln = lane.get(q); if (ln && ln.pts.length && t - SNAP < ln.end && !(P.scr && t > tThrow)) { const w = ln.pts[0], b = bk && !ln.loop && Math.hypot(S(bk[0]).x - s.x, S(bk[0]).y - s.y) < 1.1; step(s, w[0], w[1], b ? ln.v * 0.5 : ln.v, 0, 0.4); if (Math.hypot(w[0] - s.x, w[1] - s.y) < 0.55) ln.pts.shift(); continue; }
+          const pr = prT.has(q.num), t1 = P.sk ? tEnd : tPress, run = t - SNAP; let stop = pr ? Math.max(1.05, 3.4 * clamp((t1 - 0.15 - t) / Math.max(0.5, t1 - SNAP), 0, 1) + 1) : Math.max(1.9, 4.3 - run * 0.5), v = bk && !P.scr ? (Math.hypot(S(bk[0]).x - s.x, S(bk[0]).y - s.y) < 1.35 ? (pr ? 3.4 : 1.7) : 4.4) : dep(q) > 2 ? 6 : 4.8; if (!bk && pr) v = Math.max(3, Math.min(6.5, (Math.hypot(qp[0] - s.x, qp[1] - s.y) - 1.05) / Math.max(0.1, t1 - t))); if (carry === qb && P.sc && t > tThrow) { v = 5; stop = 1.8; }
           const w = Math.abs(lat(q)) > 3.4 && run < 1.7 ? [qp[0] + 1.2, qp[1] + Math.sign(lat(q)) * 2] : qp; step(s, w[0], w[1], v * late, stop, 0.35); continue; }
         if (q === bu && t > tThrow - 0.25) { const e = throwInfo.to, need = Math.hypot(e[0] - s.x, e[1] - s.y) / Math.max(DT, throwInfo.t1 - t); step(s, e[0] - 0.3, e[1] + 0.35, Math.min(9.5, t < throwInfo.t1 ? need : 2), 0.1, 0.6); continue; }
         const r = mm.get(q), L = land.get(q), tight = q === c1 ? (P.pr === 'COMPLETE' ? 1.6 : 1) : 1.3;
@@ -222,5 +247,5 @@ function buildPlay(G, P) {
     if (t < SNAP) return [C.p0[0] + 0.5, C.p0[1], 0.15];
     const last = ballPath[ballPath.length - 1]; if (last.hold) { const i = IX.get(last.hold); return [fr[i * 2] + 0.35, fr[i * 2 + 1] + 0.25, 1.0]; } return [last.to[0], last.to[1], 0.12];
   };
-  return { deepIdx: pl.reduce((bi, q, i) => q.side === 'D' && (bi < 0 || q.p0[0] > pl[bi].p0[0]) ? i : bi, -1), mm, fam, rushers, genericRoutes, G, P, pl, frames, T, tEnd, tContact, tThrow: isPass ? tThrow : null, throwInfo, target, qb, los, by, xe, offTeam, defTeam, ballAt, path, isPass, carrier: handoff ? handoff.q : null, routes, jobs, snap: SNAP };
+  return { deepIdx: pl.reduce((bi, q, i) => q.side === 'D' && (bi < 0 || q.p0[0] > pl[bi].p0[0]) ? i : bi, -1), mm, fam, rushers, genericRoutes, G, P, pl, frames, T, tEnd, tContact, tThrow: isPass ? tThrow : null, throwInfo, target, qb, los, by, xe, offTeam, defTeam, ballAt, path, isPass, carrier: handoff ? handoff.q : null, routes, jobs, snap: SNAP, press };
 }

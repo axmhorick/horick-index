@@ -178,7 +178,7 @@ for fn in FEEDS:
                  fc=(LL('pff_FIRSTCONTACT') or [''])[0], yc=num(r['pff_YARDSAFTERCONTACT']), ta=LL('pff_TACKLEASSIST'), mt=LL('pff_MISSEDTACKLE'), nt=(r['pff_NON_TACKLE_TYPE'] or '')[:3])
         if r['pff_RUNPASS'] == 'P':
             P.update(dbt=r['pff_DROPBACKTYPE'] if r['pff_DROPBACKTYPE'] != 'SD' else '', scd=r['pff_QBSCRAMBLE'], pb=LL('pff_PASSBLOCKING'), c1=(LL('pff_PASSCOVERAGE1') or [''])[0], bu=(LL('pff_PASSBREAKUP') or [''])[0],
-                     pf=(LL('pff_PLAYACTIONFAKE') or [''])[0], prd=[[short(a), b, short(c)] for a, b, c in re.findall(r'(\w+ D\d+) \((\w+)\) ?(\w+ \d+)?', r['pff_PRESSUREDETAIL'] or '')], tpr=num(r['pff_TIMETOPRESSURE']), ic=r['pff_INCOMPLETIONTYPE'], rpo=r['pff_RUNPASSOPTION'] == '1')
+                     pf=(LL('pff_PLAYACTIONFAKE') or [''])[0], prd=[[short(a), b, short(c)] for a, b, c in re.findall(r'(\w+ D\d+) \((\w+)\) ?(\w+ \d+)?', r['pff_PRESSUREDETAIL'] or '')], tpr=num(r['pff_TIMETOPRESSURE']), ub=[[short(a), b + c, d] for a, b, c, d in re.findall(r'(\w+ D\d+) \((\w)\.(\w)\.(\w)\)', r['pff_UNBLOCKEDPRESSURE'] or '')], ic=r['pff_INCOMPLETIONTYPE'], rpo=r['pff_RUNPASSOPTION'] == '1')
         else:
             P.update(rd=(r['pff_RBDIRECTION'] or '')[:1], pi=r['pff_POAINTENDED'] if r['pff_POAINTENDED'] != r['pff_POAACTUAL'] else '', c2=r['pff_RUNCONCEPTSECONDARY'], rpo=r['pff_RUNPASSOPTION'] == '1')
         P.update(bc=short(bc), tk=short(tk), td=bool(r['pff_TOUCHDOWN']), to=r['pff_TURNOVER'] == '1', pen=r['pff_PENALTY'],
