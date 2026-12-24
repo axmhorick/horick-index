@@ -759,22 +759,33 @@ dash.draw('cardNotes', (el) => {
   if (rr && rr.to_note) line('Turnovers', rr.to_note);
 });
 
+// ---- 🏈 season record leaves out the non-playoff bowls (tools/site/bowl_record.py) ----
+function bowlOnly(all) { // week 16+ except Army-Navy and every playoff game; a playoff team never plays a non-playoff bowl
+  const isCfp = (r) => /CFP|Playoff|National Championship/i.test((bowlFor(r) || '') + ' ' + (r.source || '')), T = new Set();
+  for (const r of all) if (+r.week >= 16 && isCfp(r)) { T.add(r.away); T.add(r.home); }
+  return (r) => +r.week >= 16 && !isCfp(r) && !(T.has(r.away) && T.has(r.home)) && [r.away, r.home].sort().join('|') !== 'Army|Navy';
+}
+function pickRec(R, kind, tier) { // same tiers as the season summary: 4.2 and 8.3 points for spreads and totals, 2 and 4 for team totals
+  const cut = kind === 'tt' ? [2, 4] : [4.2, 8.3], o = { w: 0, l: 0, p: 0 };
+  const add = (z, e) => { if (!z || (tier && tier !== (e >= cut[1] ? 'strong' : e >= cut[0] ? 'medium' : 'lean'))) return; o[z === 'win' ? 'w' : z === 'loss' ? 'l' : 'p']++; };
+  for (const r of R) { if (kind === 'tt') for (const s of ['away', 'home']) add(r['tt_' + s + '_result'], r['tt_' + s + '_conf'] === 'strong' ? 9 : r['tt_' + s + '_conf'] === 'medium' ? 3 : 0); else if (kind === 'tot') add(r.total_result, Math.abs(+r.total_edge)); else add(r.result, Math.abs(+r.edge)); }
+  o.u = Math.round((o.w - 1.1 * o.l) * 10) / 10; o.pct = o.w + o.l ? (100 * o.w / (o.w + o.l)).toFixed(1) : ''; return o;
+}
 dash.draw('atsTiles', (el) => {
-  const s = ok('picks_summary');
+  const all = ok('picks');
   el.replaceChildren();
-  if (!s) { el.textContent = '—'; return; }
-  const want = [['all', 'Season ATS'], ['strong', 'ATS strong'], ['medium', 'ATS medium'], ['lean', 'ATS lean'],
-    ['tot_all', 'Season O/U'], ['tot_strong', 'O/U strong'], ['tot_medium', 'O/U medium'], ['tot_lean', 'O/U lean'],
-    ['tt_all', 'Season team totals'], ['tt_strong', 'Team totals edge 4+'], ['tt_medium', 'Team totals edge 2-4'], ['tt_lean', 'Team totals edge under 2']];
-  for (const [b, label] of want) {
-    const r = s.find((x) => x.bucket === b);
-    if (!r) continue;
-    const box = document.createElement('div');
-    const l = document.createElement('div'); l.className = 'pr-stat-l'; l.textContent = label;
-    const v = document.createElement('div'); v.className = 'pr-stat-v'; v.textContent = r.wins + '-' + r.losses;
-    const sub = document.createElement('div'); sub.className = 'pr-stat-r';
-    sub.textContent = (r.win_pct !== '' && r.win_pct != null) ? `${r.win_pct}% · ${(+r.units > 0 ? '+' : '') + r.units} units` : 'No graded games yet';
-    box.append(l, v, sub); el.append(box);
+  if (!all) { el.textContent = '—'; return; }
+  const isB = bowlOnly(all), season = all.filter((r) => !isB(r)), bowls = all.filter(isB);
+  const tile = (R, kind, tier, label) => {
+    const x = pickRec(R, kind, tier), box = document.createElement('div'), l = document.createElement('div'), v = document.createElement('div'), sub = document.createElement('div');
+    l.className = 'pr-stat-l'; l.textContent = label; v.className = 'pr-stat-v'; v.textContent = x.w + '-' + x.l; sub.className = 'pr-stat-r';
+    sub.textContent = x.pct ? `${x.pct}% · ${(x.u > 0 ? '+' : '') + x.u.toFixed(1)} units` : 'No graded games yet'; box.append(l, v, sub); el.append(box);
+  };
+  for (const [k, names] of [['ats', ['Season ATS', 'ATS strong', 'ATS medium', 'ATS lean']], ['tot', ['Season O/U', 'O/U strong', 'O/U medium', 'O/U lean']], ['tt', ['Season team totals', 'Team totals edge 4+', 'Team totals edge 2-4', 'Team totals edge under 2']]]) names.forEach((n, i) => tile(season, k, ['', 'strong', 'medium', 'lean'][i], n));
+  if (bowls.length) {
+    const n = document.createElement('p'); n.className = 'pr-muted'; n.style.cssText = 'grid-column:1/-1;flex-basis:100%;font-size:13px;margin:6px 0 0';
+    n.textContent = 'Bowl games outside the playoff are kept out of the season record. Opt-outs, transfers and coaching changes make them harder to read. Playoff games count toward the season.'; el.append(n);
+    tile(bowls, 'ats', '', 'Bowls ATS'); tile(bowls, 'tot', '', 'Bowls O/U'); tile(bowls, 'tt', '', 'Bowls team totals');
   }
 });
 
@@ -846,6 +857,9 @@ dash.draw('atsTable', (tb) => {
     const tt = { w: 0, l: 0, p: 0 }; for (const r of rows) for (const k of ['tt_away_result', 'tt_home_result']) { if (r[k] === 'win') tt.w++; else if (r[k] === 'loss') tt.l++; else if (r[k] === 'push') tt.p++; } tt.u = Math.round((tt.w - 1.1 * tt.l) * 10) / 10;
     const fmt = (x) => `${x.w}-${x.l}${x.p ? '-' + x.p : ''} (${x.u > 0 ? '+' : ''}${x.u}u)`;
     recEl.textContent = n ? `${wkName(wk)}: ${fmt(a)} ATS · ${fmt(t)} O/U · ${fmt(tt)} team totals · ${n} of ${rows.length} graded` : `${wkName(wk)}: no graded games yet`;
+    /*BOWLREC*/ { const isB = bowlOnly(all), D = rows.filter((r) => r.result), B = D.filter(isB), C = D.filter((r) => !isB(r));
+      if (rows.some(isB)) { const f = (R) => ['ats', 'tot', 'tt'].map((k, i) => { const x = pickRec(R, k, ''); return `${x.w}-${x.l}${x.p ? '-' + x.p : ''} (${x.u > 0 ? '+' : ''}${x.u}u) ${['ATS', 'O/U', 'team totals'][i]}`; }).join(' · ');
+        recEl.replaceChildren(...[['Playoff and Army–Navy', C], ['Other bowls', B]].map(([t, R]) => { const d = document.createElement('span'); d.style.display = 'block'; d.textContent = `${t}: ${R.length ? f(R) : 'no graded games yet'}`; return d; })); } }
   }
   const kmin = (r) => { const m = String(r.kickoff || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i); if (!m) return 9999; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return h * 60 + +m[2]; };
   const byTime = (a, b) => (+b.week - +a.week) || String(a.date || '').localeCompare(String(b.date || '')) || (kmin(a) - kmin(b)) || (Math.abs(+b.edge) - Math.abs(+a.edge));
