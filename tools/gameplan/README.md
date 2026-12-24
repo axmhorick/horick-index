@@ -20,3 +20,6 @@ Rebuild (PFF data is licensed: decrypted games, film and page stay in a temp fol
 3. `python3 report.py --games T/games --con T/con.json --data <project data/> --out T/out` (add `--only "Texas,Tulane"` to test)
 4. `node pack.js T/out scout.html T/gameplan.html ../../private/scout` (new random key each time, stored only inside the encrypted page, so always push both)
 5. `PASS=… SALT=… node encrypt_page.js T/gameplan.html private/gameplan.html "Scouting reports (private)"`, decrypt and compare byte for byte, delete T.
+
+Changed only the page (scout.html)? Skip the rebuild: decrypt `private/gameplan.html` to T/old.html, `node pack.js --page T/old.html scout.html T/gameplan.html`, then step 5.
+Picking a matchup: tap your side in the games list (or type a team) and the opponent is filled in; "Switch sides" flips it; the last matchup reopens next time.
