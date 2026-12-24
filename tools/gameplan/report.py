@@ -33,6 +33,25 @@ def topn(c, n=2, skip=()):
     c = C({k: v for k, v in c.items() if k and k not in skip}); return c.most_common(n)
 def names(c, n=2, skip=SKIP, fmt=T): return ', '.join(f'{fmt(k)} ({v})' for k, v in topn(c, n, skip)) or '–'
 
+# ---- booth snaps (order must match booth.js)
+BPE = ['11', '12', '21', '10', '13', '22', '20']; BFA = ['2x2', '3x1', 'Empty', 'Two-back', 'Other']; BBK = ['Gun strong', 'Gun weak', 'Pistol', 'Under center', 'Gun split', 'Gun two-back', 'Empty']; BCV = ['Cover 0', 'Cover 1', '2-Man', 'Cover 2', 'Cover 3', 'Cover 4', 'Cover 6']
+ix_ = lambda L, v, o=None: L.index(v) if v in L else (len(L) if o is None else o)
+def bkey(x):
+    P = x['P']; d = P.get('ds') or 10; z = P['x0']; sd = P.get('sd') or 0
+    return [max(1, min(4, P.get('dn') or 1)) - 1, 0 if d <= 2 else 1 if d <= 6 else 2 if d <= 10 else 3, ix_(BPE, x['pers']), ix_(BFA, x['fam']), ix_(BBK, x['bk']), 0 if z <= 10 else 1 if z < 80 else 2 if z < 95 else 3, 0 if sd <= -9 else 2 if sd >= 9 else 1]
+def bsnapO(x, ci):
+    P = x['P']; c = x['call']; ds = (1 if x['dir'] == x['st'] else 0) if x['run'] and x['dir'] else -1
+    return bkey(x) + [int(x['run']), ci.get(c, -1), ds, jn(P.get('bc') if x['run'] else P.get('tg')) if (P.get('bc') if x['run'] else P.get('tg')) else 0, int(bool(x['ok'])), ix_(BCV, x['cov'], -1) if not x['run'] else -1, len(P.get('ru') or []) if not x['run'] else 0, x['G']['id'], x['i']]
+def bsnapD(x, ci):
+    k = bkey(x); P = x['P']; return k[:4] + [k[5], {'O': 0, 'C': 1}.get(P.get('ms'), -1), int(x['run']), ix_(BCV, x['cov'], -1), int(bool(P.get('bl'))), ci.get(x['call'], -1), int(bool(x['ok'])), x['G']['id'], x['i']]
+def bcells(S0):
+    O, D = collections.defaultdict(lambda: [0, 0]), collections.defaultdict(lambda: [0] * 9)
+    for x in S0:
+        k = tuple(bkey(x)); O[k][0] += 1; O[k][1] += int(x['run'])
+        if not x['run']:
+            s = bsnapD(x, {}); c = D[tuple(s[:6])]; c[0] += 1; c[1] += s[8]
+            if s[7] >= 0: c[2 + s[7]] += 1
+    return [list(k) + v for k, v in O.items()], [list(k) + v for k, v in D.items()]
 class Report:
     def __init__(s, opp, g, S, D):
         s.b = B.Book(s_me(g, opp), opp, g or {}, S, D); s.opp, s.g, s.S, s.D = opp, g, S, D; s.off, s.de = s.b.off, s.b.de; s.pages, s.reels = [], []; s.last = s.b.last
@@ -70,7 +89,7 @@ class Report:
         return [x[2] for x in sorted(out, reverse=True)]
     def build(s):
         s.tells(); s.summary(); s.o_people(); s.o_early(); s.o_plays(); s.o_third(); s.o_red(); s.d_early(); s.d_press(); s.d_red(); s.d_attack(); s.tips(); s.cards(); s.appendix()
-        ids = ''.join(sorted(s.last)); return dict(team=s.opp, color=s.D['color'].get(s.opp, '#333'), record=s.D['teams'][s.opp]['record'], coach=s.D['teams'][s.opp]['head_coach'], thru=max(x['date'] for x in s.off), pages=s.pages, reels=s.reels)
+        ids = ''.join(sorted(s.last)); return dict(team=s.opp, color=s.D['color'].get(s.opp, '#333'), record=s.D['teams'][s.opp]['record'], coach=s.D['teams'][s.opp]['head_coach'], thru=max(x['date'] for x in s.off), pages=s.pages, reels=s.reels, bo=[bsnapO(x, s.S['ci']) for x in sorted(s.off, key=lambda x: (x['date'], x['i']))], bd=[bsnapD(x, s.S['ci']) for x in sorted(s.de, key=lambda x: (x['date'], x['i']))], nm={jn(n): v for (sd, n), v in s.b.names.items() if sd == 'O' and v}, comes=[s.nm('D', n) for n, _ in s.comers()[:3]], out=[r['player'] for r in s.inj.values() if r['status'].lower().startswith('out')])
     # ------------------------------------------------ tells
     def tells(s):
         b = s.b; H = b.__class__
@@ -402,7 +421,7 @@ def main():
             if x['call'] in ix and x['fam'] != 'Other': c[ix[x['call']]][f"{x['pers']} {FN[x['fam']]}"] += 1
         lk[t] = {k: v.most_common(1)[0][0] for k, v in c.items()}
         de = S['de'][t]; cs.setdefault('exp', {})[t] = [None if len(V := [x for x in de if f(x) and not x['run'] and x['cov']]) < 8 else [' '.join(f'{k} {ps(v, len(V))}' for k, v in C(x['cov'] for x in V).most_common(1)), pc(sum(bool(x['P'].get('bl')) for x in V), len(V))] for _, f in SITS]
-    cs['look'] = lk; ONLY = [x.strip() for x in a.only.split(',') if x.strip()]
+    cs['look'] = lk; S['ci'] = ix; cs['co'], cs['cd'] = bcells(S0); ONLY = [x.strip() for x in a.only.split(',') if x.strip()]
     for t in TM:
         if ONLY and t not in ONLY: continue
         json.dump(Report(t, up.get(t), S, D).build(), open(os.path.join(a.out, slug(t) + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))

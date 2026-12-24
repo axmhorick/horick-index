@@ -23,3 +23,11 @@ Rebuild (PFF data is licensed: decrypted games, film and page stay in a temp fol
 
 Changed only the page (scout.html)? Skip the rebuild: decrypt `private/gameplan.html` to T/old.html, `node pack.js --page T/old.html scout.html T/gameplan.html`, then step 5.
 Picking a matchup: tap your side in the games list (or type a team) and the opponent is filled in; "Switch sides" flips it; the last matchup reopens next time.
+
+## Booth (Dec 24)
+First tab. Tap down, to go, personnel, formation, back (or use the keys shown on the buttons) and it gives run/pass odds, likely calls, direction, who gets it and what has held up;
+"We have the ball" gives coverage, blitz and our best calls. Run / Pass logs the snap (kept in the browser, counts three times). Two printed cards sit under it and are what "Print this section" prints.
+- `booth.js` the predictor (league snaps weighted by how alike the look is, moved by the team's own lean, then blended with the team's snaps), `booth_ui.js` the screen and cards, both put into the page by `pack.js`.
+- `node booth_test.js T/out` tests it on each team's last three games, learned from the rest. Dec 24: run/pass right 68.5%; right 78% when it says 70-80, 88% at 80-90, 91% at 90+;
+  run call in its top three 66%, pass call in its top four shown (tested on three) 41%; coverage first guess 42%, top two 69%, man or zone 75%. Re-run it after any change to the weights.
+- The snap rows in report.py (`bkey`, `bsnapO`, `bsnapD`) must stay in the order booth.js expects.
