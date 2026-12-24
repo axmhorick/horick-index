@@ -39,3 +39,12 @@ If the call is one of our top five runs or passes, one of our own charted snaps 
 - The textbook drawings are standard football, not charted. "Screen" is drawn as a tunnel screen. A call with no drawing stays plain text.
 
 `PASS=… node publish_page.js` does the page-only change in one step: unlock `private/gameplan.html`, put in the current page code, lock it with the same password, check it, save.
+
+## Deep call sheets (Dec 24)
+Fourteen situations (4th down, two-minute, goal line and the rest) instead of eight. Calls are grouped into runs, quick game, dropback, play action and screens, and under each call is every way it has been run
+(personnel and formation, read / RPO / rollout / kind of screen, then the back, motion, side or target), each with its own count and film. Shots of 20+ yards and calls shown three times or fewer all year get their own boxes.
+- Call sheet = ours, best bets first. "Their offense: call sheet" (Defense tab) = most used first. "Their defense: call sheet" (Offense tab) = coverage, front, rush, disguise, who comes.
+- Ranking always uses the family's numbers. Never rank or make a claim off one version's count.
+- `deep.py` the counting (report.py adds it on a full rebuild), `deep_ui.js` the pages.
+- `PASS=... node publish_deep.js` adds the sheets to the reports from the locked film in `private/film`, no PFF files needed. Run it after new film goes in, then `publish_page.js`. The "Update scouting page" button on GitHub does both.
+- PFF marks an RPO only when the ball is handed off, so RPO counts run low.

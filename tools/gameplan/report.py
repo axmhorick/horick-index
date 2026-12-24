@@ -4,7 +4,7 @@ usage: python3 report.py --games DIR --con con.json --data DATA_DIR --out OUTDIR
 Writes OUTDIR/<slug>.json (one per team, to be encrypted) and OUTDIR/meta.json (menu, call-sheet numbers)."""
 import argparse, collections, hashlib, json, math, os, re, statistics as st, sys
 from datetime import datetime
-import build_gameplan as B
+import build_gameplan as B, deep
 from build_gameplan import C, rd, ps, pc, jn, eff, DDT, metrics
 from label import MAN, UP
 from draw import play, look, dpos, esc
@@ -424,7 +424,7 @@ def main():
     cs['look'] = lk; S['ci'] = ix; cs['co'], cs['cd'] = bcells(S0); ONLY = [x.strip() for x in a.only.split(',') if x.strip()]
     for t in TM:
         if ONLY and t not in ONLY: continue
-        json.dump(Report(t, up.get(t), S, D).build(), open(os.path.join(a.out, slug(t) + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+        json.dump(dict(Report(t, up.get(t), S, D).build(), deep=deep.build(t, S['off'][t], S['de'][t], K['R'])), open(os.path.join(a.out, slug(t) + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     json.dump(dict(teams=TM, slug={t: slug(t) for t in TM}, games=[[r['away'], r['home'], datetime.strptime(r['date'], '%Y-%m-%d').strftime('%b %-d')] for r in G], cs=cs, built=datetime.now().strftime('%b %-d, %Y')), open(os.path.join(a.out, 'meta.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     print('reports:', len(ONLY or TM), 'snaps:', len(S0))
 if __name__ == '__main__': main()
