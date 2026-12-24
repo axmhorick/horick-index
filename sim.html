@@ -2394,15 +2394,19 @@ const SimAdv = (() => {
     if (b === 's' || b === 'gl') { for (const k of ['12', '13', '21', '22']) pers[k] = (pers[k] || 0) + 0.2; if (st !== 'option') pers['13'] = (pers['13'] || 0) + 0.15; }
     if (b === 'L') { pers['10'] = (pers['10'] || 0) + 0.15; pers['11'] = (pers['11'] || 0) + 0.2; }
     const runc = { ...STY_RUN[st] }; if (b === 's' || b === 'gl') { runc.qbpower = (runc.qbpower || 0) + 0.15; runc.power = (runc.power || 0) + 0.15; }
-    return { src: 'public', run: null, pers, form: null, runc, passc: null };
+    return { src: 'public', run: null, pers: tilt(pers, T.name, 0.35), form: null, runc: tilt(runc, T.name, 0.7), passc: null };
   }
   const D_COV = { e: { c3: 0.3, c4: 0.22, c1: 0.18, c2: 0.12, c6: 0.08, c0: 0.05, c2m: 0.05 }, l: { c3: 0.28, c4: 0.24, c1: 0.15, c2: 0.15, c6: 0.1, c0: 0.04, c2m: 0.04 }, L: { c3: 0.22, c4: 0.2, c1: 0.18, c2: 0.14, c6: 0.08, c0: 0.08, c2m: 0.1 }, m: { c1: 0.25, c3: 0.25, c4: 0.15, c2: 0.1, c0: 0.1, c2m: 0.1, c6: 0.05 }, s: { c1: 0.3, c0: 0.25, c3: 0.25, c4: 0.1, c2: 0.1 }, rz: { c1: 0.3, c3: 0.25, c0: 0.15, c4: 0.15, c2: 0.15 }, gl: { c0: 0.45, c1: 0.4, c3: 0.15 } };
   const D_BLITZ = { e: 0.25, l: 0.25, L: 0.35, m: 0.35, s: 0.4, rz: 0.35, gl: 0.45 };
   const D_PKG = { light: { nickel: 0.8, dime: 0.1, base: 0.1 }, mid: { base: 0.55, nickel: 0.45 }, heavy: { base: 0.7, heavy: 0.3 } };
   const weightOf = (p) => (PERS[p].light ? 'light' : PERS[p].heavy ? 'heavy' : 'mid');
+  function tilt(o, name, amt) {
+    if (!o || !name) return o; const h = (x) => { let v = 2166136261; for (let i = 0; i < x.length; i++) v = Math.imul(v ^ x.charCodeAt(i), 16777619); v = Math.imul(v ^ (v >>> 15), 2246822507); v = Math.imul(v ^ (v >>> 13), 3266489909); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
+    const t0 = Object.values(o).reduce((a, v) => a + v, 0), L = Object.entries(o).map(([k, v]) => [k, v * Math.exp(amt * (2 * h(name + '|' + k) - 1))]), t = L.reduce((a, x) => a + x[1], 0) || 1; return Object.fromEntries(L.map(([k, v]) => [k, v * t0 / t]));
+  }
   function dprofile(T, b) {
     const P = TEND && TEND[T.name], d = P && P.def && P.def[b];
-    return { src: d ? 'pff' : 'public', cov: (d && d.cov && Object.keys(d.cov).length ? d.cov : D_COV[b]), blitz: d ? d.blitz : D_BLITZ[b], pkg: (P && P.pkg) || null, front: (P && P.front && Object.keys(P.front).length ? P.front : null) };
+    return { src: d ? 'pff' : 'public', cov: (d && d.cov && Object.keys(d.cov).length ? d.cov : tilt(D_COV[b], T.name, 0.9)), blitz: d ? d.blitz : D_BLITZ[b] * Object.values(tilt({ blitz: 1, rest: 1 }, T.name, 0.45))[0], pkg: (P && P.pkg) || null, front: (P && P.front && Object.keys(P.front).length ? P.front : tilt({ over: 0.4, under: 0.35, odd: 0.2, bear: 0.05 }, T.name, 0.8)) };
   }
 
   // ---------- box count, disguise, matchup math ----------
@@ -2551,7 +2555,7 @@ const SimAdv = (() => {
       bubble: [['SLOT', 0.55], ['WR2', 0.3], ['WR1', 0.15]], jailbreak: [['WR1', 0.5], ['SLOT', 0.3], ['WR2', 0.2]], te_screen: [['TE', 1]] };
     g._advRoles = R.rpo ? (R.rpo.thr ? [['SLOT', 0.5], ['WR2', 0.3], ['WR1', 0.2]] : null) : (CARRY[oc.concept] || null);
     if (!g._advRoles && dc.tag === 'bracket' && E.OFF_ROLES[R.key] && E.OFF_PLAYS[R.key].kind !== 'run') g._advRoles = E.OFF_ROLES[R.key].map(([k, w]) => [k, k === 'WR1' ? w * 0.35 : w]);
-    g._adv = R.A; const e = E.snap(g, R.key, 'base'); g._adv = null; g._advRoles = null;
+    g._adv = R.A; g._advCall = { oc, dc }; let e; try { e = E.snap(g, R.key, 'base'); } finally { g._advCall = null; } g._adv = null; g._advRoles = null;
     const H = recent(g, side); H.push(oc.concept); if (H.length > 12) H.shift();
     if (e) { e.adv = { oc, dc, rating: R.rating, box: R.box, rpo: R.rpo, bust: R.A.bust, aiAud: oc.aiAud, notes: R.A.notes }; e.play = labelOff(oc); e.def = labelDef(dc); }
     return e;
@@ -3770,7 +3774,7 @@ const SimReplay = (() => {
           + SHEET_O.map(([lab, col, f]) => {
             const L = full.map((r, i) => [r, i]).filter(([r]) => f(A.CON[r.concept])).sort((a, b) => b[0].star - a[0].star);
             return L.length ? `<div class="ps-col" style="--c:${col}"><div class="ps-ch">${lab}</div>${L.map(([r, i]) => { const sel = AP.sel && AP.sel.i === i, af = sel ? AP.sel.af : 0, F = r.forms[af] || r.forms[0], open = sel || (AP.dg && AP.dg['o' + r.concept]);
-              return `<div role="button" tabindex="0" class="ps-row${r.star ? ' star' : ''}${sel ? ' sel' : ''}" data-asheet="${i}" data-af="${af}"><span role="button" class="ps-dg" data-dg="o${r.concept}" title="Show the play">${open ? '▾' : '▸'}</span><span class="ps-nm">${sel ? '✅ ' : r.star ? '⭐ ' : ''}${A.CON[r.concept].label}</span>${open && typeof SimReplay !== 'undefined' && SimReplay.diagram ? `<span role="button" class="ps-dgw" data-dg="o${r.concept}">${SimReplay.diagram({ pers: F.pers, form: F.form, concept: r.concept }, { pkg: 'nickel', front: 'over', cov: 'c3', pres: 'none' }, 'o', A.CON[r.concept].kind === 'run')}<span class="ps-dgc">${F.pers} · ${A.FORMS[F.form].label.replace(/ \(.*\)/, '')} vs a standard Cover 3 look. Filled circle = the ball carrier or first read.</span></span>` : ''}<span class="ps-w">${r.why}</span><span class="ps-fs">${r.forms.map((f, j) => `<span role="button" class="ps-fc${j === af ? ' on' : ''}" data-asheet="${i}" data-af="${j}">${f.pers} · ${A.FORMS[f.form].label.replace(/ \(.*\)/, '')}</span>`).join('')}</span></div>`; }).join('')}</div>` : '';
+              return `<div role="button" tabindex="0" class="ps-row${r.star ? ' star' : ''}${sel ? ' sel' : ''}" data-asheet="${i}" data-af="${af}"><span role="button" class="ps-dg" data-dg="o${r.concept}" title="Show the play">${open ? '▾' : '▸'}</span><span class="ps-nm">${sel ? '✅ ' : r.star ? '⭐ ' : ''}${typeof NNILEARN === 'object' && NNILEARN.onPlan(g, 'o', r.concept) ? '📋 ' : ''}${A.CON[r.concept].label}</span>${open && typeof SimReplay !== 'undefined' && SimReplay.diagram ? `<span role="button" class="ps-dgw" data-dg="o${r.concept}">${SimReplay.diagram({ pers: F.pers, form: F.form, concept: r.concept }, { pkg: 'nickel', front: 'over', cov: 'c3', pres: 'none' }, 'o', A.CON[r.concept].kind === 'run')}<span class="ps-dgc">${F.pers} · ${A.FORMS[F.form].label.replace(/ \(.*\)/, '')} vs a standard Cover 3 look. Filled circle = the ball carrier or first read.</span></span>` : ''}<span class="ps-w">${r.why}</span><span class="ps-fs">${r.forms.map((f, j) => `<span role="button" class="ps-fc${j === af ? ' on' : ''}" data-asheet="${i}" data-af="${j}">${f.pers} · ${A.FORMS[f.form].label.replace(/ \(.*\)/, '')}</span>`).join('')}</span></div>`; }).join('')}</div>` : '';
           }).join('') + '</div></div>' + (AP.sel ? (() => { const r = full[AP.sel.i], F = r.forms[AP.sel.af] || r.forms[0]; return `<div class="ps-go"><span>✅ <b>${A.CON[r.concept].label}</b> · ${F.pers} · ${A.FORMS[F.form].label.replace(/ \(.*\)/, '')}</span><button class="btn primary" data-ago="1">🏈 Break the huddle</button><button class="btn" data-aclr="1">✕</button></div>`; })() : '<p class="hint ps-pick">Tap a play to pick it (▸ shows the diagram), then break the huddle.</p>');
         h += buildHTML();
         h += toolsHTML(true);
@@ -3803,7 +3807,7 @@ const SimReplay = (() => {
         + SHEET_D.map(([lab, col, grp]) => {
           const L = full.map((r, i) => [r, i]).filter(([r]) => r.grp === grp);
           return `<div class="ps-col" style="--c:${col}"><div class="ps-ch">${lab}</div>${L.map(([r, i]) => { const sel = AP.dsel && AP.dsel.i === i, fr = (sel && AP.dsel.fr) || r.front, open = sel || (AP.dg && AP.dg['d' + i]);
-            return `<div role="button" tabindex="0" class="ps-row${r.star ? ' star' : ''}${sel ? ' sel' : ''}" data-dsheet="${i}" data-dfr="${fr}"><span role="button" class="ps-dg" data-dg="d${i}" title="Show the call">${open ? '▾' : '▸'}</span><span class="ps-nm">${sel ? '✅ ' : r.star ? '⭐ ' : ''}${A.COV[r.cov].label}${r.pres !== 'none' ? ' · ' + (r.pres === 'all' ? 'all-out blitz' : r.pres === 'fire' ? 'fire zone' : 'sim pressure') : ''}</span><span class="ps-w">${r.tag}</span>${open && typeof SimReplay !== 'undefined' && SimReplay.diagram ? `<span role="button" class="ps-dgw" data-dg="d${i}">${SimReplay.diagram(AP.oc, { pkg: r.pkg, front: fr, cov: r.cov, pres: r.pres }, 'd', false)}<span class="ps-dgc">Your ${A.PKG[r.pkg].label.replace(/ \(.*\)/, '')} ${A.FRONT[fr].replace(/ \(.*\)/, '')} front vs their ${A.FORMS[AP.oc.form].label.replace(/ \(.*\)/, '')}. Orange = rushers, blue = coverage.</span></span>` : ''}<span class="ps-fs">${(r.fixed ? [r.front] : ['over', 'under', 'odd', 'bear']).map((fk) => `<span role="button" class="ps-fc${fk === fr ? ' on' : ''}" data-dsheet="${i}" data-dfr="${fk}">${A.FRONT[fk].replace(/ \(.*\)/, '').replace('Odd / Tite', 'Odd')}</span>`).join('')}</span></div>`; }).join('')}</div>`;
+            return `<div role="button" tabindex="0" class="ps-row${r.star ? ' star' : ''}${sel ? ' sel' : ''}" data-dsheet="${i}" data-dfr="${fr}"><span role="button" class="ps-dg" data-dg="d${i}" title="Show the call">${open ? '▾' : '▸'}</span><span class="ps-nm">${sel ? '✅ ' : r.star ? '⭐ ' : ''}${typeof NNILEARN === 'object' && NNILEARN.onPlan(g, 'd', r.cov + '|' + r.pres) ? '📋 ' : ''}${A.COV[r.cov].label}${r.pres !== 'none' ? ' · ' + (r.pres === 'all' ? 'all-out blitz' : r.pres === 'fire' ? 'fire zone' : 'sim pressure') : ''}</span><span class="ps-w">${r.tag}</span>${open && typeof SimReplay !== 'undefined' && SimReplay.diagram ? `<span role="button" class="ps-dgw" data-dg="d${i}">${SimReplay.diagram(AP.oc, { pkg: r.pkg, front: fr, cov: r.cov, pres: r.pres }, 'd', false)}<span class="ps-dgc">Your ${A.PKG[r.pkg].label.replace(/ \(.*\)/, '')} ${A.FRONT[fr].replace(/ \(.*\)/, '')} front vs their ${A.FORMS[AP.oc.form].label.replace(/ \(.*\)/, '')}. Orange = rushers, blue = coverage.</span></span>` : ''}<span class="ps-fs">${(r.fixed ? [r.front] : ['over', 'under', 'odd', 'bear']).map((fk) => `<span role="button" class="ps-fc${fk === fr ? ' on' : ''}" data-dsheet="${i}" data-dfr="${fk}">${A.FRONT[fk].replace(/ \(.*\)/, '').replace('Odd / Tite', 'Odd')}</span>`).join('')}</span></div>`; }).join('')}</div>`;
         }).join('') + '</div></div>' + (AP.dsel ? (() => { const r = full[AP.dsel.i], fr = AP.dsel.fr || r.front; return `<div class="ps-go"><span>✅ <b>${A.COV[r.cov].label}${r.pres !== 'none' ? ' · ' + (r.pres === 'all' ? 'all-out blitz' : r.pres === 'fire' ? 'fire zone' : 'sim pressure') : ''}</b> · ${A.PKG[r.pkg].label.replace(/ \(.*\)/, '')} ${A.FRONT[fr].replace(/ \(.*\)/, '').replace('Odd / Tite', 'Odd')}</span><button class="btn${AP.disg ? ' on' : ''}" data-ddisg="1" title="Show one shell, rotate to the real coverage at the snap">🎭 ${AP.disg ? 'Disguised: show ' + (A.COV[r.cov].high <= 1 ? 'two-high' : 'one-high') : 'Disguise it'}</button><button class="btn primary" data-dgo="1">▶️ Snap</button><button class="btn" data-dclr="1">✕</button><div class="ps-gt"><span>🔀 D-line:</span>${Object.keys(A.DGAME).map((k) => `<button class="chip${(AP.dgame || 'none') === k ? ' on' : ''}" data-dgame="${k}" title="${A.DGAME[k].what}">${A.DGAME[k].label}</button>`).join('')}</div><div class="ps-gt"><span>🏷️ Tag:</span>${Object.keys(A.DTAG).filter((k) => k !== 'robber' || A.COV[r.cov].high === 1).map((k) => `<button class="chip${(AP.dtag || 'none') === k ? ' on' : ''}" data-dtag="${k}" title="${A.DTAG[k].what || ''}">${A.DTAG[k].label}</button>`).join('')}</div><div class="hint" style="margin-top:4px">📚 What's this? ${C.rich('{dl_game|D-line games} · {te_twist} · {et_twist} · {tom_twist|Tom} · {line_slant|Slant} · {press|Press} · {robber|Robber} · {bracket|Bracket} · {qb_spy}')}</div></div>`; })() : '<p class="hint ps-pick">Tap a call to pick it (▸ shows the diagram), then snap.</p>');
       const sg = AP.sug, o = (v, t, on) => `<option value="${v}"${on ? ' selected' : ''}>${t}</option>`;
       h += `<details class="sec" style="margin-top:10px"><summary class="h2">🛠️ Build your own call</summary><div class="adv-build"><div><label>Front</label><select id="adF">${Object.keys(A.FRONT).map((k) => o(k, A.FRONT[k], k === (AP.pkg === 'heavy' ? 'bear' : sg.front))).join('')}</select></div>
@@ -6592,6 +6596,10 @@ body.l3-lock{overflow:hidden}
 .l3-les.done{border-color:rgba(53,208,127,.6)}
 .l3-perk{background:rgba(255,207,74,.1);border:1px solid rgba(255,207,74,.35);border-radius:8px;padding:6px 10px}
 .gw-card .gw-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin:6px 0}
+.gp-top{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;margin:8px 0}.gp-top .btn{padding:7px 11px;font-size:13px;width:auto}
+.gp-s{border:1px solid rgba(130,160,230,.25);border-radius:10px;margin:6px 0;padding:0 10px}.gp-s summary{cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:10px 0}.gp-s summary span{color:#9fb0d0;font-size:13px}.gp-s[open]{padding-bottom:10px}.gp-s h4{margin:10px 0 4px;font-size:14px}
+.gp-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 20px}.gp-r{display:flex;gap:8px;font-size:13px;padding:3px 0;border-bottom:1px solid rgba(130,160,230,.12)}.gp-r span{flex:0 0 84px;color:#9fb0d0}.gp-r b{font-weight:500}
+.gp-g{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:5px 0}.gp-g i{font-style:normal;font-size:12px;color:#9fb0d0;flex:0 0 100%}.gp-c{font:inherit;font-size:13px;padding:7px 10px;border-radius:999px;border:1px solid rgba(130,160,230,.35);background:rgba(8,12,22,.6);color:#dfe7fb;cursor:pointer}.gp-c.on{background:#ffcf4a;border-color:#ffcf4a;color:#14181f;font-weight:600}.gp-c:disabled{opacity:.4;cursor:default}
 .gw-sl{display:flex;align-items:center;gap:6px;font-size:13px}
 .gw-sl span{flex:0 0 120px;color:#c5cee0}
 .gw-sl select{flex:1;min-width:0}
@@ -7200,48 +7208,104 @@ const NNILEARN = (() => {
     });
   }
   const covToDef = (cov, bl) => (bl >= 0.4 || cov === 'c0' ? 'blitz' : HI[cov] >= 2 ? 'cover2' : cov === 'c1' ? 'run_stop' : 'base');
-  const SLOTS = [['op', 'Openers (1st & 10)', 'e', 'o'], ['o3', '3rd & medium', 'm', 'o'], ['oL', '3rd & long', 'L', 'o'], ['orz', 'Red zone', 'rz', 'o'], ['o2', 'Two-minute', 'L', 'o'], ['d1', 'Defense: 1st & 10', 'e', 'd'], ['d3', 'Defense: 3rd down', 'L', 'd'], ['drz', 'Defense: red zone', 'rz', 'd']];
-  function bestFor(slot, tn) {
-    const r = tn.find((x) => x.b === slot[2]); if (!r || !E) return null;
-    if (slot[3] === 'o') { const dk = covToDef(r.cov, r.blitz); const fake = { togo: slot[2] === 'rz' ? 6 : slot[2] === 'm' ? 5 : 10, ball: slot[2] === 'rz' ? 88 : 40 }; return bestVs(fake, dk, '__') || 'medium_pass'; }
-    return r.run >= 0.6 ? 'run_stop' : r.run <= 0.3 ? (slot[2] === 'L' ? 'cover2' : 'blitz') : 'base';
+/*DEEPPLAN*/
+  const SITQ = [['e', '1st & 10'], ['l', '2nd & long'], ['s', 'Short yardage'], ['m', '3rd & medium'], ['L', '3rd & long'], ['2m', 'Two-minute'], ['rz', 'Red zone'], ['gl', 'Goal line']];
+  const OGR = [['run', '🏃 Runs'], ['quick', '⚡ Quick game'], ['mid', '🎯 Dropback'], ['deep', '🚀 Shots'], ['pa', '🎭 Play action'], ['screen', '🪤 Screens & RPOs']];
+  const DGR = [['zone', '🧱 Zone'], ['man', '🔒 Man'], ['pres', '🔥 Pressure']];
+  const DCALL = [['zone', 'c3', 'none'], ['zone', 'c4', 'none'], ['zone', 'c2', 'none'], ['zone', 'c6', 'none'], ['man', 'c1', 'none'], ['man', 'c2m', 'none'], ['pres', 'c3', 'fire'], ['pres', 'c1', 'fire'], ['pres', 'c3', 'sim'], ['pres', 'c4', 'sim'], ['pres', 'c2', 'sim'], ['pres', 'c1', 'all'], ['pres', 'c0', 'all']].map(([g, c, p]) => ({ id: c + '|' + p, g, c, p }));
+  const PSH = { none: '4-man rush', sim: 'sim pressure', fire: '5-man pressure', all: 'all-out blitz' }, dName = (d) => (A.COV[d.c].label + (d.p === 'none' ? '' : ', ' + PSH[d.p]));
+  const famOf = (c) => { const x = A.CON[c].fam; return x === 'rpo' ? 'screen' : x; };
+  const OMAX = 10, DMAX = 6, ONEED = 5, DNEED = 3, sb = (b) => (b === '2m' ? 'L' : b);
+  const mixN = (o) => { const e = Object.entries(o || {}).filter((x) => x[1] > 0), t = e.reduce((a, x) => a + x[1], 0) || 1; return e.map(([k, v]) => [k, v / t]).sort((a, b) => b[1] - a[1]); };
+  // Scouting = the opponent's own play-callers, asked what they would call: 300 snaps per situation on each side of the ball,
+  // through the same code that calls the game, so the report is what they do.
+  const SPOTS = { e: [[1, 10, 35]], l: [[2, 8, 38], [2, 11, 30]], s: [[2, 2, 45], [3, 1, 52], [3, 2, 40]], m: [[3, 4, 45], [3, 6, 40]], L: [[3, 8, 38], [3, 12, 32]], '2m': [[1, 10, 45], [2, 7, 50], [3, 5, 55]], rz: [[1, 10, 84], [2, 6, 88], [3, 5, 87]], gl: [[1, 3, 97], [2, 2, 98], [3, 2, 98]] };
+  let SCM = {}, GOOD = {};
+  function scoutAt(opp, b) {
+    const k = opp + '|' + b; if (SCM[k]) return SCM[k];
+    const S = dynS(), me = (S && S.team !== opp && D.teams[S.team] && S.team) || Object.keys(D.teams).find((t) => t !== opp), c = { runs: {}, pass: {}, fam: {}, pers: {}, form: {}, cov: {}, front: {}, pkg: {}, pres: {} }, add = (o, x) => { if (x != null) o[x] = (o[x] || 0) + 1; }; let nr = 0, n = 0, m = 0;
+    let seed = 7; for (const ch of k) seed = (seed * 31 + ch.charCodeAt(0)) % 1e9;
+    const g = E.init(D, me, opp, { neutral: true, seed: seed + 1 }); g.ko = null; g.pat = null; g.qtr = b === '2m' ? 2 : 1; g.clock = b === '2m' ? 85 : 600;
+    for (let i = 0; i < 300; i++) for (const side of ['away', 'home']) {
+      const [d, t, y] = SPOTS[b][i % SPOTS[b].length]; g.down = d; g.togo = t; g.ball = y; g.poss = side; g.advHist = { home: [], away: [] };
+      const oc = A.aiOff(g); if (!oc || oc.st || !A.CON[oc.concept]) continue;
+      if (side === 'away') { n++; const C = A.CON[oc.concept]; if (C.kind === 'run') { nr++; add(c.runs, oc.concept); } else { add(c.pass, oc.concept); add(c.fam, famOf(oc.concept)); } add(c.pers, oc.pers); add(c.form, oc.form); }
+      else { const dc = A.aiDef(g, oc); m++; add(c.cov, dc.cov); add(c.front, dc.front); add(c.pkg, dc.pkg); add(c.pres, dc.pres); }
+    }
+    const pp = (c.pres.fire || 0) + (c.pres.all || 0);
+    return (SCM[k] = { run: nr / Math.max(1, n), runs: mixN(c.runs), pass: mixN(c.pass), fam: mixN(c.fam), pers: mixN(c.pers), form: mixN(c.form), cov: mixN(c.cov), front: mixN(c.front), pkg: mixN(c.pkg), pres: mixN(c.pres), blitz: pp / Math.max(1, m), src: PRIV() && window.__TEND__[opp] ? 'pff' : 'sim' });
+  }
+  const FIT = { L: { mid: 0.35, deep: 0.25, quick: -0.35, screen: 0, pa: -0.3 }, '2m': { mid: 0.35, deep: 0.2, quick: 0.1, screen: -0.1, pa: -0.6 }, s: { quick: 0.25, pa: 0.2, deep: -0.5, mid: -0.2 }, gl: { quick: 0.3, pa: 0.3, mid: -0.3 }, m: { quick: 0.15, mid: 0.2 }, rz: { quick: 0.15, mid: 0.1, deep: -0.3 }, l: { mid: 0.2, screen: 0.1 } };
+  const candO = (b) => Object.keys(A.CON).filter((c) => { const C = A.CON[c]; if (c === 'sneak') return b === 's' || b === 'gl'; if (b === 'gl' && (C.fam === 'deep' || C.fam === 'screen')) return false; if (sb(b) === 'L' && C.kind === 'run') return ['draw', 'qb_draw', 'trap', 'iz', 'option'].includes(c); return true; });
+  function valO(c, b, sc) {
+    const C = A.CON[c], w = (L, o) => L.reduce((a, [k, v]) => a + v * ((o || {})[k] || 0), 0);
+    if (C.kind === 'run') return w(sc.front, C.front) + w(sc.cov, C.cov) + w(sc.pkg, C.pkg) + (sc.blitz || 0) * ((C.pres || {}).fire || 0) + ((b === 's' || b === 'gl') && ['power', 'duo', 'qbpower', 'sneak', 'iso'].includes(c) ? 0.4 : 0);
+    return (C.mat ? w(sc.cov, C.mat) : 0.2) + ((FIT[b] || {})[C.fam] || 0) + (sc.blitz || 0) * (C.fam === 'screen' ? 0.6 : C.pr === 'hot' ? 0.3 : 0);
+  }
+  const FMAT = {}; function famCov(f, cov) { const k = f + cov; if (FMAT[k] != null) return FMAT[k]; const L = Object.values(A.CON).filter((C) => C.mat && C.fam === f); return (FMAT[k] = L.length ? L.reduce((a, C) => a + C.mat[cov], 0) / L.length : 0); }
+  // what stops their mix here: coverage against the pass families they lean on, rush vs. how fast the ball comes out, bodies vs. the run, big-play risk
+  function valD(d, b, sc) {
+    const f = Object.fromEntries(sc.fam), quick = (f.quick || 0) + (f.screen || 0), fs = ['quick', 'mid', 'deep', 'pa', 'screen'], base = fs.reduce((a, k) => a + famCov(k, d.c), 0) / fs.length, pass = 0.7 * base - sc.fam.reduce((a, [k, v]) => a + v * famCov(k, d.c), 0) - (A.PRES[d.p].big - 0.95) * (0.5 + (f.deep || 0) + (f.pa || 0)) * (b === 'gl' ? 0.2 : 0.7) - (d.c === 'c0' && b !== 'gl' ? 0.15 : 0);
+    const pr = { none: 0, sim: 0.12, fire: 0.3 - 0.6 * quick, all: 0.45 - 1.2 * quick }[d.p] * (sb(b) === 'L' ? 1.3 : 1), hi = A.COV[d.c].high, rn = (hi === 0 ? 0.5 : hi === 1 ? 0.45 : 0) + (d.p === 'fire' || d.p === 'all' ? 0.1 : 0);
+    return (1 - sc.run) * (pass + pr) + sc.run * rn;
+  }
+  function good(opp, b) { // the calls that counter what they do there: best 4 runs and best 7 passes (long yardage: 1 run), best 5 on defense
+    const k = opp + '|' + b; if (GOOD[k]) return GOOD[k]; const sc = scoutAt(opp, b), rank = (L, f, n) => L.map((x) => [x, f(x)]).sort((x, y) => y[1] - x[1]).slice(0, n).map((x) => x[0]), O = candO(b);
+    const o = rank(O.filter((c) => A.CON[c].kind === 'run'), (c) => valO(c, b, sc), sb(b) === 'L' ? 1 : 4).concat(rank(O.filter((c) => A.CON[c].kind !== 'run'), (c) => valO(c, b, sc), 7));
+    return (GOOD[k] = { o, d: rank(DCALL, (d) => valD(d, b, sc), 5).map((d) => d.id) });
   }
   const gwKey = (S, opp) => `${S.year}|${S.phase}|${S.wi}|${opp}`;
-  function gwOf(S, opp) { if (!S || !opp) return null; if (!S.gw || S.gw.k !== gwKey(S, opp)) { const prev = S.gw; S.gw = { k: gwKey(S, opp), sheet: {}, split: prev && prev.split ? prev.split : { film: 34, inst: 33, cond: 33 } }; } return S.gw; }
-  const instCap = (G) => 3 + Math.floor((G.split.inst || 0) / 20);
-  function sheetScore(G, tn) { let s = 0; for (const sl of SLOTS) { const v = G.sheet[sl[0]]; if (!v) continue; const b = bestFor(sl, tn); s += v === b ? 1 : 0; } return s; }
-  // 🤖 staff handles game-week prep: fills the call sheet (they find the best counter about 2 times in 3), keeps a
-  // balanced practice split and takes the film quiz (5-6 of 8 most weeks). Doing it yourself can earn more.
+  const emptySheet = () => ({ v: 2, o: Object.fromEntries(SITQ.map(([b]) => [b, []])), d: Object.fromEntries(SITQ.map(([b]) => [b, []])) });
+  function gwOf(S, opp) {
+    if (!S || !opp) return null; if (!S.gw || S.gw.k !== gwKey(S, opp)) { const prev = S.gw; SCM = {}; GOOD = {}; S.gw = { k: gwKey(S, opp), sheet: emptySheet(), split: prev && prev.split ? prev.split : { film: 34, inst: 33, cond: 33 } }; }
+    if (!S.gw.sheet || S.gw.sheet.v !== 2) { S.gw.sheet = emptySheet(); delete S.gw.auto; } return S.gw;
+  }
+  const instCap = (G) => 24 + Math.round(G.split.inst || 0);
+  const usedN = (G) => SITQ.reduce((a, [b]) => a + G.sheet.o[b].length + G.sheet.d[b].length, 0);
+  const counters = (G, opp) => SITQ.reduce((a, [b]) => { const g = good(opp, b); return a + G.sheet.o[b].filter((c) => g.o.includes(c)).length + G.sheet.d[b].filter((c) => g.d.includes(c)).length; }, 0);
+  const sheetScore = (G, opp) => SITQ.reduce((a, [b]) => { const g = good(opp, b); return a + Math.min(1, G.sheet.o[b].filter((c) => g.o.includes(c)).length / ONEED) + Math.min(1, G.sheet.d[b].filter((c) => g.d.includes(c)).length / DNEED); }, 0) / (2 * SITQ.length);
+  // 🤖 staff fills whatever is open: solid, not perfect
+  function staffFill(G, opp) {
+    const cap = instCap(G); let n = usedN(G);
+    for (let pass = 0; pass < 5; pass++) for (const [b] of SITQ) { const g = good(opp, b), O = candO(b);
+      for (const [L, all, best, max] of [[G.sheet.o[b], O, g.o, 5], [G.sheet.d[b], DCALL.map((d) => d.id), g.d, 3]]) { if (n >= cap || L.length >= max) continue; const pool = (Math.random() < 0.4 ? best : all).filter((x) => !L.includes(x)); if (pool.length) { L.push(pick(pool)); n++; } } }
+  }
+  function trimSheet(G) { let n = usedN(G) - instCap(G); for (let i = SITQ.length - 1; n > 0 && i >= 0; i = i ? i - 1 : usedN(G) ? SITQ.length - 1 : -1) { const b = SITQ[i][0], L = G.sheet.o[b].length > G.sheet.d[b].length ? G.sheet.o[b] : G.sheet.d[b]; if (L.length) { L.pop(); n--; } } }
+  const planB = (g) => ((g.qtr === 2 || g.qtr === 4) && g.clock <= 120 && !(g.ball >= 80) ? '2m' : A.bucket(g));
+  function onPlan(g, side, id) { try { const S = dynS(); if (!S || !S.gw || !S.gw.sheet || S.gw.sheet.v !== 2 || !g) return false; const me = g.home && g.home.name === S.team ? 'home' : g.away && g.away.name === S.team ? 'away' : null; if (!me || S.gw.k !== gwKey(S, g[other(me)].name)) return false; return (S.gw.sheet[side][planB(g)] || []).includes(id); } catch (e) { return false; } }
   function ensureAuto(S, opp) {
-    if (!S || !opp || !S.gwAuto || !A || !E) return;
-    const G = gwOf(S, opp); if (G.auto) return; G.auto = 1;
-    const tn = tendencies(opp); if (!tn) return;
-    const cap = instCap(G); let n = 0;
-    for (const sl of SLOTS) { if (n >= cap) break; if (G.sheet[sl[0]]) { n++; continue; }
-      const L = sl[3] === 'o' ? Object.keys(GROUP).filter((k) => k !== 'qb_sneak') : Object.keys(BDEF);
-      G.sheet[sl[0]] = Math.random() < 0.66 ? bestFor(sl, tn) || pick(L) : pick(L); n++; }
+    if (!S || !opp || !S.gwAuto || !A || !E || !D.teams[opp]) return;
+    const G = gwOf(S, opp); if (G.auto) return; G.auto = 1; staffFill(G, opp);
     const pk = `${S.year}|${S.phase}|${S.wi}|${S.post && S.post.rounds ? S.post.rounds.length : 0}|${opp}`;
-    if (!(S.prep && S.prep.k === pk)) { const sc = 4 + Math.floor(Math.random() * 3); S.prep = { k: pk, s: sc, n: 8, staff: 1 }; (S.news || []).unshift(`🤖 Your staff prepped for ${opp}: ${sc}/8 on the film quiz and a call sheet with ${sheetScore(G, tn)} counter${sheetScore(G, tn) === 1 ? '' : 's'}.`); }
+    if (!(S.prep && S.prep.k === pk)) { const sc = 4 + Math.floor(Math.random() * 3); S.prep = { k: pk, s: sc, n: 8, staff: 1 }; (S.news || []).unshift(`🤖 Your staff prepped for ${opp}: ${sc}/8 on the film quiz and a ${usedN(G)}-call sheet with ${counters(G, opp)} counters.`); }
   }
   // 🎞️ Film Room tendency test on this opponent (private site, same device): 6+/10 in the last 10 days = film study
   function filmAdj(opp) { const T = LS.get('nniFilmTend', {})[opp]; if (!T || T.n < 10 || T.s < 6 || Date.now() - (T.at || 0) > 10 * 864e5) return 0; return Math.min(0.25, (T.s / T.n - 0.4) * 0.5); }
-  function dynAdj(S, opp) { try { ensureAuto(S, opp); if (!S || !opp || !S.gw || S.gw.k !== gwKey(S, opp)) return 0; const tn = tendencies(opp); if (!tn) return 0; return Math.min(0.5, 0.1 * sheetScore(S.gw, tn)) + filmAdj(opp); } catch (e) { return 0; } }
+  function dynAdj(S, opp) { try { ensureAuto(S, opp); if (!S || !opp || !S.gw || S.gw.k !== gwKey(S, opp)) return 0; if (!D.teams[opp]) return 0; gwOf(S, opp); return 0.5 * sheetScore(S.gw, opp) + filmAdj(opp); } catch (e) { return 0; } }
   const pct = (x) => Math.round(x * 100) + '%';
+  const gwOpen = new Set(['e']);
+  document.addEventListener('toggle', (ev) => { const t = ev.target; if (t && t.dataset && t.dataset.gwo) { if (t.open) gwOpen.add(t.dataset.gwo); else gwOpen.delete(t.dataset.gwo); } }, true);
   function gwCard(S, opp) {
-    if (!S || !opp || !A || !E) return ''; const tn = tendencies(opp); if (!tn) return '';
-    ensureAuto(S, opp); const G = gwOf(S, opp), cap = instCap(G), used = SLOTS.filter((s) => G.sheet[s[0]]).length, sc = sheetScore(G, tn), adj = Math.min(0.5, 0.1 * sc);
-    const src = tn[0].src === 'pff' ? 'from PFF charting' : 'how their staff calls it in the sim, from their season numbers and style';
-    const rows = tn.map((r) => `<tr><td>${esc(r.lab)}</td><td>${pct(r.run)}</td><td>${esc(r.rc && A.CON[r.rc] ? A.CON[r.rc].label : r.rc || '—')}${r.pc ? ' · ' + esc(PCL[r.pc] || r.pc) : ''}</td><td>${esc(r.cov && A.COV[r.cov] ? A.COV[r.cov].label : '—')}${r.covP ? ' ' + pct(r.covP) : ''}</td><td>${r.blitz != null ? pct(r.blitz) : '—'}</td></tr>`).join('');
-    const opt = (sl) => { const L = sl[3] === 'o' ? Object.keys(GROUP).filter((k) => k !== 'qb_sneak' || sl[2] === 's') : Object.keys(BDEF); const v = G.sheet[sl[0]] || '', lock = !v && used >= cap;
-      return `<label class="gw-sl"><span>${esc(sl[1])}</span><select data-gws="${sl[0]}"${lock ? ' disabled title="Install more in practice to add calls"' : ''}><option value="">—</option>${L.map((k) => `<option value="${k}"${v === k ? ' selected' : ''}>${esc(sl[3] === 'o' ? E.OFF_PLAYS[k].label : E.DEF_CALLS[k].label)}</option>`).join('')}</select>${v ? (v === bestFor(sl, tn) ? ' <i title="Counters their tendency">✅</i>' : ' <i title="Not the best counter to their tendency">·</i>') : ''}</label>`; };
+    if (!S || !opp || !A || !E || !D.teams[opp]) return '';
+    ensureAuto(S, opp); const G = gwOf(S, opp), cap = instCap(G), used = usedN(G), sc = counters(G, opp), adj = 0.5 * sheetScore(G, opp), full = used >= cap;
+    const cn = (c) => esc(A.CON[c].label), pl = (L, f, n) => L.slice(0, n).map(([k, v]) => `${esc(f(k))} ${pct(v)}`).join(' · ') || '—', src = scoutAt(opp, 'e').src === 'pff' ? 'from PFF charting' : 'what their staff calls in the sim, from their season numbers and style';
+    const row = (l, v) => `<div class="gp-r"><span>${l}</span><b>${v}</b></div>`;
+    const chips = (b, sd, groups, items, label, best) => groups.map(([g, t]) => { const L = items.filter((x) => x.g === g); return L.length ? `<div class="gp-g"><i>${t}</i>${L.map((x) => { const on = G.sheet[sd][b].includes(x.id), mx = G.sheet[sd][b].length >= (sd === 'o' ? OMAX : DMAX); return `<button class="gp-c${on ? ' on' : ''}" data-gpc="${sd}~${b}~${x.id}" aria-pressed="${on}"${!on && (full || mx) ? ' disabled' : ''}>${best.includes(x.id) ? '✅ ' : ''}${esc(label(x))}</button>`; }).join('')}</div>` : ''; }).join('');
+    const sits = SITQ.map(([b, lab]) => { const s = scoutAt(opp, b), g = good(opp, b), no = G.sheet.o[b].length, nd = G.sheet.d[b].length;
+      return `<details class="gp-s" data-gwo="${b}"${gwOpen.has(b) ? ' open' : ''}><summary><b>${lab}</b><span>${no} offense · ${nd} defense</span></summary>
+        <div class="gp-2"><div><h4>🔎 When they have the ball</h4>${row('Run / pass', `${pct(s.run)} / ${pct(1 - s.run)}`)}${row('Runs', pl(s.runs, (c) => A.CON[c].label.replace(/ \(.*/, ''), 5))}${row('Passes', pl(s.pass, (c) => A.CON[c].label.replace(/ \(.*/, ''), 5))}${row('Kind', pl(s.fam, (f) => PCL[f] || f, 3))}${row('Personnel', pl(s.pers, (p) => p, 3))}${row('Lines up in', pl(s.form, (f) => A.FORMS[f].label.replace(/ \(.*/, ''), 3))}</div>
+        <div><h4>🔎 When you have the ball</h4>${row('Coverage', pl(s.cov, (c) => A.COV[c].label, 4))}${row('Blitz', pct(s.blitz))}${row('Package', pl(s.pkg, (p) => (A.PKG[p] ? A.PKG[p].label.replace(/ \(.*/, '') : p), 2))}${row('Front', pl(s.front, (f) => (A.FRONT[f] || f).replace(/ \(.*| \/.*/, ''), 3))}</div></div>
+        <h4>⚔️ Your offense: ${no} of ${OMAX}</h4>${chips(b, 'o', OGR, candO(b).map((c) => ({ id: c, g: famOf(c) })), (x) => A.CON[x.id].label.replace(/ \(.*/, ''), g.o)}
+        <h4>🛡️ Your defense: ${nd} of ${DMAX}</h4>${chips(b, 'd', DGR, DCALL, dName, g.d)}</details>`; }).join('');
     const sp = G.split, film = sp.film, asg = Math.round(60 + film * 0.4);
     return `<div class="dp-card gw-card"><div class="gw-top"><b>📋 Game plan: ${esc(opp)}</b><button class="l3-chip${S.gwAuto ? ' on' : ''}" data-gwauto="1">🤖 Staff handles prep: ${S.gwAuto ? 'on' : 'off'}</button></div>
-      ${S.gwAuto ? `<p class="hint" style="margin:4px 0">Your staff fills the call sheet, sets practice and takes the film quiz every week. They're solid, not perfect: about 2 of 3 calls counter the opponent. Change anything below to override them.</p>` : ''}
-      <p class="hint" style="margin:4px 0">Tendencies by situation, ${src}. Build a call sheet that counters them and split practice time. Counters on the sheet add up to <b>+0.5</b> on top of the prep quiz.</p>
-      <details class="sec" open><summary>🔎 Scouting report</summary><table class="l3-tbl"><tr><th>Situation</th><th>Run</th><th>Go-to</th><th>Coverage</th><th>Blitz</th></tr>${rows}</table>
+      ${S.gwAuto ? `<p class="hint" style="margin:4px 0">Your staff fills the call sheet, sets practice and takes the film quiz every week. They're solid, not perfect. Tap any call to change it.</p>` : ''}
+      <p class="hint" style="margin:4px 0">Tendencies are ${src}. ✅ = a call that counters what they do there. Get ${ONEED} on offense and ${DNEED} on defense in every situation for the full <b>+0.5</b>, on top of the prep quiz.</p>
+      <div class="gp-top"><b>🗒️ Call sheet: ${used} of ${cap} calls</b> <span>${sc} counters (+${adj.toFixed(2)})</span><button class="btn" data-gpfill="1"${full ? ' disabled' : ''}>🤖 Fill the rest</button><button class="btn" data-gpclear="1"${used ? '' : ' disabled'}>Clear</button></div>
+      ${sits}
+      <p class="hint">In the game, calling something from the sheet in its situation gets the practice reps: 2% more yards on offense, 2% fewer allowed on defense. 📋 marks those calls. More install time in practice makes room for more calls.</p>
       <div class="gw-clips"><button class="btn" data-gwclip="run" data-opp="${esc(opp)}">▶ Their go-to run</button><button class="btn" data-gwclip="pass" data-opp="${esc(opp)}">▶ Their go-to pass</button><button class="btn" data-gwclip="d3" data-opp="${esc(opp)}">▶ Their 3rd-down coverage</button></div>
-      ${PRIV() ? `<p class="hint">🎞️ <a href="film.html">Watch their real snaps in the Film Room</a> (🔎 Scout → ${esc(opp)} → 🧠 Tendency test). ${filmAdj(opp) > 0 ? `✅ Your tendency test counts: +${filmAdj(opp).toFixed(2)}.` : '6 of 10 on their tendency test adds up to +0.25.'}</p>` : ''}</details>
-      <details class="sec" open><summary>🗒️ Call sheet · ${used}/${cap} installed · ${sc} counter${sc === 1 ? '' : 's'} (+${adj.toFixed(1)})</summary><div class="gw-sheet">${SLOTS.map(opt).join('')}</div><p class="hint">✅ = the call that best counters what they do there. In the game, calling a sheet play in its situation gets the practice reps: +3% yards.</p></details>
+      ${PRIV() ? `<p class="hint">🎞️ <a href="film.html">Watch their real snaps in the Film Room</a> (🔎 Scout → ${esc(opp)} → 🧠 Tendency test). ${filmAdj(opp) > 0 ? `✅ Your tendency test counts: +${filmAdj(opp).toFixed(2)}.` : '6 of 10 on their tendency test adds up to +0.25.'}</p>` : ''}
       <details class="sec"><summary>🏋️ Practice split</summary>
         ${[['film', '🎞️ Film study', `Assignment ${asg}: fewer busted coverages and blown reads`], ['inst', '🧩 Install', `${cap} calls on the sheet`], ['cond', '🫁 Conditioning', 'Fresher in the 4th quarter']].map(([k, l, d]) => `<label class="gw-rng"><span>${l} <b>${sp[k]}%</b></span><input type="range" min="0" max="100" step="1" value="${sp[k]}" data-gwr="${k}"><i>${d}</i></label>`).join('')}
       </details>
@@ -7276,9 +7340,10 @@ const NNILEARN = (() => {
       const R = g._lrnRead; if (R && !R.used && R.side === me && (R.kind === 'O') === onO) { R.used = true; a = merge(a, readFx(R)); }
       for (const k of LORDER) if (passed(k)) { const fx = LESSONS[k].fx; if (fx.vsBlitz && !(onO && def === 'blitz')) continue; const x = onO ? fx.o : fx.d; if (x) a = merge(a, x); }
       const S = dynS(); if (S && g[me] && g[me].name === S.team && S.gw) { const opp = g[other(me)].name; if (S.gw.k === gwKey(S, opp)) {
-        const sp = S.gw.split, b = bucketOf(g);
-        if (onO) { const sl = SLOTS.find((s) => s[3] === 'o' && s[2] === b && S.gw.sheet[s[0]] === play); if (sl) a = merge(a, { pym: 1.03, rym: 1.03 }); if (g.qtr >= 4) a = merge(a, { pym: 1 + (sp.cond - 33) / 1500, rym: 1 + (sp.cond - 33) / 1500 }); a = merge(a, { intm: 1 - (sp.film - 33) / 600 }); }
-        else { a = merge(a, { bigm: 1 - (sp.film - 33) / 450 }); if (g.qtr >= 4) a = merge(a, { pym: 1 - (sp.cond - 33) / 1500, rym: 1 - (sp.cond - 33) / 1500 }); }
+        const sp = S.gw.split;
+        const sh = S.gw.sheet && S.gw.sheet.v === 2 ? S.gw.sheet : null, pb = planB(g), cl = g._advCall;
+        if (onO) { const L = (sh && sh.o[pb]) || []; if (cl ? L.includes(cl.oc.concept) : L.some((c) => A.CON[c] && A.CON[c].key === play)) { const m = cl ? 1.02 : 1.01; a = merge(a, { pym: m, rym: m }); } if (g.qtr >= 4) a = merge(a, { pym: 1 + (sp.cond - 33) / 1500, rym: 1 + (sp.cond - 33) / 1500 }); a = merge(a, { intm: 1 - (sp.film - 33) / 600 }); }
+        else { const L = (sh && sh.d[pb]) || [], B = BDEF[def], id = cl ? cl.dc.cov + '|' + cl.dc.pres : B ? B[2] + '|' + B[3] : ''; if (L.includes(id)) { const m = cl ? 0.98 : 0.99; a = merge(a, { pym: m, rym: m }); } a = merge(a, { bigm: 1 - (sp.film - 33) / 450 }); if (g.qtr >= 4) a = merge(a, { pym: 1 - (sp.cond - 33) / 1500, rym: 1 - (sp.cond - 33) / 1500 }); }
       } }
     } catch (e) { console.error(e); }
     return a;
@@ -7292,12 +7357,14 @@ const NNILEARN = (() => {
     else if (t.closest('[data-iqhub]') || t.closest('#lrnIQ')) iqHub();
     else if (t.closest('[data-iq]')) lesson(t.closest('[data-iq]').dataset.iq);
     else if (t.closest('[data-gwauto]')) { const S = dynS(); if (S) { S.gwAuto = !S.gwAuto; if (S.gwAuto && S.gw) delete S.gw.auto; persist(); } }
+    else if (t.closest('[data-gpc]')) { const S = dynS(); if (S && S.gw && S.gw.sheet && S.gw.sheet.v === 2) { const [sd, b, id] = t.closest('[data-gpc]').dataset.gpc.split('~'), L = S.gw.sheet[sd][b], i = L.indexOf(id); if (i >= 0) L.splice(i, 1); else if (usedN(S.gw) < instCap(S.gw) && L.length < (sd === 'o' ? OMAX : DMAX)) L.push(id); persist(); } }
+    else if (t.closest('[data-gpfill]')) { const S = dynS(); if (S && S.gw) { staffFill(S.gw, S.gw.k.split('|').slice(3).join('|')); persist(); } }
+    else if (t.closest('[data-gpclear]')) { const S = dynS(); if (S && S.gw) { S.gw.sheet = emptySheet(); persist(); } }
     else if (t.closest('[data-gwclip]')) { const b = t.closest('[data-gwclip]'); gwClip(b.dataset.gwclip, b.dataset.opp); }
   });
   document.addEventListener('change', (ev) => {
     const t = ev.target, S = dynS(); if (!S || !S.gw) return;
-    if (t.dataset && t.dataset.gws != null) { S.gw.sheet[t.dataset.gws] = t.value || undefined; if (!t.value) delete S.gw.sheet[t.dataset.gws]; persist(); }
-    else if (t.dataset && t.dataset.gwr) { const k = t.dataset.gwr, v = +t.value, sp = S.gw.split; sp[k] = v; const rest = ['film', 'inst', 'cond'].filter((x) => x !== k), left = 100 - v, tot = rest.reduce((s, x) => s + sp[x], 0) || 1; rest.forEach((x, i) => { sp[x] = i ? left - sp[rest[0]] : Math.round(left * sp[x] / tot); }); const cap = instCap(S.gw); const ks = SLOTS.map((s) => s[0]).filter((x) => S.gw.sheet[x]); ks.slice(cap).forEach((x) => delete S.gw.sheet[x]); persist(); }
+    if (t.dataset && t.dataset.gwr) { const k = t.dataset.gwr, v = +t.value, sp = S.gw.split; sp[k] = v; const rest = ['film', 'inst', 'cond'].filter((x) => x !== k), left = 100 - v, tot = rest.reduce((s, x) => s + sp[x], 0) || 1; rest.forEach((x, i) => { sp[x] = i ? left - sp[rest[0]] : Math.round(left * sp[x] / tot); }); if (S.gw.sheet && S.gw.sheet.v === 2) trimSheet(S.gw); persist(); }
   });
   function persist() { try { if (window.NNIDynasty.save) window.NNIDynasty.save(); } catch (e) { } try { window.NNIDynasty.render(); } catch (e) { } }
   window.addEventListener('nni:start', (ev) => { const g = ev.detail && ev.detail.g; if (!g) return; ST.g = g; ST.me = (ev.detail && ev.detail.me) || curMe(); g._lrnMe = ST.me; g._reads = []; setTimeout(readBar, 50); const c = $('lrnCard'); if (c) c.remove(); });
@@ -7312,7 +7379,7 @@ const NNILEARN = (() => {
   });
   function boot() { const st = $('start'); if (st && !$('lrnIQ')) st.insertAdjacentHTML('beforebegin', '<button class="btn" id="lrnIQ" style="width:100%;margin-top:6px">🎓 Football IQ: learn to read defenses and offenses</button>'); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-  return { open, filmSession, iqHub, lesson, quiz, gwCard, dynAdj, coachCard, sceneFrom, makeViewer, swings, tendencies, LESSONS, GEN, close, readsOn };
+  return { onPlan, good, scoutAt, open, filmSession, iqHub, lesson, quiz, gwCard, dynAdj, coachCard, sceneFrom, makeViewer, swings, tendencies, LESSONS, GEN, close, readsOn };
 })();
 window.NNILEARN = NNILEARN;
 /*/LEARN*/

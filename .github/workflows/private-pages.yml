@@ -1,0 +1,31 @@
+# Puts page changes into the locked game sim and the locked main page. Run by hand from the Actions tab. Uses the same SCOUT_PASS secret as the scouting page.
+name: Update private pages
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Game sim
+        id: sim
+        continue-on-error: true
+        run: node tools/site/patch_private.js private/sim.html tools/dynasty/sim_patch_deepplan.py
+        env:
+          PASS: ${{ secrets.SCOUT_PASS }}
+      - name: Main page
+        id: main
+        continue-on-error: true
+        run: node tools/site/patch_private.js private/index.html tools/site/bowl_record.py
+        env:
+          PASS: ${{ secrets.SCOUT_PASS }}
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add private/sim.html private/index.html
+          git diff --cached --quiet || { git commit -m "Private pages: update"; git push; }
+      - name: Result
+        if: steps.sim.outcome == 'failure' || steps.main.outcome == 'failure'
+        run: echo "One page did not update. Open the red step above."; exit 1
