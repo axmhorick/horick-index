@@ -1,20 +1,22 @@
-# 📋 Scouting reports (private, Dec 24)
-`private/gameplan.html` (encrypted, same salt as private/index.html): one 14-page, letter-size opponent report for every
-team with an open game in picks.csv ("We are Wyoming" opens the book on Tulane). Pages: overview and keys, personnel,
-players, how they line up (personnel, backfield, field/boundary, motion), drawn formations, situations, run game, pass
-game, tells, defense by down, defense by formation, pressure, money downs and red zone, call sheet. "Print this report"
-prints one page per sheet. Every ▶ opens that snap in the Film Room's 3D view (`film.html#g=<game>&p=<play>`).
+# Scouting reports (private, rebuilt Dec 24)
+`private/gameplan.html` (encrypted, shared salt) + `private/scout/<team>.bin` (one report per FBS team, 138). Written for a staff, split by reader:
+Head coach (2 pages) · Defense: stop their offense (6) · Offense: attack their defense (4) · Call sheet (filled and blank, for any "We are" team) ·
+Position sheets (8) · Scout cards (2) · Everything else (full tables, glossary). "film (15)" plays the newest snaps back to back in the Film Room
+(`film.html#reel=1`, list in sessionStorage `filmReel`; added by `tools/film/patch_reel.py`, already in film_tpl.html).
+Edit / star / cut / notes and "Our terms" are kept in the browser (localStorage `nniScout|<team>`, `nniTerms`) and can be saved to a file.
 
-- `label.py`: film-school labels for one snap (strength, field/boundary, formation family, backfield set, X-Z-Y-S-W-H letters, motion).
-- `build_gameplan.py` + `book.html`: the books and the page around them.
-- `luck.py`: shuffles play calls and re-runs the tells search. A tell must hit 70%+ over 10+ snaps, 15 points above the
-  team's own normal, and be a 1-in-1,000 event by luck (PMAX). At that bar shuffled data gave 3 tells across 13 teams
-  (both sides of the ball); without it, about 6 of every 10 run/pass tells were luck. Re-run it if the rule changes.
-- Field meanings that are easy to get wrong: `prs` = PRESS corners, `pres` = quarterback pressured, `rpo` = charted on handoffs only.
+House rules: answer first, table second. Plain black and white, yellow only for one or two standouts and what the coach stars. No banners, icons or
+how-to text on the pages; explanations live in the glossary. Counts, not just percentages. Never tell a staff to plan around a player who is out.
 
-Rebuild (whenever the slate or injuries change; PFF data is licensed, so the decrypted games stay outside the repo):
-1. `PASS=… SALT=… node decrypt_games.js ../../private/film <tmpdir> <game ids for teams with open games>`
-2. `python3 build_gameplan.py --games <tmpdir> --data <the project's data/ folder> --out <tmp>/gameplan.html`
-   (reads picks, schedule, depth_charts, injuries_raw, team_colors, bowl_factors, teams.csv; out/teams.csv first if present)
-3. `PASS=… SALT=… node encrypt_page.js <tmp>/gameplan.html private/gameplan.html "Scouting reports (private)"`, decrypt again and
-   compare byte for byte, then delete the temp folder. Never commit the plain page or the decrypted games.
+- `label.py` snap labels · `draw.py` play drawings (routes, alignment, motion, point of attack and rushers are charted; run blocking is the standard rule) ·
+  `report.py` the reports · `scout.html` the page · `build_gameplan.py` loader, tells search and the "Everything else" tables ·
+  `concepts_dump.js` pass-concept names and route shapes from the Film Room's code · `pack.js` encrypts · `luck.py` luck test for the tells
+  (a tell needs 70%+ over 10+ snaps, 15 points over normal and a 1-in-1,000 chance; shuffled data gave 3 across 13 teams).
+- Easy to get wrong: `prs` = PRESS corners, `pres` = QB pressured. Two games vs the same opponent are matched by final score.
+
+Rebuild (PFF data is licensed: decrypted games, film and page stay in a temp folder T outside the repo, deleted at the end). About 5 minutes:
+1. `PASS=… SALT=… node decrypt_games.js ../../private/film T/games <every id in private/film>`; decrypt `private/film.html` to T/film.html
+2. `node concepts_dump.js T/film.html T/games T/con.json`
+3. `python3 report.py --games T/games --con T/con.json --data <project data/> --out T/out` (add `--only "Texas,Tulane"` to test)
+4. `node pack.js T/out scout.html T/gameplan.html ../../private/scout` (new random key each time, stored only inside the encrypted page, so always push both)
+5. `PASS=… SALT=… node encrypt_page.js T/gameplan.html private/gameplan.html "Scouting reports (private)"`, decrypt and compare byte for byte, delete T.

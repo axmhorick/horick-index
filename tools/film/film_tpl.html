@@ -172,6 +172,7 @@ body.live .lv { border:0; background:none; margin:0; padding:2px 12px 12px; } .l
 .quiz { z-index:6; }
 body.testing .pl .d, body.testing .pl .e { visibility:hidden; }  /* the list shows run or pass */
 .moreb { display:block; margin:10px auto 16px; }
+#reelt { font-weight:700; color:#ffd76a; } body.reel #side > *:not(#plays) { display:none !important; }
 </style></head><body>
 <div class="app">
   <aside class="side" id="side">
@@ -1024,7 +1025,7 @@ function selectPlay(ref, autoplay) {
   { const z = document.getElementById('rban'); if (z) z.classList.remove('on'); }
   const [gid, i] = UNREF(ref); if (CACHE[gid]) GAME = CACHE[gid]; CUR = ref; const P = GAME.plays[i]; ST = buildPlay(GAME, P); ST.ref = ref; T = 0; follow = null; QUIZ.done = false; QUIZ.active = false; WHO.act = false; WHO.done = false; $('quiz').style.display = 'none';
   [...$('plays').querySelectorAll('.pl')].forEach((el) => el.classList.toggle('on', el.dataset.r === ref)); setTimeout(afterSelect, 0);
-  if (ROOM === 'live') stripOn();
+  if (ROOM === 'live') stripOn(); if (ROOM === 'reel') reelMark();
   const el = $('plays').querySelector('.pl.on'); if (el && innerWidth > 820) el.scrollIntoView({ block: 'nearest' });
   const G = GAME, off = ST.offTeam, def = ST.defTeam;
   $('sit').innerHTML = `<b>${off} ${G.final ? '' : ''}ball · ${situation(G, P)}</b><div class="k">${[P.sh === 'S' ? 'Shotgun' : P.sh === 'P' ? 'Pistol' : 'Under center', P.f, P.pa ? 'play action' : '', P.mo ? 'motion' : ''].filter(Boolean).join(' · ')}${P.rp === 'P' ? ` &nbsp;vs&nbsp; ${[P.cv, P.fr, P.ru ? P.ru.length + '-man rush' + (P.bl ? ' (blitz)' : '') : ''].filter(Boolean).join(' · ')}` : ` &nbsp;vs&nbsp; ${[P.fr, P.cv].filter(Boolean).join(' · ')}`}</div>`;
@@ -1132,13 +1133,19 @@ cv.addEventListener('wheel', (e) => { e.preventDefault(); ZM = clamp(ZM * (1 - e
 cv.addEventListener('dblclick', () => { ZM = ZM > 1.05 ? 1 : 1.8; NEED = 40; });
 // boot
 resize(); requestAnimationFrame(loop);
-const RHASH = location.hash;
+const RHASH = location.hash; let REEL = null;
+function reelRead() { try { const x = JSON.parse(sessionStorage.getItem('filmReel')); return x && x.refs && x.refs.length ? x : null; } catch (e) { return null; } }
+async function reelStart() {
+  document.body.classList.add('reel'); $('sit').insertAdjacentHTML('beforebegin', '<div id="reelt"></div>'); ROOM = 'reel'; NOSPOIL = false; for (const id of new Set(REEL.refs.map((x) => UNREF(x)[0]))) { $('reelt').textContent = REEL.title + ' · loading'; try { await loadGame(id); } catch (e) {} }
+  renderList(); setEnd('next'); if (LIST[0]) selectPlay(LIST[0][1], true); resize();
+}
+function reelMark() { const e = document.getElementById('reelt'); if (e) e.textContent = `${REEL.title} · ${LIST.findIndex(([, x]) => x === CUR) + 1} of ${LIST.length}`; }
 (function boot() {
-  const h = new URLSearchParams(location.hash.slice(1)); const gid = h.get('g'), p = h.get('p');
+  let h = new URLSearchParams(location.hash.slice(1)); REEL = h.get('reel') ? reelRead() : null; /*REEL*/ if (REEL) { const [a, b] = UNREF(REEL.refs[0]); h = new URLSearchParams({ g: a, p: b, m: REEL.mode || 'O' }); } const gid = h.get('g'), p = h.get('p');
   if (h.get('m') === 'D') { MODE = 'D'; [...$('mode').children].forEach((c) => c.classList.toggle('on', c.dataset.m === 'D')); FILTER = 'all'; drawChips(); SHOW_SHELL = true; $('shellb').classList.add('on'); $('quizb').textContent = '🧠 Read the D'; setCamMode('def'); }
   const g = gid && INDEX.find((x) => x.id === gid);
   const t = g ? g.teams.find((x, i) => g.fbs[i]) : (INDEX.slice().reverse().find((x) => x.fbs[0] && x.fbs[1]) || INDEX[INDEX.length - 1]).teams[0];
-  $('team').value = t; fillGames(t, g ? g.id : null); openGame($('game').value, p != null && g ? +p : null).then(() => resume());
+  $('team').value = t; fillGames(t, g ? g.id : null); openGame($('game').value, p != null && g ? +p : null).then(() => (REEL ? reelStart() : resume()));
 })();
 
 // ======================================================================== rooms, filters, position focus, tests, clips (Dec 22)
@@ -1150,11 +1157,12 @@ const pct = (x) => Math.round(x * 100) + '%';
 function gameHead(G, t) { const o = G.teams[0] === t ? G.teams[1] : G.teams[0]; const d = new Date(G.date + 'T12:00:00'); let s = `${d.getMonth() + 1}/${d.getDate()} vs ${o}`; if (G.final && G.final[t] != null && G.final[o] != null) s += ` · ${G.final[t] > G.final[o] ? 'W' : G.final[t] < G.final[o] ? 'L' : 'T'} ${G.final[t]}-${G.final[o]}`; return s; }
 const TCACHE = {};
 async function loadTeam(t) { if (TCACHE[t]) return TCACHE[t]; const L = gamesFor(t); let n = 0; $('plays').innerHTML = `<p style="color:#8e9ab8;padding:10px">Loading ${L.length} games…</p>`; const out = []; for (const g of L) { out.push(await loadGame(g.id)); n++; if (n % 3 === 0) $('plays').innerHTML = `<p style="color:#8e9ab8;padding:10px">Loading games… ${n}/${L.length}</p>`; } TCACHE[t] = out; const ks = Object.keys(TCACHE).filter((k) => k !== t); while (ks.length > 1) delete TCACHE[ks.shift()]; prune(); return out; }
-function prune() { const keep = new Set(Object.values(TCACHE).flat().map((g) => g.id)); if (GAME) keep.add(GAME.id); if (ROOM === 'lists') return; for (const k of Object.keys(CACHE)) if (!keep.has(k) && !keep.has(+k)) delete CACHE[k]; }
+function prune() { const keep = new Set(Object.values(TCACHE).flat().map((g) => g.id)); if (GAME) keep.add(GAME.id); if (ROOM === 'lists' || ROOM === 'reel') return; for (const k of Object.keys(CACHE)) if (!keep.has(k) && !keep.has(+k)) delete CACHE[k]; }
 function whose() { return ROOM === 'scout' ? ($('opp').value === '__self' ? $('team').value : $('opp').value) : $('team').value; }
 function sourcePlays() {
   const sideOk = (G, P, team) => (G.teams[G.codes.indexOf(P.o)] === team) === (MODE === 'O');
   if (ROOM === 'game') { if (!GAME) return null; const t = $('team').value; return GAME.plays.map((P, i) => [P, REF(GAME.id, i), GAME]).filter(([P]) => sideOk(GAME, P, t)); }
+  if (ROOM === 'reel') return REEL.refs.map((x) => { const [gid, i] = UNREF(x), G = CACHE[gid]; return G && G.plays[i] ? [G.plays[i], x, G] : null; }).filter(Boolean);
   if (ROOM === 'lists') { const L = clips()[$('list').value] || []; return L.map((c) => { const [gid, i] = UNREF(c.r); const G = CACHE[gid]; return G ? [G.plays[i], c.r, G] : null; }).filter(Boolean); }
   if (ROOM === 'player') { if (!PLR.key || !TCACHE[$('team').value]) return null; if (PLR.key[0] !== MODE) { const o = [...$('plr').options].find((x) => x.value[0] === MODE); if (o) { $('plr').value = PLR.key = o.value; PLR.role = 'all'; } } const X = plrPlays(), r = ROLES.find((x) => x[0] === PLR.role); return r ? X.filter(([P]) => r[2](P, PLR.key.slice(2), PLR.key[0])) : X; }
   const t = whose(), GS = TCACHE[t]; if (!GS) return null;

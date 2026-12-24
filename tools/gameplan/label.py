@@ -35,7 +35,7 @@ def label(P, tes):
     S = sorted([o for o in wr if o[2] * st > 0], key=lambda o: -abs(o[2])); W = sorted([o for o in wr if o[2] * st <= 0], key=lambda o: -abs(o[2]))
     if W: let[W.pop(0)[0]] = 'X'
     if S: let[S.pop(0)[0]] = 'Z'
-    pool = ['S', 'W', 'S2', 'W2'] if 'X' in let.values() else ['X', 'S', 'W', 'S2']
+    pool = ['S', 'W', 'S2', 'W2', 'S3', 'W3', 'S4'] if 'X' in let.values() else ['X', 'S', 'W', 'S2', 'W2', 'S3', 'W3', 'S4']
     for o in S + W: let[o[0]] = pool.pop(0)
     for o, k in zip(sorted(backs, key=lambda o: o[1].startswith('FB')), ('H', 'F', 'F2')): let[o[0]] = k
     L['let'] = let

@@ -18,6 +18,7 @@ DDS = ['1st', '2nd & long', '2nd & med', '2nd & short', '3rd/4th & long', '3rd/4
 DDT = {'1st': '1st down', '2nd & long': '2nd & 7+', '2nd & med': '2nd & 3-6', '2nd & short': '2nd & 1-2', '3rd/4th & long': '3rd/4th & 7+', '3rd/4th & med': '3rd/4th & 3-6', '3rd/4th & short': '3rd/4th & 1-2'}
 SUB = 'Coverage shares are of dropbacks with a charted coverage. <mark>Shaded</mark> = 40% or more for a coverage, 50% or more for man or blitz. A dash means too few snaps to say.'
 ZONES = ['Backed up (own 1-10)', 'Own 11-39', 'Midfield (40-40)', 'Opp 39-21', 'Red zone (20-6)', 'Goal line (5-1)']
+NO = ('Sack / no throw', 'Sack', 'Throwaway', 'Other routes')
 FAMS = ['2x2', '3x1', 'Empty', 'Two-back', 'Other']
 
 def load(gdir):
@@ -224,7 +225,7 @@ class Book:
         A = s.S['avg']; w = []
         for a in {x['call'] for x in D}:
             X = [x for x in D if x['call'] == a]
-            if len(X) >= 20 and a in A and a not in ('Scramble', 'Sack / no throw', 'QB sneak', 'Other run'): w.append((eff(X) - A[a], a, X))
+            if len(X) >= 20 and a in A and a not in NO + ('Scramble', 'QB sneak', 'QB Sneak', 'Other run'): w.append((eff(X) - A[a], a, X))
         w.sort(key=lambda t: t[0], reverse=True); s.weak = w
         if w and w[0][0] > 0: k.append('<b>Attack with ' + ' and '.join(f"{esc(nice(a))}</b> ({eff(X)}% efficient against them, average {A[a]:.0f}%)" + ('<b>' if i == 0 and len([z for z in w[:2] if z[0] > 0]) > 1 else '') for i, (_, a, X) in enumerate([z for z in w[:2] if z[0] > 0])) + '.')
         if w and w[-1][0] < 0: k.append(f"<b>Stay away from {esc(nice(w[-1][1]))}</b>: only {eff(w[-1][2])}% efficient (average {A[w[-1][1]]:.0f}%).")
@@ -306,7 +307,7 @@ class Book:
             X = [x for x in O if (x['fam'], x['bk'], x['pers']) == (f, b, p)]; R = [x for x in X if x['run']]; Q = [x for x in X if not x['run']]; r = pc(len(R), v); lt = C(x['let'].get(x['P'].get('tg'), '')[:1] for x in Q if x['P'].get('tg'))
             sd = [x for x in R if x['dir']]
             cards.append(f'<div class="fc"><h4>{esc(p)} personnel · {esc(f) if b != f else ""} {esc(b)}</h4>{formation_svg(X)}<p><b>{v} plays</b> ({ps(v, len(O))}) · <span class="{"hi" if r >= 70 else ""}">run {r}%</span> · <span class="{"hi" if r <= 30 else ""}">pass {100 - r}%</span> · {eff(X)}% efficient</p>'
-                         f'<p><b>Runs:</b> {top(C(x["call"] for x in R if x["call"] != "Other run"), 3)}{f"; {ps(sum(x["dir"] == x["st"] for x in sd), len(sd))} to strength" if len(sd) >= 6 else ""}</p><p><b>Passes:</b> {top(C(x["call"] for x in Q if x["call"] != "Sack / no throw"), 2)}</p><p><b>Ball goes to:</b> {top(lt, 4)} {clips(X)}</p></div>')
+                         f'<p><b>Runs:</b> {top(C(x["call"] for x in R if x["call"] != "Other run"), 3)}{f"; {ps(sum(x["dir"] == x["st"] for x in sd), len(sd))} to strength" if len(sd) >= 6 else ""}</p><p><b>Passes:</b> {top(C(x["call"] for x in Q if x["call"] not in NO), 2)}</p><p><b>Ball goes to:</b> {top(lt, 4)} {clips(X)}</p></div>')
         s.page('Offense: top formations', f'<div class="fg">{"".join(cards)}</div>', 'Drawn from where players usually stand, with strength to the right. X and Z are the outside receivers (Z to strength), S and W the inside receivers, Y and U the tight ends, H and F the backs.')
     def sits(s, L, keys, k, names=None):
         rows = []
@@ -314,7 +315,7 @@ class Book:
             X = [x for x in L if x[k] == d]
             if len(X) < 5: continue
             r = pc(sum(x['run'] for x in X), len(X)); R = [x for x in X if x['run']]; Q = [x for x in X if not x['run']]
-            rows.append([f'<b>{esc((names or {}).get(d, d))}</b>', len(X), hl(r, f'{r}%'), hl(100 - r, f'{100 - r}%'), top(C(x['pers'] for x in X), 2), top(C(x['call'] for x in R if x['call'] != 'Other run'), 1), top(C(x['call'] for x in Q if x['call'] != 'Sack / no throw'), 1), f"{st.mean(x['y'] for x in X):.1f}", f'{eff(X)}%', clips(X)])
+            rows.append([f'<b>{esc((names or {}).get(d, d))}</b>', len(X), hl(r, f'{r}%'), hl(100 - r, f'{100 - r}%'), top(C(x['pers'] for x in X), 2), top(C(x['call'] for x in R if x['call'] != 'Other run'), 1), top(C(x['call'] for x in Q if x['call'] not in NO), 1), f"{st.mean(x['y'] for x in X):.1f}", f'{eff(X)}%', clips(X)])
         return table(['Situation', 'Plays', 'Run', 'Pass', 'Personnel', 'Top run', 'Top pass', 'Yards', 'Efficient', 'Film'], rows)
     def situations(s):
         O = s.off; b = '<h3>Down and distance</h3>' + s.sits(O, DDS, 'dd', DDT) + '<h3>Field zone</h3>' + s.sits(O, ZONES, 'zone')
@@ -335,7 +336,7 @@ class Book:
         s.page('Offense: run game', f'<h3>Where they run ({len(R)} runs)</h3>{holes_svg(R)}<p class="nt">Above each bar: runs and share. Below: average yards and efficiency.</p><h3>Run concepts</h3>' + table(['Concept', 'Runs', 'Share', 'Avg', 'Efficient', 'Avg team', 'Explosive', 'To strength', 'Usual set', 'Film'], rows) + '<h3>Against the box</h3>' + table(['Look', 'Runs', 'Avg', 'Efficient', 'Explosive'], bx) + f'<p>{ps(len(rp), len(R))} of their runs are handoffs on a run-pass option.</p><h3>Longest runs</h3><p>' + ' '.join(clip(x, f"{x['y']:.0f} yds, {x['call'].lower()} vs {x['de']}") for x in big) + '</p>')
     def passes(s):
         Q = [x for x in s.off if not x['run']]; T = [x for x in Q if x['P'].get('pd') is not None and x['P'].get('pw') is not None]; A = s.S['avg']; rows = []
-        for c, v in C(x['call'] for x in Q if x['call'] != 'Sack / no throw').most_common(9):
+        for c, v in C(x['call'] for x in Q if x['call'] not in NO).most_common(9):
             X = [x for x in Q if x['call'] == c]
             if v >= 5: rows.append([f'<b>{esc(c)}</b>', v, ps(v, len(Q)), f"{st.mean(x['y'] for x in X):.1f}", f'{eff(X)}%', f'{A[c]:.0f}%' if c in A else '–', ps(sum(x['exp'] for x in X), v), top(C(x['let'].get(x['P'].get('tg'), '')[:1] for x in X), 3), clips([x for x in X if x['ok']] or X)])
         b = f'<h3>Where they throw ({len(T)} throws with a target)</h3>{targets_svg(T)}<h3>Pass types</h3>' + table(['Type', 'Plays', 'Share', 'Avg', 'Efficient', 'Avg team', 'Explosive', 'Goes to', 'Film'], rows)
@@ -363,7 +364,7 @@ class Book:
                 'dd': lambda x: DDT[x['dd']], 'zone': lambda x: 'in the red zone' if x['zone'][:3] in ('Red', 'Goa') else ''}
         base = lambda x: x['dd']; f = lambda x: x['run'] and x['dir'] and x['field']; g = lambda x: x['run'] and x['dir'] and x['bk'] != 'Empty'
         outs = [('RUN', lambda x: 1, lambda x: x['run']), ('PASS', lambda x: 1, lambda x: not x['run']), ('RUN TO THE FIELD', f, lambda x: x['dir'] == x['field']), ('RUN TO THE BOUNDARY', f, lambda x: x['dir'] != x['field']), ('RUN STRONG', g, lambda x: x['dir'] == x['st']), ('RUN WEAK', g, lambda x: x['dir'] != x['st'])]
-        T = mine(s.off, dims, outs, base, s.last, keep=10); s.ot = T; oth = lambda T, L, dims, outs, side: [s.field(c, L, dims, outs, side) for c in T]; ov = oth(T, s.S['all'], dims, outs, 'off')
+        T = mine(s.off, dims, outs, base, s.last, keep=10); s.ot = T; oth = lambda T, L, dims, outs, side: [s.field(c, L, dims, outs, side) for c in T]; ov = oth(T, s.S['all'], dims, outs, 'off'); s.ov = ov
         def rows(T, ov, d=False): return [[f'<b>If</b> {esc(", ".join(v))}', f'<b>{esc(o)}</b>', f'<td class="hi">{round(100 * k / len(X))}% ({k} of {len(X)})</td>', f'{round(100 * e)}%', w, f'{rk} of {rn}' if rn else 'not seen', clips([x for x in X if h(x)], 3, d)] for (_, o, v, X, k, e, rk, rn, h, _k), w in zip(T, ov)]
         H = ['The look', 'Expect', 'How often', 'Normal', 'Other teams', 'Last 4 games', 'Film']
         b = '<h3>Their offense gives it away</h3>' + (table(H, rows(T, ov), 'tell') if T else '<p>No look passed the test. They are balanced out of everything they show.</p>')
@@ -371,8 +372,8 @@ class Book:
               'mug': lambda x: 'linebackers mugged up' if x['P'].get('mug') else '', 'ms': lambda x: {'O': 'two-high shown', 'C': 'one-high shown'}.get(x['P'].get('ms'), '')}
         ps_ = lambda x: not x['run']; cv = lambda x: not x['run'] and x['cov']
         outs = [('BLITZ', ps_, lambda x: bool(x['P'].get('bl'))), ('NO BLITZ', ps_, lambda x: not x['P'].get('bl')), ('MAN COVERAGE', cv, lambda x: x['cov'] in MAN), ('ZONE COVERAGE', cv, lambda x: x['cov'] not in MAN)] + [(c.upper(), cv, (lambda c: lambda x: x['cov'] == c)(c)) for c in ('Cover 1', 'Cover 2', 'Cover 3', 'Cover 4')]
-        T = mine(s.de, dd, outs, lambda x: 1, s.last, keep=8); s.dtl = T
-        b += '<h3>Their defense gives it away</h3>' + (table(H, rows(T, oth(T, s.S['all'], dd, outs, 'de'), True), 'tell') if T else '<p>No look passed the test. Their calls stay mixed.</p>')
+        T = mine(s.de, dd, outs, lambda x: 1, s.last, keep=8); s.dtl = T; s.dov = oth(T, s.S['all'], dd, outs, 'de')
+        b += '<h3>Their defense gives it away</h3>' + (table(H, rows(T, s.dov, True), 'tell') if T else '<p>No look passed the test. Their calls stay mixed.</p>')
         s.page('Tells: if you see this, expect that', b, 'A look makes the list only if the same thing follows at least 70% of the time over 10 or more snaps, and clearly more than they do it anyway ("Normal", which for the offense is matched to the same down and distance). "Other teams" is how often everyone else does the same thing from that look: if it is close, it is just football, not a tip. Check the last four games before trusting a small sample. The bar is set high enough that random play calling almost never clears it.')
     # ---- defense
     def dt(s, groups, first):
@@ -428,12 +429,12 @@ class Book:
             T = [x for x in L if x['dd'][0] == '3' and x['P'].get('ds')]; Z = [x for x in L if x['zone'][:3] in ('Red', 'Goa')]; conv = lambda X: ps(sum(x['y'] >= x['P']['ds'] for x in X), len(X)); rows = []
             for n, f in (('1-2 to go', lambda k: k <= 2), ('3-6 to go', lambda k: 3 <= k <= 6), ('7-10 to go', lambda k: 7 <= k <= 10), ('11 or more', lambda k: k > 10)):
                 X = [x for x in T if f(x['P']['ds'])]; Q = [x for x in X if not x['run']]
-                if len(X) >= 4: rows.append([f'<b>{n}</b>', len(X), conv(X), ps(len(X) - len(Q), len(X)), top(C(x['fam'] for x in X), 2) if not d else top(C(x['cov'] for x in Q), 2), ps(sum(bool(x['P'].get('bl')) for x in Q), len(Q)), top(C(x['call'] for x in X if x['call'] != 'Sack / no throw'), 2), clips([x for x in X if x['y'] >= x['P']['ds']] or X, 3, d)])
+                if len(X) >= 4: rows.append([f'<b>{n}</b>', len(X), conv(X), ps(len(X) - len(Q), len(X)), top(C(x['fam'] for x in X), 2) if not d else top(C(x['cov'] for x in Q), 2), ps(sum(bool(x['P'].get('bl')) for x in Q), len(Q)), top(C(x['call'] for x in X if x['call'] not in NO), 2), clips([x for x in X if x['y'] >= x['P']['ds']] or X, 3, d)])
             b += f'<h3>{t}: 3rd and 4th down</h3>' + table(['Distance', 'Plays', 'Converted' if not d else 'Allowed', 'Run', 'Formation' if not d else 'Coverage', 'Blitzed' if not d else 'Blitz', 'Top calls' if not d else 'Calls faced', 'Film'], rows)
             rows = []
             for n, lo, hi in (('20 to 11', 80, 90), ('10 to 6', 90, 95), ('5 to 1', 95, 101)):
                 X = [x for x in Z if lo <= x['P']['x0'] < hi]; Q = [x for x in X if not x['run']]
-                if len(X) >= 4: rows.append([f'<b>{n}</b>', len(X), ps(sum(bool(x['P'].get('td') and x['P'].get('pr') != 'INTERCEPTION' and not x['P'].get('to')) for x in X), len(X)), ps(len(X) - len(Q), len(X)), top(C(x['pers'] for x in X), 2), ps(sum(bool(x['P'].get('bl')) for x in Q), len(Q)), top(C(x['call'] for x in X if x['call'] != 'Sack / no throw'), 2), clips([x for x in X if x['P'].get('td')] or X, 3, d)])
+                if len(X) >= 4: rows.append([f'<b>{n}</b>', len(X), ps(sum(bool(x['P'].get('td') and x['P'].get('pr') != 'INTERCEPTION' and not x['P'].get('to')) for x in X), len(X)), ps(len(X) - len(Q), len(X)), top(C(x['pers'] for x in X), 2), ps(sum(bool(x['P'].get('bl')) for x in Q), len(Q)), top(C(x['call'] for x in X if x['call'] not in NO), 2), clips([x for x in X if x['P'].get('td')] or X, 3, d)])
             b += f'<h3>{t}: red zone</h3>' + table(['Yard line', 'Plays', 'TD per play', 'Run', 'Personnel', 'Blitzed' if not d else 'Blitz', 'Top calls' if not d else 'Calls faced', 'Film'], rows)
         s.page('Money downs and red zone', b)
     def callsheet(s):
