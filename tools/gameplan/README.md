@@ -31,3 +31,11 @@ First tab. Tap down, to go, personnel, formation, back (or use the keys shown on
 - `node booth_test.js T/out` tests it on each team's last three games, learned from the rest. Dec 24: run/pass right 68.5%; right 78% when it says 70-80, 88% at 80-90, 91% at 90+;
   run call in its top three 66%, pass call in its top four shown (tested on three) 41%; coverage first guess 42%, top two 69%, man or zone 75%. Re-run it after any change to the weights.
 - The snap rows in report.py (`bkey`, `bsnapO`, `bsnapD`) must stay in the order booth.js expects.
+
+## Play diagrams (Dec 24)
+Tap a call on the Call sheet, or under "Our best calls here" in the Booth, and it opens drawn in the look on the sheet, against the coverage they show most in that spot.
+If the call is one of our top five runs or passes, one of our own charted snaps (the `play-<call>` card in our own report) and its film show under it. Names print without the underline.
+- `plays.js` the drawings, put in by `pack.js`. To change a play, edit its routes in `PASS` (outside in). `node plays_test.js` reads every pass drawing back with the Film Room's concept namer; run it after any change.
+- The textbook drawings are standard football, not charted. "Screen" is drawn as a tunnel screen. A call with no drawing stays plain text.
+
+`PASS=… node publish_page.js` does the page-only change in one step: unlock `private/gameplan.html`, put in the current page code, lock it with the same password, check it, save.

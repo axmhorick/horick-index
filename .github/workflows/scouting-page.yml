@@ -1,0 +1,19 @@
+# Puts the current scouting page code live. Run by hand from the Actions tab. Needs a repository secret named SCOUT_PASS (the page password).
+name: Update scouting page
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/gameplan/plays_test.js
+      - run: node tools/gameplan/publish_page.js
+        env:
+          PASS: ${{ secrets.SCOUT_PASS }}
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Scouting page: update" private/gameplan.html
+          git push
