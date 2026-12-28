@@ -1,0 +1,3 @@
+const fs=require("fs"),{webcrypto:c}=require("crypto");(async()=>{const [inp,out]=process.argv.slice(2);const h=fs.readFileSync(inp,"utf8");const g=k=>Buffer.from(h.match(new RegExp("(?:const |,)"+k+"=\"([^\"]*)\""))[1],"base64");
+const b=await c.subtle.importKey("raw",new TextEncoder().encode(process.env.PASS),"PBKDF2",false,["deriveKey"]);const key=await c.subtle.deriveKey({name:"PBKDF2",salt:g("S"),iterations:600000,hash:"SHA-256"},b,{name:"AES-GCM",length:256},false,["decrypt"]);
+fs.writeFileSync(out,Buffer.from(await c.subtle.decrypt({name:"AES-GCM",iv:g("V")},key,g("D"))));console.log("decrypted",out)})()
