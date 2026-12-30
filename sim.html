@@ -7235,6 +7235,7 @@ const NNILEARN = (() => {
     });
   }
   function readBar() {
+    if (!READS_ON) return;
     const c = $('calls'); if (!c || $('lrnBar')) return;
     const d = document.createElement('div'); d.id = 'lrnBar'; d.className = 'l3-bar';
     const TXT = { me: ['Reads: you', 'You get a quick question before most snaps. A right answer helps the play, a wrong one hurts it.'], staff: ['🤖 Reads: staff', 'Your staff makes the reads for you (right a bit over half the time). Tap to turn reads off.'], off: ['🧠 Reads: off', 'No pre-snap reads. Tap to read them yourself.'] };
