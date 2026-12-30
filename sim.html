@@ -7171,7 +7171,7 @@ const NNILEARN = (() => {
     const flat = up.length === 0, safe = `${n === 2 ? 'two' : n === 1 ? 'one' : 'no'} deep`;
     return { S, marks, clues, q: 'What will this defense do at the snap?',
       opts: [['hold2', 'Two deep'], ['hold1', 'One deep'], ['press', 'Blitz']], L: SHL, truth,
-      sub: { hold2: 'Runs and the middle are open', hold1: 'Outside throws and deep shots are open', press: 'Quick throws beat it' }, said: { hold2: 'two safeties stayed deep', hold1: 'one safety stayed deep', press: 'they blitzed' },
+      sub: { hold2: 'Runs and the middle are open', hold1: 'Outside throws and deep shots are open', press: 'Quick throws beat it' }, said: { hold2: 'it was two deep', hold1: 'it was one deep', press: 'they blitzed' },
       score: (a) => (a === truth ? 1 : (a !== 'press' && truth !== 'press' && moves && HI[shown] === (a === 'hold2' ? 2 : 1)) ? 0.5 : 0),
       why: hot ? (flat ? 'They hid it well: nobody stepped up early. Some snaps you just get fooled.' : 'The extra man at the line was the giveaway.') : moves ? (cheats ? `They showed ${safe}, then moved. The safety in yellow gave it away.` : `They showed ${safe}, then moved at the snap with no warning. That one is hard to see.`) : up.length ? (up.some((i) => S.rush.has(i)) ? 'He did rush, but a lineman dropped off, so only four came. That is not a true blitz.' : 'The man at the line was bluffing and dropped back.') : 'They played exactly what they showed.',
       after: adv ? null : (a) => { const best = bestVs(g, READDEF[a], playKey); return best ? `<p>Your staff likes <b>${esc(E.OFF_PLAYS[best].label)}</b> better against this.</p><div class="l3-opts"><button class="btn" data-aud="${best}">Switch to ${esc(E.OFF_PLAYS[best].label)}</button></div>` : ''; } };
