@@ -883,7 +883,7 @@ html body #dynBtn{font-size:14px;padding:11px 14px;min-height:0;letter-spacing:.
 /* ---------- in the game ---------- */
 body.cl-game .wrap>div:first-child:not(.card),body.cl-game #dynBtn{display:none}
 body.cl-game .wrap{padding-top:8px}
-body.cl-game #drumCard,body.cl-game #hubToggle,body.cl-game #hubCard .hub-hide,body.cl-game #csHead,body.cl-game #callJump,body.cl-game #backBtn,body.cl-game #lrnBar .hint,body.cl-game .adv-sit,body.cl-game .ps-hd,body.cl-game .ps-pick{display:none!important}
+body.cl-game #drumCard,body.cl-game #hubToggle,body.cl-game #hubCard .hub-hide,body.cl-game #csHead,body.cl-game #callJump,body.cl-game #backBtn,body.cl-game .adv-sit,body.cl-game .ps-hd,body.cl-game .ps-pick{display:none!important}
 body.cl-game #hubCard .hub-seg{margin-right:0}
 body.cl-game #hubBar{display:none!important}
 #clNav{display:none}
@@ -942,7 +942,7 @@ body.cl-game.cl-over[data-ct=play] #again{display:block;width:100%;margin:10px 0
 /* calls */
 body.cl-game #callCard{padding:12px}
 body.cl-game #callTitle{list-style:none;pointer-events:none;font-size:17px!important}body.cl-game #callTitle::-webkit-details-marker{display:none}
-body.cl-game #callCard:not(.cl-adj) #tactBar,body.cl-game #callCard:not(.cl-adj) #lrnBar,body.cl-game #callCard:not(.cl-adj) .adv-tools,body.cl-game #callCard:not(.cl-adj) .pro-tempo,body.cl-game #callCard:not(.cl-adj) .pro-tn,body.cl-game #callCard:not(.cl-adj) .milk-tog,body.cl-game #callCard:not(.cl-adj) #calls>details.sec{display:none!important}
+body.cl-game #callCard:not(.cl-adj) #tactBar,body.cl-game #callCard:not(.cl-adj) .adv-tools,body.cl-game #callCard:not(.cl-adj) .pro-tempo,body.cl-game #callCard:not(.cl-adj) .pro-tn,body.cl-game #callCard:not(.cl-adj) .milk-tog,body.cl-game #callCard:not(.cl-adj) #calls>details.sec{display:none!important}
 #clAdj{display:none}
 body.cl-game #clAdj{display:block;width:100%;border:1px solid var(--line);background:transparent;color:#c3cde6;font:700 14px/1.2 inherit;font-family:inherit;min-height:42px;border-radius:10px;margin:10px 0 0;cursor:pointer}
 body.cl-game #callCard .gd-head{font-size:14px;padding:8px 11px;margin:8px 0;line-height:1.35}
@@ -6729,6 +6729,20 @@ body.l3-lock{overflow:hidden}
 .gw-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .l3-stage .l3-ban { position:absolute; left:50%; top:45%; transform:translate(-50%,-50%) scale(.6); opacity:0; pointer-events:none; padding:8px 22px; border-radius:10px; font:700 clamp(20px,4vw,40px)/1 Oswald, Inter, sans-serif; letter-spacing:.08em; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.6); box-shadow:0 10px 40px rgba(0,0,0,.5); transition:transform .35s cubic-bezier(.2,1.6,.4,1), opacity .25s; white-space:nowrap; }
 .l3-stage .l3-ban.on { transform:translate(-50%,-50%) scale(1); opacity:1; }
+
+.l3-simple .l3-ctl,.l3-simple .l3-cams,.l3-simple .l3-tog,.l3-simple .l3-info,.l3-simple .l3-foot{display:none}
+.l3-simple .l3-q{background:none;border:0;padding:4px 2px 0;margin:4px 0 0;font-size:15px;line-height:1.4}
+@media (max-width:620px){.l3-simple .l3-cv{aspect-ratio:4/3.1}}
+.l3-simple .l3-cv{max-height:46vh}
+.l3-ask{font-size:18px;font-weight:700;line-height:1.25;margin:4px 0 8px!important}
+.l3-clues{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:7px}
+.l3-clues li{display:grid;grid-template-columns:12px 1fr;gap:9px;font-size:14.5px;line-height:1.35;color:#c3cde6}
+.l3-clues li i{width:12px;height:12px;border-radius:50%;margin-top:4px}.l3-clues li b{color:#fff}
+.l3-big3{display:grid!important;grid-template-columns:repeat(3,1fr);gap:7px}
+.l3-big3 .btn{flex:none;min-height:86px;padding:10px 8px;text-align:left;display:flex;flex-direction:column;gap:4px;justify-content:flex-start;margin:0}
+.l3-big3 .btn b{font-size:16px;line-height:1.15}.l3-big3 .btn small{font-size:12.5px;line-height:1.3;color:#b8c4e2;font-weight:500;display:block;margin:0}
+.l3-out{display:flex;justify-content:space-between;margin-top:6px}.l3-out button{border:0;background:none;color:#9fb0d6;font:600 14px/1.2 inherit;font-family:inherit;min-height:44px;padding:0 6px;cursor:pointer}
+.l3-simple .l3-read{padding:8px 12px;font-size:15px}.l3-simple .l3-read p{margin:2px 0}
 </style>
 <script>/*LEARN*/
 // 🧠 The No Name Index: Film Room → Game Sim & Dynasty (Dec 22).
@@ -6868,7 +6882,7 @@ const NNILEARN = (() => {
       if (lab) { const c = proj((x0 + x1) / 2, 0.1, (y0 + y1) / 2); if (c && c[2] < 120) { ctx.font = `700 ${clamp(1.3 * cam.focal / c[2], 8, 14)}px Oswald, Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(lab, c[0], c[1]); } }
     }
     function shell(S, t) {
-      if (!V.shell || V.hide || S.isRun || t < T0) return;
+      if (!V.shell || V.hide || (S.isRun && V.mode !== 'read') || t < T0) return;
       const L = S.los, cov = S.dc.cov, Dz = 'rgba(62,160,255,.17)', U = 'rgba(255,207,74,.15)', Ex = (x) => Math.min(x, 119.5);
       const deep = (y0, y1, l) => zone(Ex(L + 12), Ex(L + 30), y0, y1, Dz, l), und = (y0, y1, l, d0 = 3, d1 = 11) => zone(Ex(L + d0), Ex(L + d1), y0, y1, U, l);
       if (cov === 'c3') { deep(0, 17.8, 'DEEP 1/3'); deep(17.8, 35.5, 'DEEP 1/3'); deep(35.5, 53.33, 'DEEP 1/3'); und(0, 9, 'FLAT', 0, 9); und(44.3, 53.33, 'FLAT', 0, 9); und(9, 20, 'CURL'); und(20, 33.3, 'HOOK'); und(33.3, 44.3, 'CURL'); }
@@ -6917,6 +6931,8 @@ const NNILEARN = (() => {
       ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.arc(hcx - hr * 0.3, hcy - hr * 0.35, hr * 0.35, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = white ? '#fff' : trim; ctx.lineWidth = Math.max(0.6, hr * 0.22); ctx.beginPath(); ctx.arc(hcx, hcy, hr * 0.92, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
       if (!away && r > 2) { const mx = hcx + fsx * hr * 0.55; ctx.strokeStyle = '#c9ced8'; ctx.lineWidth = Math.max(0.6, hr * 0.16); ctx.beginPath(); ctx.moveTo(mx - hr * 0.45, hcy + hr * 0.05); ctx.lineTo(mx + hr * 0.45, hcy + hr * 0.05); ctx.moveTo(mx - hr * 0.4, hcy + hr * 0.38); ctx.lineTo(mx + hr * 0.4, hcy + hr * 0.38); ctx.moveTo(mx, hcy - hr * 0.05); ctx.lineTo(mx, hcy + hr * 0.5); ctx.stroke(); }
+      const mk = V.marks && V.marks.find((q) => q.i === i); // the clue rings
+      if (mk) { ctx.strokeStyle = mk.c; ctx.lineWidth = Math.max(2.5, r * 0.34); ctx.beginPath(); ctx.ellipse(base[0], base[1], r * 2.1, r * 0.85, 0, 0, Math.PI * 2); ctx.stroke(); if (mk.t) { ctx.font = '700 13px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; const w = ctx.measureText(mk.t).width + 12, by = hcy - hr - 6; ctx.fillStyle = mk.c; ctx.beginPath(); ctx.rect(hcx - w / 2, by - 19, w, 19); ctx.fill(); ctx.fillStyle = '#0b1220'; ctx.fillText(mk.t, hcx, by - 2); } }
       const tag = V.labels >= 2 ? (off ? p.lab : p.id.replace(/b+$/, '').replace(/^DL\d$/, 'DL')) : '';
       if (tag && r > 2.5) { ctx.font = `600 ${clamp(r * 0.9, 9, 13)}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; const w = ctx.measureText(tag).width + 6; ctx.fillStyle = 'rgba(5,8,16,.7)'; ctx.fillRect(hcx - w / 2, hcy - hr - 15, w, 14); ctx.fillStyle = off ? '#fff' : '#ffd7a8'; ctx.fillText(tag, hcx, hcy - hr - 2); }
     }
@@ -6932,6 +6948,7 @@ const NNILEARN = (() => {
       const F = V.follow, por = W < 620, m = V.mode; cam.focal = Math.min(W, H * 1.6) * 0.9;
       if (m === 'broadcast') { const fx = clamp(F[0], 12, 108); setCam([fx - 1, por ? 12 : 15, 53.33 + (por ? 20 : 27)], [fx + 2, 0, lerp(26.67, F[1], por ? 0.55 : 0.3)]); cam.focal = por ? W * 1.55 : Math.min(W * 1.15, H * 2.0); }
       else if (m === 'all22') { const fx = clamp(Math.max(S.los, F[0] - 6), 0, 110); if (por) { setCam([fx - 26, 30, 26.67], [fx + 7, 0, 26.67]); cam.focal = W * 1.05; } else { setCam([fx - 22, 27, 26.67], [fx + 14, 0, 26.67]); cam.focal = Math.min(W * 0.95, H * 1.6); } }
+      else if (m === 'read') { setCam([S.los - (por ? 17 : 15), por ? 19 : 15, 26.67], [S.los + (por ? 5.5 : 7), 0, 26.67]); cam.focal = por ? W * 1.12 : Math.min(W * 0.8, H * 1.5); }
       else if (m === 'qb' && S.qb >= 0) { let [qx, qy] = pos(S, S.qb, t); if (S.car >= 0 && S.car !== S.qb && t > T0 + 0.25) { const [cx, cy] = pos(S, S.car, t); qx = lerp(qx, cx - 6, 0.6); qy = lerp(qy, cy, 0.6); } setCam([qx - 0.6, 2.25, qy], [qx + 24, 0.9, lerp(qy, 26.67, 0.12)]); cam.focal = Math.min(W, H * 1.4) * 0.5; }
       else if (m === 'safety' && S.deep >= 0) { const [sx, sy] = pos(S, S.deep, t); setCam([sx + 1.2, 2.4, sy], [Math.min(sx - 8, b[0]), 1.3, lerp(sy, b[1], 0.6)]); cam.focal = Math.min(W, H * 1.4) * 0.7; }
       else if (m === 'sky') { const fx = clamp(F[0] + 4, 10, 110); setCam([fx, por ? 70 : 58, 26.67 + 6], [fx, 0, 26.67]); cam.focal = Math.min(W * 1.05, H * 1.9); }
@@ -7075,7 +7092,7 @@ const NNILEARN = (() => {
     const R = g._reads || [], G = grade(R), L = swings(g, me);
     const rows = R.slice(-12).map((r) => `<tr><td>${r.kind === 'O' ? '🏈' : '🛡'} Q${r.q}</td><td>${esc(r.ansL)}</td><td>${esc(r.truthL)}</td><td>${r.ok === 1 ? '✅' : r.ok ? '🟨' : '❌'}</td></tr>`).join('');
     return `<div class="l3-card" id="lrnCard"><b>🎬 Film session</b><p class="hint" style="margin:4px 0">${L.length} plays swung this game the most. Watch them in 3D with what each side called and why it worked.</p>
-      ${G ? `<p class="l3-gr"><span class="l3-big">${G.L}</span> Decision grade: ${Math.round(G.s * G.n)} of ${G.n} pre-snap reads right${G.n < 6 ? ' (small sample)' : ''}.</p><details class="sec"><summary>Your reads</summary><table class="l3-tbl"><tr><th></th><th>You read</th><th>It was</th><th></th></tr>${rows}</table></details>` : '<p class="hint">Turn on 🧠 Reads above the play calls to get a decision grade next game.</p>'}
+      ${G ? `<p class="l3-gr"><span class="l3-big">${G.L}</span> Decision grade: ${Math.round(G.s * G.n)} of ${G.n} pre-snap reads right${G.n < 6 ? ' (small sample)' : ''}.</p><details class="sec"><summary>Your reads</summary><table class="l3-tbl"><tr><th></th><th>You read</th><th>It was</th><th></th></tr>${rows}</table></details>` : '<p class="hint">Turn on Reads in the Coach tab to get a decision grade next game.</p>'}
       <button class="btn primary" data-film="1" style="width:100%">🎬 Watch the 5 plays that decided it</button></div>`;
   }
 
@@ -7107,38 +7124,57 @@ const NNILEARN = (() => {
     if (cur === '__') return best;
     return best && cur && v(best) - v(cur) > 0.05 ? best : null;
   }
+  /*READS2*/
+  const CL = { deep: '#62b6ff', move: '#ffcf4a', hot: '#ff7a88', calm: '#8fa0c4' };
+  const dep = (S, i) => { const p = at(S.P[i].kf, 0); return [p[0] - S.los, p[1] - 26.67]; };
+  function walkUp(S, bluff) { // a rusher (or, on a bluff, a linebacker who will drop) steps up to the line before the snap
+    const L = S.P.map((p, i) => i).filter((i) => S.P[i].side === 'd' && !/^DL/.test(S.P[i].id) && !/^CB/.test(S.P[i].id) && Math.abs(dep(S, i)[1]) < 14 && dep(S, i)[0] < 9);
+    const from = bluff ? L.filter((i) => /^LB/.test(S.P[i].id)) : L.filter((i) => S.rush.has(i)); const go = (from.length ? from : bluff ? [] : L.slice(0, 1)).slice(0, bluff ? 1 : 2); let gap = 0;
+    go.forEach((i) => { const p = S.P[i], x = S.los + 1.7, y = clamp(at(p.kf, 0)[1], 26.67 - 8.5, 26.67 + 8.5) + (gap++ ? 0.8 : 0); p.kf = p.kf.map((k) => (k[0] <= T0 + 1e-6 ? [k[0], x, y] : k)); }); return go;
+  }
   function readModal(kind, g, me, info, done) {
-    const M = modal(kind === 'O' ? '🧠 Read the defense' : '🧠 Read the offense', { cam: 'all22' });
-    M.locked = true; M.V.labels = 2; M.V.shell = false; M.V.routes = false; M.toggles();
-    M.V.set(info.S); M.V.seek(-0.35); M.hud(hudFor(info.S));
-    const opts = info.opts.map(([k, l]) => `<button class="btn" data-ans="${k}">${esc(l)}</button>`).join('');
-    const q = M.q(`<p><b>${esc(info.q)}</b></p><p class="hint">${esc(info.hint)}</p><div class="l3-opts">${opts}</div><button class="btn l3-skip" data-ans="">Skip the read</button>`);
-    M.info(''); M.foot('<p class="hint">Reads change the play: a right read helps, a wrong one can bust. Turn them off with 🧠 Reads above the play calls.</p>');
+    const M = modal(kind === 'O' ? 'Read the defense' : 'Read the offense', { cam: 'read' });
+    M.locked = true; M.el.classList.add('l3-simple'); M.V.labels = 0; M.V.shell = false; M.V.routes = false; M.toggles(); M.V.marks = info.marks;
+    M.V.set(info.S); M.V.mode = 'read'; M.V.seek(-0.35); M.hud(hudFor(info.S));
+    const clues = `<ul class="l3-clues">${info.clues.map((c) => `<li><i style="background:${c.c}"></i><span><b>${esc(c.t)}</b> ${esc(c.m)}</span></li>`).join('')}</ul>`;
+    const q = M.q(`<p class="l3-ask">${esc(info.q)}</p>${clues}<div class="l3-opts l3-big3">${info.opts.map(([k, l]) => `<button class="btn" data-ans="${k}"><b>${esc(l)}</b><small>${esc(info.sub[k])}</small></button>`).join('')}</div><div class="l3-out"><button type="button" data-ans="">Skip this one</button><button type="button" data-stop="1">Stop asking</button></div>`);
+    M.info(''); M.foot('');
     M.el.querySelector('.l3-x').onclick = () => { close(); done(null); };
+    q.querySelector('[data-stop]').onclick = () => { q.innerHTML = '<p class="l3-ask">Okay, no more questions</p><p>Turn them back on any time in the Coach tab.</p><div class="l3-opts"><button class="btn primary" data-go="1">Snap it</button></div>'; LS.set('nniReads', 0); const b = $('lrnBar'); if (b) { b.remove(); readBar(); } q.querySelector('[data-go]').onclick = () => { close(); done(null); }; };
     q.querySelectorAll('[data-ans]').forEach((b) => { b.onclick = () => {
       const a = b.dataset.ans; if (!a) { close(); done(null); return; }
       const ok = info.score(a), res = { kind, ok, ans: a, ansL: info.L[a], truth: info.truth, truthL: info.L[info.truth], why: info.why, q: g.qtr, side: me };
-      q.innerHTML = `<p class="l3-read ${ok === 1 ? 'ok' : ok ? 'half' : 'bad'}">${ok === 1 ? '✅ Right read' : ok ? '🟨 Half right' : '❌ Wrong read'}: ${esc(info.L[info.truth])}. ${esc(info.why)}</p>${info.after ? info.after(a, ok) : ''}<div class="l3-opts"><button class="btn primary" data-go="1">🏈 Snap it</button></div>`;
-      // show what happens at the snap: the shell rotates (defense) or the play starts
-      M.V.shell = true; M.toggles(); M.V.play(-0.35); M.V.freeze = 0.55 * DUR; M.V.onFreeze = () => {};
+      const fx = kind === 'O' ? (ok === 1 ? 'Your QB knows where to go: better odds on this play.' : ok ? 'Close enough for a small boost on this play.' : 'Your QB expected something else: higher risk of an interception.') : (ok === 1 ? 'Your defense is ready for it: fewer yards on this play.' : ok ? 'You had pass, just not which kind: a small boost.' : 'Your defense is leaning the wrong way: higher risk of a big play.');
+      q.innerHTML = `<div class="l3-read ${ok === 1 ? 'ok' : ok ? 'half' : 'bad'}"><p class="l3-ask">${ok === 1 ? 'Right' : ok ? 'Close' : 'Not this time'}: ${esc(info.said[info.truth])}</p><p>${esc(info.why)}</p></div><p>${esc(fx)}</p>${info.after && ok === 1 ? info.after(a, ok) : ''}<div class="l3-opts"><button class="btn primary" data-go="1">Snap it</button></div>`;
+      M.V.shell = true; M.V.marks = kind === 'O' ? info.marks.map((m) => ({ i: m.i, c: m.c })) : null; M.V.play(-0.35); M.V.freeze = 0.55 * DUR; M.V.onFreeze = () => {};
+      const go = q.querySelector('[data-go]'); if (go) go.focus({ preventScroll: true });
       q.querySelectorAll('[data-go],[data-aud]').forEach((x) => { x.onclick = () => { close(); done(res, x.dataset.aud || null); }; });
     }; });
   }
   function offenseRead(g, me, playKey, defKey, look, adv) {
-    // what the defense SHOWS pre-snap (it may be disguised), with a tell when the shell will rotate
-    let dc, shown, disg;
-    if (adv) { dc = Object.assign({}, adv.dc); const lk = A.look(g, adv.dc); shown = lk.shown; disg = lk.disguised; }
+    // what the defense SHOWS before the snap (it may be disguised). Most blitzes and most disguises leave a clue you can see.
+    let dc, shown, disg, lineTell = null;
+    if (adv) { dc = Object.assign({}, adv.dc); const lk = A.look(g, adv.dc); shown = lk.shown; disg = lk.disguised; lineTell = !!lk.tell; }
     else { const b = BDEF[defKey] || BDEF.base; dc = { pkg: b[0], front: b[1], cov: b[2], pres: b[3] }; shown = BDEF[(look && look.shown) || defKey][2]; disg = look && look.disguised; }
-    const tell = disg && Math.random() < 0.7;
+    const truth = shellOfDc(dc), hot = truth === 'press', moves = disg && HI[shown] !== HI[dc.cov], tell = moves && Math.random() < 0.85;
+    const creep = hot ? lineTell || Math.random() < (adv ? 0.65 : 0.85) : lineTell != null ? lineTell : Math.random() < 0.02;
     const oc = adv ? adv.oc : { pers: BOFF[playKey][0], form: BOFF[playKey][1], concept: BOFF[playKey][2] };
     const e = Object.assign(fakeE(oc, dc, { ball0: g.ball, togo: g.togo, down: g.down, res: 'inc', yards: 0 }), { side: g.poss });
     const S = sceneFrom(g, e, { shown, tell }); if (!S) return null;
-    const truth = shellOfDc(dc), hiS = HI[shown];
-    return { S, q: 'What are they really playing?', hint: `They show ${hiS >= 2 ? 'two deep safeties' : hiS === 1 ? 'one deep safety' : 'nobody deep'}. Watch the safeties' depth and the linebackers' feet: a safety who cheats in, or creeping linebackers, gives it away.`,
-      opts: [['hold2', SHL.hold2], ['hold1', SHL.hold1], ['press', SHL.press]], L: SHL, truth,
-      score: (a) => (a === truth ? 1 : (a !== 'press' && truth !== 'press' && disg && HI[shown] === (a === 'hold2' ? 2 : 1)) ? 0.5 : 0),
-      why: truth === 'press' ? 'Extra rushers came: hot routes and quick throws beat it.' : disg ? `They showed ${hiS >= 2 ? 'two-high' : 'single-high'} and rotated at the snap${tell ? '; the cheating safety was the tell' : ''}.` : 'The shell held: what they showed is what they played.',
-      after: adv ? null : (a) => { const best = bestVs(g, READDEF[a], playKey); return best ? `<p class="hint">📋 Staff: against ${SHL[a].split(':')[0].toLowerCase()}, <b>${esc(E.OFF_PLAYS[best].label)}</b> is the better call.</p><div class="l3-opts"><button class="btn" data-aud="${best}">🔁 Audible to ${esc(E.OFF_PLAYS[best].label)}</button></div>` : ''; } };
+    const up = creep ? walkUp(S, !hot) : [], saf = ['S', 'S2'].map((id) => S.P.findIndex((p) => p.side === 'd' && p.id === id)).filter((i) => i >= 0);
+    const D2 = saf.filter((i) => dep(S, i)[0] >= 8.5 && !up.includes(i)), n = D2.length, marks = [], clues = [], yd = (i) => Math.round(dep(S, i)[0]);
+    const cheat = tell && n ? D2.slice().sort((a, b) => dep(S, a)[0] - dep(S, b)[0])[0] : -1, cheats = cheat >= 0 && (n === 2 ? dep(S, D2.find((i) => i !== cheat))[0] - dep(S, cheat)[0] > 1 : true);
+    D2.forEach((i) => marks.push({ i, c: cheats && i === cheat ? CL.move : CL.deep, t: yd(i) + ' yds' })); up.forEach((i) => marks.push({ i, c: CL.hot, t: 'At the line' }));
+    clues.push({ c: n ? CL.deep : CL.hot, t: n === 2 ? 'Two safeties deep.' : n === 1 ? 'One safety deep.' : 'No safety deep.', m: n === 2 ? 'If nothing changes, both stay back.' : n === 1 ? 'If nothing changes, he plays the middle alone.' : 'That usually means a blitz.' });
+    if (cheats) clues.push({ c: CL.move, t: n === 2 ? 'One is sneaking up.' : 'He is leaning to one side.', m: n === 2 ? 'He may drop down and leave one deep.' : 'A second safety may drop back with him.' });
+    clues.push(up.length ? { c: CL.hot, t: up.length > 1 ? 'Two extra men are at the line.' : 'An extra man is at the line.', m: 'Usually a blitz, sometimes a bluff.' } : { c: CL.calm, t: 'Linebackers are at normal depth.', m: 'No sign of a blitz.' });
+    const flat = up.length === 0, safe = `${n === 2 ? 'two' : n === 1 ? 'one' : 'no'} deep`;
+    return { S, marks, clues, q: 'What will this defense do at the snap?',
+      opts: [['hold2', 'Two deep'], ['hold1', 'One deep'], ['press', 'Blitz']], L: SHL, truth,
+      sub: { hold2: 'Runs and the middle are open', hold1: 'Outside throws and deep shots are open', press: 'Quick throws beat it' }, said: { hold2: 'two safeties stayed deep', hold1: 'one safety stayed deep', press: 'they blitzed' },
+      score: (a) => (a === truth ? 1 : (a !== 'press' && truth !== 'press' && moves && HI[shown] === (a === 'hold2' ? 2 : 1)) ? 0.5 : 0),
+      why: hot ? (flat ? 'They hid it well: nobody stepped up early. Some snaps you just get fooled.' : 'The extra man at the line was the giveaway.') : moves ? (cheats ? `They showed ${safe}, then moved. The safety in yellow gave it away.` : `They showed ${safe}, then moved at the snap with no warning. That one is hard to see.`) : up.length ? (up.some((i) => S.rush.has(i)) ? 'He did rush, but a lineman dropped off, so only four came. That is not a true blitz.' : 'The man at the line was bluffing and dropped back.') : 'They played exactly what they showed.',
+      after: adv ? null : (a) => { const best = bestVs(g, READDEF[a], playKey); return best ? `<p>Your staff likes <b>${esc(E.OFF_PLAYS[best].label)}</b> better against this.</p><div class="l3-opts"><button class="btn" data-aud="${best}">Switch to ${esc(E.OFF_PLAYS[best].label)}</button></div>` : ''; } };
   }
   function defenseRead(g, me, defKey, playKey, look, adv) {
     let oc, truth;
@@ -7148,11 +7184,18 @@ const NNILEARN = (() => {
     const e = Object.assign(fakeE(oc, dc, { ball0: g.ball, togo: g.togo, down: g.down, res: 'inc', yards: 0 }), { side: g.poss });
     const S = sceneFrom(g, e); if (!S) return null;
     if (!adv) { S.P.forEach((p) => { if (p.side === 'o') p.kf = p.kf.filter((k) => k[0] <= T0).concat([[S.tEnd, p.kf[0][1], p.kf[0][2]]]); }); S.ball = [[0, S.ball[0][1], S.ball[0][2]], [S.tEnd, S.ball[0][1], S.ball[0][2]]]; S.air = []; }
-    const dd = g.down === 3 && g.togo >= 7 ? '3rd & long: most teams throw' : g.togo <= 2 ? 'Short yardage: most teams run' : g.down === 1 ? '1st & 10: about half run' : '';
-    return { S, q: 'What is the offense about to run?', hint: `Count the backs and tight ends, check the QB's depth and the down and distance. ${dd}`,
-      opts: [['run', FAML.run], ['quick', FAML.quick], ['drop', FAML.drop]], L: FAML, truth,
+    const rb = +String(oc.pers)[0] || 0, te = +String(oc.pers)[1] || 0, wr = Math.max(0, 5 - rb - te), big = rb + te, W1 = ['No', 'One', 'Two', 'Three', 'Four', 'Five'], marks = [], clues = [];
+    const under = S.qb >= 0 && -dep(S, S.qb)[0] < 2.6; if (S.qb >= 0) marks.push({ i: S.qb, c: CL.move, t: under ? 'Under center' : 'Shotgun' });
+    S.P.forEach((p, i) => { if (p.side === 'o' && i !== S.qb && Math.abs(dep(S, i)[1]) < 4.5 && dep(S, i)[0] < -2.6) marks.push({ i, c: CL.deep, t: 'Back' }); });
+    clues.push({ c: CL.deep, t: `${W1[wr]} receiver${wr === 1 ? '' : 's'}, ${W1[big].toLowerCase()} back${big === 1 ? '' : 's'} and tight ends.`, m: big >= 3 ? 'Big people usually means run.' : big <= 1 ? 'Lots of receivers usually means pass.' : 'Balanced: could be either.' });
+    clues.push({ c: CL.move, t: under ? 'The QB is under center.' : 'The QB is in the shotgun.', m: under ? 'Leans run or a fake.' : 'Leans pass, though spread teams run from it too.' });
+    let pct = null; try { const T = scoutAt(g[g.poss].name, bucketOf(g)); if (T && T.run != null) pct = Math.round(T.run * 20) * 5; } catch (er) { pct = null; }
+    const dd = `${['', '1st', '2nd', '3rd', '4th'][g.down]} & ${g.togo >= 100 - g.ball ? 'goal' : g.togo}`; clues.push({ c: CL.calm, t: `${dd}.`, m: pct != null ? `${g[g.poss].name} runs about ${pct}% of the time in spots like this.` : g.down === 3 && g.togo >= 7 ? 'Most teams throw.' : g.togo <= 2 ? 'Most teams run.' : 'Could go either way.' });
+    return { S, marks, clues, q: 'What is the offense about to do?',
+      opts: [['run', 'Run'], ['quick', 'Quick pass'], ['drop', 'Longer pass']], L: FAML, truth,
+      sub: { run: 'Handoff or QB keeper', quick: 'Out of his hand in two seconds, or a screen', drop: 'QB drops back or fakes a run first' }, said: { run: 'it’s a run', quick: 'it’s a quick pass', drop: 'it’s a longer pass' },
       score: (a) => (a === truth ? 1 : a !== 'run' && truth !== 'run' ? 0.5 : 0),
-      why: truth === 'run' ? 'Run: your front had to win its gaps.' : truth === 'quick' ? 'Quick game: the ball comes out in under 2 seconds, so rush lanes and tight coverage matter.' : 'Dropback: the QB holds it, so the rush and deep help matter.' };
+      why: truth === 'run' ? (big >= 3 || under ? 'The bigger group and the QB’s spot pointed that way.' : 'They ran it from a passing look. The down and their habits are the best hint there.') : truth === 'quick' ? 'The ball comes out fast, so tight coverage matters more than the rush.' : big >= 3 ? 'They used a running look to throw. That is how play action works.' : 'The QB holds it longer, so your rush has time to get there.' };
   }
   // the effect of a read on the next snap, through the engine's per-snap hook
   function readFx(r) {
@@ -7193,7 +7236,7 @@ const NNILEARN = (() => {
   function readBar() {
     const c = $('calls'); if (!c || $('lrnBar')) return;
     const d = document.createElement('div'); d.id = 'lrnBar'; d.className = 'l3-bar';
-    const TXT = { me: ['🧠 Reads: you', 'You read the other side before most snaps. Right reads help, wrong ones can bust.'], staff: ['🤖 Reads: staff', 'Your staff makes the reads for you (right a bit over half the time). Tap to turn reads off.'], off: ['🧠 Reads: off', 'No pre-snap reads. Tap to read them yourself.'] };
+    const TXT = { me: ['Reads: you', 'You get a quick question before most snaps. A right answer helps the play, a wrong one hurts it.'], staff: ['🤖 Reads: staff', 'Your staff makes the reads for you (right a bit over half the time). Tap to turn reads off.'], off: ['🧠 Reads: off', 'No pre-snap reads. Tap to read them yourself.'] };
     const draw = () => { const m = readMode(); d.innerHTML = `<button class="l3-chip${m !== 'off' ? ' on' : ''}" data-reads="1">${TXT[m][0]}</button><span class="hint">${TXT[m][1]}</span>`; };
     draw(); d.addEventListener('click', (ev) => { if (ev.target.closest('[data-reads]')) { const m = readMode(); LS.set('nniReads', m === 'me' ? 'staff' : m === 'staff' ? 0 : 1); draw(); } });
     c.parentNode.insertBefore(d, c);
@@ -7666,6 +7709,7 @@ window.NNIBIG = (() => {
     const co = $('clCoach'), mo = $('clMore'); if (!co) return;
     const a = document.querySelector('.cs-scout'), b = document.querySelector('.hub-film'), v = $('gvOpts'), w = $('fxCond');
     if (a && a.parentNode !== co) co.appendChild(a); if (b && b.parentNode !== co) { co.appendChild(b); b.open = true; }
+    const lr = $('lrnBar'); if (lr && lr.parentNode !== co) co.insertBefore(lr, co.children[1]);
     if (v && v.parentNode !== mo) { mo.insertBefore(v, mo.children[1]); } if (w && w.parentNode !== co) co.insertBefore(w, co.children[1]);
   }
   function order() { // score, situation, stage, result, then the calls
