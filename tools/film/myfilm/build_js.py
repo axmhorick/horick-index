@@ -38,6 +38,7 @@ _c=open(H+'/clockread.js').read();ck=_c[_c.index('const CLOCKR = (')+len('const 
 def blk(tag,new):
     global s
     a,z='/*%s*/'%tag,'/*/%s*/'%tag;i,j=s.index(a)+len(a),s.index(z);s=s[:i]+new+s[j:]
-blk('MATE','\n'+open(H+'/mate.js').read())
-blk('FL','\n  const FL_F = '+src+', FIELDLOCK = FL_F(), FIELDLOCK_SRC = FL_F.toString();\n  const CLOCKR_SRC = "(" + ('+ck+').toString() + ")", CLOCKR_W = "'+open(H+'/clock_w.b64').read().strip()+'";\n')
+blk('MATE','\n'+open(H+'/mate.js').read()+'\n'+open(H+'/coach.js').read())
+blk('EXPORT','\n'+open(H+'/export.js').read())
+blk('FL','\n  const FL_F = '+src+', FIELDLOCK = FL_F(), FIELDLOCK_SRC = FL_F.toString();\n  const CLOCKR_SRC = "(" + ('+ck+').toString() + ")", CLOCKR_W = "'+open(H+'/clock_w.b64').read().strip()+'";\n'+open(H+'/track.js').read()+'  const TRK_SRC = "(" + TRK_F.toString() + ")";\n')
 open(H+'/myfilm.js','w').write(s);print('built',len(s))

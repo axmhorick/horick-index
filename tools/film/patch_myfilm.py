@@ -10,7 +10,7 @@ for tag,n in (('MYFILMCSS','myfilm.css'),('MYFILM','myfilm.js')):
 for x,y in (("on a ${routeLabel(P.rtg)} (${P.pd","${P.rtg ? 'on a ' + routeLabel(P.rtg) + ' ' : ''}(${P.pd"),("P.pa ? 'play action' : '', P.mo ? 'motion' : ''].filter(Boolean).join(' · ')}","P.pa ? 'play action' : '', P.mo ? 'motion' : '', P.rp === 'P' && !P.rt ? 'routes not charted yet, paths are a guess' : '', P.rp === 'P' && !P.cv ? 'coverage not charted yet' : ''].filter(Boolean).join(' · ')}")):
     if y not in s:
         assert s.count(x)==1,x; s=s.replace(x,y)
-a,z='/*NNIFILM*/','/*/NNIFILM*/'; new=a+' window.NNIFILM = { INDEX, CACHE, loadGame, buildPlay, DT, pressOf, callO, covX, situation, describe, isBlock, HASHY }; '+z  # what My film borrows from the Film Room
+a,z='/*NNIFILM*/','/*/NNIFILM*/'; new=a+' window.NNIFILM = { INDEX, CACHE, loadGame, buildPlay, DT, pressOf, callO, covX, situation, describe, isBlock, HASHY, routeLabel }; '+z  # what My film borrows from the Film Room
 if a in s: i,j=s.index(a),s.index(z)+len(z); s=s[:i]+new+s[j:]
 else:
     k=s.index('</script><style>/*MYFILMCSS*/'); t=s.rindex('}',0,k); s=s[:t]+new+'\n'+s[t:]
