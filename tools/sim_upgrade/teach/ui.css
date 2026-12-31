@@ -1,0 +1,30 @@
+<style>/*TEACHCSS*/
+#clRes .cl-why{display:block;margin-top:5px;padding-top:6px;border-top:1px solid rgba(130,160,230,.2);color:#ffe49a;font-size:14.5px;line-height:1.42}
+.tl{margin:10px 0}.tl>b{display:block;font-size:13px;margin-bottom:5px}.tl>span{display:block;font-size:13.5px;line-height:1.4;color:#c3cde6;margin:3px 0 6px}
+.tl-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tl-g.tl-m{grid-template-columns:1fr}
+.tl-g .btn,.pr-c .btn{margin:0!important;width:auto!important;min-height:44px;padding:8px 8px!important;font-size:13.5px!important;line-height:1.25;text-align:center;box-shadow:none;border:1px solid var(--line);white-space:normal}
+.tl-m .btn{text-align:left;padding:8px 12px!important}
+.tl-g .btn.on,.pr-c .btn.on{background:rgba(255,210,74,.18)!important;border-color:#ffd24a!important;color:#ffe49a!important}
+#tcBox{margin-bottom:12px}#tcBox p{margin:4px 0 8px;font-size:14px;line-height:1.45;color:#c3cde6}#tcBox h4,#prac h4{font-size:13px;margin:14px 0 5px;color:var(--fg)}
+.tc-w{border-left:4px solid #ffd24a;padding:4px 12px;background:rgba(8,12,22,.5);border-radius:8px}.tc-w small{font-size:12.5px;color:var(--muted)}#tcBox .tc-w p{font-size:15.5px;color:var(--fg)}
+.tc-r{list-style:none;margin:0;padding:0;counter-reset:r}.tc-r li{counter-increment:r;display:grid;grid-template-columns:22px 1fr auto;column-gap:8px;padding:7px 8px;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.tc-r li::before{content:counter(r);grid-row:1/3;color:var(--muted);font-weight:700}.tc-r li span{grid-column:2;font-size:12.5px;color:var(--muted)}.tc-r li em{grid-column:3;grid-row:1/3;font-style:normal;font-size:12.5px;font-weight:700;color:var(--muted)}
+.tc-r li.on{background:rgba(255,210,74,.09)}.tc-r em.g{color:#35d07f!important}.tc-r em.r{color:#ff8a95!important}
+.tc-s{padding:6px 0 8px;font-size:14px}.tc-s b{display:inline-block;min-width:132px}.tc-s span{display:block;font-size:13.5px;line-height:1.4;color:#c3cde6;margin-top:3px}
+.tc-b{display:inline-block;vertical-align:middle;width:90px;height:7px;border-radius:9px;background:rgba(130,160,230,.22);overflow:hidden}.tc-b i{display:block;height:100%;background:#ffd24a}
+#setup #pracBtn{width:100%;margin:4px 0 0;min-height:48px;font-size:15px}
+body.cl-prac #callJump,body:not(.cl-game) #callJump{display:none!important}
+.bc-wrap{max-width:100%;min-width:0;overflow:hidden}.bc-wrap .bc-cv{max-width:100%!important;height:auto!important}
+#prac{box-sizing:border-box;width:100%;overflow:hidden}#prRep{min-width:0}
+#prac{display:none}body.cl-prac #prac{display:block}body.cl-prac #setup,body.cl-prac .wrap>div:first-child:not(.card),body.cl-prac #dynBtn,body.cl-prac #pbCard{display:none!important}
+#prac{max-width:640px;margin:0 auto;padding:14px}#prac p{font-size:14.5px;line-height:1.45;color:#c3cde6;margin:4px 0 8px}
+.pr-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.pr-h .btn{width:auto!important;flex:none;min-height:42px;padding:8px 14px;font-size:13.5px;margin:0}
+.pr-i{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg);padding:11px 4px;font:inherit;cursor:pointer}.pr-i b{display:block;font-size:15.5px}.pr-i span{font-size:13.5px;line-height:1.4;color:var(--muted)}
+.pr-c{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pr-c .btn{text-align:left;padding:9px 11px!important;font-weight:700}.pr-c small{display:block;font-weight:500;font-size:12.5px;line-height:1.3;color:var(--muted);margin-top:2px}
+.pr-dots{display:flex;gap:5px;margin:7px 0 4px}.pr-dots i{width:13px;height:13px;border-radius:50%;border:2px solid rgba(130,160,230,.35);box-sizing:border-box}.pr-dots i.g{background:#35d07f;border-color:#35d07f}.pr-dots i.r{background:#ff7a88;border-color:#ff7a88}.pr-dots i.n{border-color:#ffd24a}
+#prac .pr-go{width:100%;min-height:50px;font-size:16px;margin:12px 0 4px}.pr-go[disabled]{opacity:.5}
+.pr-res{border-left:4px solid #35d07f;background:rgba(8,12,22,.6);border-radius:8px;padding:9px 12px;margin-top:8px}.pr-res.r{border-color:#ff7a88}.pr-res b{display:block;font-size:18px}.pr-res small{color:var(--muted);font-size:12.5px}#prac .pr-res p{color:#ffe49a;font-size:15px;margin:5px 0 0}
+.pr-m summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 2px}
+#prac .bc-ctl{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:6px}#prac .bc-ctl .btn{flex:0 0 auto;width:auto!important;font-size:13px;padding:8px 11px;margin:0}
+#prac [data-bc=board]{display:none}
+/*/TEACHCSS*/</style>

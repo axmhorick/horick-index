@@ -1332,6 +1332,7 @@ const SimEngine = (() => {
     let [ym, , , , bigm] = MATCH[defCall].run;
     const A = g._adv; if (A) { ym *= A.ym; bigm *= A.bigm; } // advanced mode: scheme vs. front/box
     mean *= ym * (g._mod || 1);
+    if (A && A.real && play !== 'qb_sneak') return realRun(g, play, mean / N.rush, bigm, A);
     let shift = -1.5, tail = mean + 1.5;
     if (play === 'outside_run') { shift = -3; tail = mean + 3.2; }
     if (play === 'qb_sneak') { shift = 0; tail = 1.6; }
@@ -1342,10 +1343,19 @@ const SimEngine = (() => {
     return { kind: 'run', yards: y, fumble };
   }
 
+  // call-sheet snaps: losses, ordinary gains and breakaways in realistic proportions
+  function realRun(g, play, q, bigm, A) {
+    const r = g.rng, out = play === 'outside_run', tg = 100 - g.ball; q = Math.max(0.5, Math.min(1.8, q)); let y;
+    const st = Math.min(0.5, 0.165 * Math.pow(q, -1) * (out ? 1.2 : 0.95) * (A.stuff || 1) * (tg <= 10 ? 1.15 : 1)), ex = Math.min(0.32, 0.108 * Math.pow(q, 1.1) * Math.pow(bigm, 0.8) * (out ? 1.2 : 1)), x = r();
+    if (x < st) y = r() < 0.42 ? 0 : -Math.min(8, 1 + Math.floor(rexp(r, out ? 1.7 : 1.2)));
+    else if (x < st + ex) y = 10 + Math.floor(rexp(r, 8.2 * (r() < 0.12 ? 2.4 : 1)));
+    else y = 1 + Math.min(8, Math.floor(Math.pow(r(), 1.25 / Math.pow(q, 0.6)) * 8.6));
+    return { kind: 'run', yards: y, fumble: r() < 0.018 * ((g._wx && g._wx.fum) || 1) };
+  }
   function passPlay(g, play, defCall) {
     const r = g.rng, O = g[g.poss], D = g[other(g.poss)], N = g.nat;
     const key = pkey(play);
-    const B = BASE[key];
+    let B = BASE[key]; const RL = g._adv && g._adv.real ? g._adv : null; if (RL && RL.rt) B = { comp: RL.rt[0], shift: RL.rt[1], mean: RL.rt[2], intp: 0.029 * (RL.deepT ? 1.6 : 1), sack: B.sack };
     const m = matchupMult(g, g.poss);
     let [ym, cadd, sackm, intm, bigm] = MATCH[defCall][key];
     const A = g._adv; if (A) { ym *= A.ym; cadd += A.cadd; sackm *= A.sackm; intm *= A.intm; bigm *= A.bigm; } // advanced mode: concept vs. coverage/pressure
@@ -1358,7 +1368,12 @@ const SimEngine = (() => {
       const v = Math.max(-0.1, Math.min(0.16, (rs - 0.47) * 0.6)) - (g.down >= 3 && g.togo >= 7 ? 0.14 : 0); compAdj += v; // nobody bites on a run fake on 3rd & long
       sell = 1 + v * 1.6; // pass-first teams' fakes don't fool anyone
     }
-    if (r() < B.sack * sackm * (2 - Math.min(1.5, qual))) {
+    if (RL) { // the play he actually got to: scramble, sack, throwaway or the throw
+      cadd = RL.pcAdd + 0.35 * cadd;
+      if (r() < RL.scr) return { kind: 'run', scr: 1, yards: Math.round(-1.5 + rexp(r, 8.6)), fumble: r() < 0.015 };
+      if (r() < RL.sk * (2 - Math.min(1.5, qual))) return { kind: 'sack', yards: -Math.round(3 + r() * 7), fumble: r() < 0.09 };
+      if (r() < RL.ta) return { kind: 'inc', yards: 0, away: 1 };
+    } else if (r() < B.sack * sackm * (2 - Math.min(1.5, qual))) {
       return { kind: 'sack', yards: -Math.round(4 + r() * 6), fumble: r() < 0.1 };
     }
     // predictability: throw the same thing far more than normal and the coverage sits on it
@@ -1368,7 +1383,7 @@ const SimEngine = (() => {
     let pc = Math.max(0.12, Math.min(0.92, B.comp + cadd + compAdj + K.compAdd + 0.6 * ((g._mod || 1) - 1)));
     if (r() < 0.78 * B.intp * intm * (2 - Math.min(1.5, qual))) return { kind: 'int', yards: 0 }; // 0.78: tuned to the FBS interception rate
     if (r() >= pc) return { kind: 'inc', yards: 0 };
-    let y = B.shift + rexp(r, (B.mean - B.shift) * ym * sell * predY * qual * K.ydsMult * (g._mod || 1) * (r() < 0.05 * bigm ? 2.2 : 1));
+    let y = B.shift + rexp(r, (B.mean - B.shift) * ym * sell * predY * qual * K.ydsMult * (g._mod || 1) * (r() < (RL && RL.rt ? 0.03 : 0.05) * bigm ? 2.2 : 1));
     return { kind: 'comp', yards: Math.round(y), fumble: r() < 0.011 * ((g._wx && g._wx.fum) || 1) };
   }
 
@@ -1645,17 +1660,20 @@ const SimEngine = (() => {
       let L = roles.map(([k, w]) => [k, k === F ? w * 2 : w]); if (F === 'RB' && play === 'short_pass') L.push(['RB', 0.25]);
       const t = L.reduce((a, x) => a + x[1], 0); roles = L.map(([k, w]) => [k, w / t]);
     }
+    if (g._adv && g._adv.role && kind === 'pass') roles = [[g._adv.role, 1]]; // the read he got to
     let offRole = onField(g, side, pickRole(r, roles));
     const qbRole = offRole.startsWith('QB') ? offRole : onField(g, side, 'QB');
     const grp = kind === 'run' ? 'run' : pkey(play);
     let defRole = onField(g, dside, pickRole(r, DEF_ROLES[grp]));
+    if (g._adv && g._adv.drole && kind === 'pass' && r() < 0.7) defRole = onField(g, dside, g._adv.drole);
     [offRole, defRole] = retarget(g, side, dside, roles, offRole, defRole, kind, r); g._rushm = kind === 'pass' ? rushMult(g, dside) : 1; // /*FMENG*/ matchups
     // stars help; backups are a step slower (the backup QB matters most)
     g._mod = 1 + mu(g, side, dside, offRole, defRole, kind) - subPen(offRole) + subPen(defRole)
       - (kind === 'pass' && qbRole.endsWith('~b') ? 0.08 : 0);
     const res = kind === 'run' ? runPlay(g, play, defCall) : passPlay(g, play, defCall);
     g._mod = 1; g._rushm = 1;
-    if (res.kind === 'sack') defRole = onField(g, dside, pickRole(r, DEF_ROLES.sack));
+    if (res.scr) { offRole = qbRole; entry.scr = 1; defRole = onField(g, dside, pickRole(r, DEF_ROLES.run)); } if (res.away) entry.away = 1;
+    if (res.kind === 'sack') defRole = onField(g, dside, pickRole(r, g._adv && g._adv.sackBy ? g._adv.sackBy : DEF_ROLES.sack));
     entry.qbRole = qbRole;
     entry.offRole = offRole; entry.defRole = defRole;
     S.plays++; g.drive.plays++;
@@ -1949,7 +1967,7 @@ const SimEngine = (() => {
 
   function simToEnd(g) { let n = 0; while (!g.over && n++ < 600) snap(g); return g; }
 
-  return { wp, fourth, prt, unitAvg, flipPen, PEN, epv, disc, tick, changePoss, other, sitKey, STYLES, styleKey, K, OFF_ROLES, init, snap, simToEnd, aiOffense, aiDefense, OFF_PLAYS, DEF_CALLS, MATCH, fgProb, matchupMult, patProb, aiPat, aiKick, aiRecv, DEF_KEYS: ['base', 'run_stop', 'blitz', 'cover2', 'prevent'] };
+  return { wp, fourth, prt, unitAvg, frontEdge, flipPen, PEN, epv, disc, tick, changePoss, other, sitKey, STYLES, styleKey, K, OFF_ROLES, init, snap, simToEnd, aiOffense, aiDefense, OFF_PLAYS, DEF_CALLS, MATCH, fgProb, matchupMult, patProb, aiPat, aiKick, aiRecv, DEF_KEYS: ['base', 'run_stop', 'blitz', 'cover2', 'prevent'] };
 })();
 if (typeof module !== 'undefined') module.exports = SimEngine;
 </script>
@@ -2546,6 +2564,132 @@ const SimAdv = (() => {
   }
   function runRating(C, dc) { return ((C.front || {})[dc.front] || 0) + ((C.pres || {})[dc.pres] || 0) + ((C.cov || {})[dc.cov] || 0) + ((C.pkg || {})[dc.pkg] || 0); }
   function passRating(cid, cov) { return CON[cid].mat[cov] + K.off; }
+  /*TEACHENG*/
+  // ---------- why plays work: reads, protection, matchups and set-ups (Dec 30) ----------
+  // Every pass play is a list of reads. Each read is open or covered for a stated reason, pressure can cut the list
+  // short, and the throw he ends up making decides the odds. The explanation after the snap comes from these facts.
+  const RID = { WR1: 'X', WR2: 'Z', SLOT: 'H', TE: 'Y', RB: 'R' };
+  const FORM_IDS = { ace: 'XYZR', pro: 'XYZR', iform: 'XYZR', jumbo: 'YZR', empty: 'XHYZ' };
+  const BASEC = { spacing: 'stick', snag: 'stick', shallow: 'mesh', levels: 'dagger', drive: 'mesh', hank: 'curlflat', cornerpost: 'postwheel', mills: 'pa_shot', sluggo: 'fourverts', pa_naked: 'pa_boot', pa_yankee: 'pa_shot', flea: 'pa_shot', rpo_glance: 'rpo', rpo_stick: 'rpo' };
+  const PROG = {
+    slant: [['WR1', 'slant'], ['SLOT', 'flat'], ['WR2', 'slant'], ['TE', 'flat']], stick: [['SLOT', 'stick'], ['RB', 'flat'], ['TE', 'stick'], ['WR1', 'go']],
+    mesh: [['SLOT', 'drag'], ['TE', 'drag'], ['RB', 'swing'], ['WR2', 'corner']], smash: [['SLOT', 'corner'], ['WR1', 'hitch'], ['TE', 'corner'], ['WR2', 'hitch']],
+    flood: [['WR2', 'go'], ['SLOT', 'sail'], ['RB', 'flat'], ['TE', 'sail']], curlflat: [['WR1', 'curl'], ['SLOT', 'flat'], ['WR2', 'curl'], ['TE', 'flat']],
+    dagger: [['SLOT', 'seam'], ['WR2', 'dig'], ['TE', 'drag']], ycross: [['TE', 'cross'], ['WR1', 'post'], ['SLOT', 'drag'], ['RB', 'flat']],
+    fourverts: [['SLOT', 'seam'], ['TE', 'seam'], ['WR1', 'go'], ['WR2', 'go']], postwheel: [['WR1', 'post'], ['SLOT', 'wheel'], ['TE', 'wheel'], ['WR2', 'post']],
+    shot: [['WR2', 'post'], ['WR1', 'go']], pa_boot: [['TE', 'cross'], ['SLOT', 'flat'], ['WR2', 'go']], pa_shot: [['WR1', 'post'], ['WR2', 'dig'], ['TE', 'drag']],
+    rpo: [['WR2', 'slant'], ['SLOT', 'bubble'], ['WR1', 'slant']],
+  };
+  const RTN = { slant: 'slant', flat: 'flat route', stick: 'stick route', go: 'go route', drag: 'shallow cross', swing: 'checkdown', corner: 'corner route', hitch: 'hitch', sail: 'sail route', curl: 'curl', seam: 'seam', dig: 'dig', cross: 'deep cross', post: 'post', wheel: 'wheel route', bubble: 'bubble' };
+  // how each route is thrown: completion rate, shortest gain, average gain
+  const RTV = { swing: [0.86, -1, 5.6], bubble: [0.86, -2, 5.5], flat: [0.8, 0, 6], drag: [0.76, 1, 8.2], hitch: [0.74, 4, 7.6], stick: [0.76, 3, 7], slant: [0.67, 4, 9.6], curl: [0.68, 7, 11], dig: [0.6, 9, 14.8], cross: [0.59, 8, 14.8], sail: [0.55, 10, 15.8], corner: [0.48, 12, 19], seam: [0.5, 13, 20.5], post: [0.44, 15, 26], wheel: [0.47, 11, 22], go: [0.37, 17, 30] };
+  const Z7 = (c0, c1, c2, c2m, c3, c4, c6) => ({ c0, c1, c2, c2m, c3, c4, c6 }); // how often a route comes open by coverage (hand set)
+  const OPEN = { slant: Z7(0.6, 0.45, 0.45, 0.3, 0.55, 0.6, 0.55), flat: Z7(0.45, 0.4, 0.25, 0.35, 0.65, 0.7, 0.5), stick: Z7(0.45, 0.4, 0.5, 0.3, 0.65, 0.65, 0.6), hitch: Z7(0.45, 0.4, 0.35, 0.3, 0.6, 0.7, 0.55), curl: Z7(0.4, 0.35, 0.5, 0.3, 0.6, 0.6, 0.55),
+    drag: Z7(0.6, 0.55, 0.55, 0.45, 0.55, 0.55, 0.55), dig: Z7(0.45, 0.4, 0.55, 0.3, 0.55, 0.6, 0.55), cross: Z7(0.6, 0.55, 0.45, 0.4, 0.55, 0.5, 0.5), sail: Z7(0.45, 0.4, 0.4, 0.3, 0.65, 0.5, 0.5), corner: Z7(0.5, 0.4, 0.7, 0.3, 0.45, 0.3, 0.45),
+    seam: Z7(0.45, 0.35, 0.45, 0.2, 0.55, 0.25, 0.35), post: Z7(0.55, 0.35, 0.5, 0.2, 0.3, 0.35, 0.35), wheel: Z7(0.5, 0.5, 0.35, 0.35, 0.45, 0.35, 0.35), go: Z7(0.4, 0.35, 0.35, 0.15, 0.25, 0.2, 0.25), swing: Z7(0.55, 0.55, 0.7, 0.6, 0.75, 0.75, 0.75), bubble: Z7(0.5, 0.45, 0.4, 0.45, 0.6, 0.65, 0.6) };
+  const ISMAN = { c0: 1, c1: 1, c2m: 1 };
+
+  // --- plays that set each other up
+  const SETUP = [
+    { id: 'flow', by: ['oz', 'toss', 'pin_pull', 'jet', 'split_zone'], pay: ['pa_naked', 'pa_boot', 'counter', 'gt_counter'], n: 'outside runs', does: 'Linebackers are flowing to the sideline', next: 'Bootleg or Counter', k: 'LB' },
+    { id: 'fill', by: ['iz', 'duo', 'power', 'iso', 'trap', 'counter', 'gt_counter', 'qbpower', 'option'], pay: ['pa_shot', 'pa_yankee', 'flea', 'rpo_glance'], n: 'inside runs', does: 'Linebackers and safeties are stepping up', next: 'a play-action shot', k: 'S' },
+    { id: 'quick', by: ['slant', 'stick', 'hank', 'curlflat', 'spacing', 'snag'], pay: ['sluggo', 'cornerpost', 'fourverts'], n: 'short throws', does: 'Corners are driving on the short routes', next: 'a double move', k: 'CB' },
+    { id: 'screen', by: ['bubble', 'jailbreak', 'screen_rb', 'te_screen'], pay: ['postwheel', 'shot'], n: 'screens', does: 'Defenders are racing up on the screen', next: 'Post-wheel or a deep shot', k: 'NB' },
+    { id: 'deep', by: ['fourverts', 'shot', 'postwheel', 'cornerpost', 'mills', 'sluggo', 'pa_shot', 'pa_yankee'], pay: ['drive', 'mesh', 'shallow', 'levels', 'ycross'], n: 'deep shots', does: 'Safeties are backing up', next: 'crossers underneath', k: 'S' },
+    { id: 'rush', by: ['smash', 'flood', 'dagger', 'ycross', 'levels', 'drive', 'fourverts', 'cornerpost', 'mills', 'shot'], pay: ['draw', 'qb_draw', 'trap', 'screen_rb', 'te_screen'], n: 'dropback passes', does: 'Rushers are flying upfield', next: 'a draw or a screen', k: 'DL' },
+  ];
+  const seqHist = (g, side) => (g.seqH = g.seqH || { home: [], away: [] })[side];
+  function setups(g, side) { // how primed each set-up is: 0 (nothing) to 1 (they are leaning hard)
+    const H = seqHist(g, side);
+    return SETUP.map((s) => { let v = 0, n = 0, ok = 0; for (let i = H.length - 1, a = 0; i >= 0 && a < 9; i--, a++) { const h = H[i]; if (h.p === s.id) break; if (s.by.includes(h.c)) { n++; if (h.ok) ok++; v += (h.ok ? 1.4 : 0.7) * Math.pow(0.93, a); } } return { id: s.id, s, n, ok, lv: clamp((v - 1.6) / 2.4, 0, 1), jump: clamp((v - 3.4) / 2.5, 0, 1) }; });
+  }
+  function primed(g, side, cid) { return setups(g, side).filter((x) => x.lv > 0 && x.s.pay.includes(cid)).sort((a, b) => b.lv - a.lv)[0] || null; }
+  function jumped(g, side, cid) { return setups(g, side).filter((x) => x.jump > 0 && x.s.by.includes(cid)).sort((a, b) => b.jump - a.jump)[0] || null; }
+
+  // --- receiver against defender
+  function coverMan(dc, role, inside) { // who draws him in this package
+    const nk = dc.pkg === 'nickel' || dc.pkg === 'dime';
+    if (inside) return nk ? 'NB' : 'LB2'; return { WR1: 'CB1', WR2: 'CB2', SLOT: nk ? 'NB' : 'LB2', TE: dc.cov === 'c1' || dc.cov === 'c0' ? 'S2' : 'LB2', RB: 'LB' }[role] || 'LB';
+  }
+  const MISM = { WR: { LB: 9, LB2: 9, NB: 1, S2: 4 }, TE: { CB1: -5, CB2: -4, S2: 0, LB2: 2 }, RB: { LB: 3, LB2: 3 } };
+  function edgeOf(g, role, d) { const o = g.poss, f = other(o); return (E.prt(g, o, role) - E.unitAvg(g, o, true)) - (E.prt(g, f, d) - E.unitAvg(g, f, false)) + ((MISM[role.slice(0, 2)] || {})[d] || 0); }
+  const idsOf = (form) => FORM_IDS[form] || 'XHYZR';
+  function progOf(cid, form) { const P = PROG[BASEC[cid] || cid]; if (!P) return null; const ids = idsOf(form); return P.filter(([r]) => ids.includes(RID[r])); }
+  function matchups(g, oc, dc) { // the ways to get a receiver on someone he can beat, best first
+    const P = progOf(oc.concept, oc.form); if (!P) return []; const L = [], seen = {};
+    for (const [role, rt] of P) { if (role === 'RB' || seen[role]) continue; seen[role] = 1;
+      const d0 = coverMan(dc, role), wide = role === 'WR1' || role === 'WR2', d1 = wide ? coverMan(dc, role, true) : null, e0 = edgeOf(g, role, d0), e1 = d1 ? edgeOf(g, role, d1) : -99;
+      L.push(d1 && e1 > e0 + 2 ? { role, rt, d: d1, edge: e1, mot: 1 } : { role, rt, d: d0, edge: e0, mot: 0 }); }
+    return L.sort((a, b) => b.edge - a.edge);
+  }
+  const huntN = (g, side, role) => ((g.huntH || {})[side] || []).slice(-6).filter((x) => x === role).length;
+
+  // --- protection: which side the pressure comes from, and whether the line is ready for it
+  const PROT = { std: 'Balanced', left: 'Slide left', right: 'Slide right', max: 'Keep 7 in', free: 'Everyone out' };
+  function srcOf(g, dc) { if (dc.src == null) dc.src = dc.pres === 'none' ? '' : g.rng() < 0.5 ? 'L' : 'R'; return dc.src; }
+  function protMult(prot, dc) {
+    const s = dc.src, hot = dc.pres !== 'none';
+    if (prot === 'max') return hot ? 0.62 : 0.8; if (prot === 'free') return hot ? 1.35 : 1.06;
+    if (prot === 'left' || prot === 'right') return !hot ? 0.97 : (prot === 'left') === (s === 'L') ? 0.6 : 1.4;
+    return 1;
+  }
+  const throwKey = (rt) => (['swing', 'bubble', 'flat', 'drag', 'hitch', 'stick', 'slant'].includes(rt) ? 'q' : ['go', 'post', 'seam', 'wheel', 'corner'].includes(rt) ? 'd' : 'm');
+
+  function teachRun(g, oc, dc, A, cid, C, rating, box, blk) {
+    const side = g.poss, W = { kind: 'run', box: Math.round(box), blk: Math.floor(blk), fx: [] }, d = blk - box, fx = W.fx;
+    A.real = 1; if (Math.abs(d) >= 0.75) fx.push([+(0.14 * d).toFixed(2), 'num']);
+    const fr = (C.front || {})[dc.front] || 0, pr = (C.pres || {})[dc.pres] || 0, cv = (C.cov || {})[dc.cov] || 0; if (fr) fx.push([0.12 * fr, 'front']); if (pr) fx.push([0.12 * pr, 'pres']); if (cv) fx.push([0.1 * cv, 'cov']);
+    if ((dc.game || 'none') !== 'none' && A.notes && A.notes.length) { const t = A.notes[0]; fx.push([/crease|cutback|past the draw/.test(t) ? 0.16 : -0.18, 'game']); }
+    if (dc.pres === 'all' || dc.pres === 'fire') { const into = g.rng() < 0.5; if (into) { A.ym *= 0.86; A.stuff = 1.25; fx.push([-0.15, 'blitz']); } else { A.ym *= 1.13; A.bigm *= 1.15; fx.push([0.14, 'blitz']); } }
+    seqFx(g, side, cid, A, W, false); return W;
+  }
+  function seqFx(g, side, cid, A, W, pass) {
+    const p = primed(g, side, cid), j = jumped(g, side, cid);
+    if (p && p.lv >= 0.25) { W.seq = { id: p.id, lv: +p.lv.toFixed(2), n: p.n }; if (!pass) { A.ym *= 1 + 0.2 * p.lv; A.bigm *= 1 + 0.35 * p.lv; W.fx.push([0.2 * p.lv, 'seq']); } }
+    if (j && !p) { W.jump = { id: j.id, lv: +j.jump.toFixed(2), n: j.n }; if (!pass) { A.ym *= 1 - 0.13 * j.jump; W.fx.push([-0.14 * j.jump, 'jump']); } }
+  }
+  function teachPass(g, oc, dc, A, cid, C, rating, key, rpo) {
+    const r = g.rng, side = g.poss, ds = other(side), man = !!ISMAN[dc.cov], src = srcOf(g, dc), prot = oc.prot || 'std', W = { kind: 'pass', fx: [], prot, src, man };
+    const third = g.down >= 3 && g.togo >= 7, tg = 100 - g.ball, quick = C.pr === 'hot' || C.fam === 'quick' || !!rpo, screen = C.pr === 'screen';
+    seqFx(g, side, cid, A, W, true); A.real = 1;
+    // pressure first
+    const fr = E.frontEdge ? Math.exp(0.02 * E.frontEdge(g, ds)) : 1, pm = protMult(prot, dc); let pp = 0.355 * Math.pow(A.sackm, 0.55) * pm * fr * (third ? 1.25 : 1) * (g.down === 1 ? 0.92 : 1); if (rpo) pp *= 0.35; if (screen) pp *= 0.45;
+    if (W.seq && W.seq.id === 'rush') pp *= 0.8;
+    pp = clamp(pp, 0.02, 0.8); const press = W.press = r() < pp; W.pp = +pp.toFixed(2); W.hot = dc.pres !== 'none' ? (pm < 1 ? 1 : pm > 1 ? -1 : 0) : 0;
+    A.sk = press ? 0.2 * (quick ? 0.55 : screen ? 0.3 : C.fam === 'deep' ? 1.25 : 1.1) * (pm > 1.2 && dc.pres !== 'none' ? 1.2 : 1) : 0.006;
+    if (press && dc.pres !== 'none' && pm >= 1) A.sackBy = [[src === 'L' ? 'LB2' : 'LB', 0.55], [src === 'L' ? 'EDGE2' : 'EDGE', 0.3], ['DT', 0.15]];
+    const cadd0 = 0.02 * rating, tag = dc.tag || 'none';
+    if (screen) { A.pcAdd = cadd0 + (press ? -0.08 : 0.06); A.scr = 0.01; A.ta = 0.02; W.read = 0; if (A.bust) A.bigm *= 1.2; return W; }
+    // the reads
+    let P = rpo ? (progOf('rpo', oc.form) || []) : progOf(cid, oc.form) || []; if (oc.hunt) { const i = P.findIndex(([q]) => q === oc.hunt); if (i > 0) P = [P[i]].concat(P.filter((x, j) => j !== i)); }
+    const help = tag === 'bracket' ? (oc.hunt || 'WR1') : null, hunted = oc.hunt && huntN(g, side, oc.hunt) >= 3 && help !== oc.hunt; if (help) W.help = help; if (hunted) W.helpAdj = oc.hunt;
+    const rbOut = !P.some(([q]) => q === 'RB') && !FORMS[oc.form].empty && C.fam !== 'pa' && prot !== 'max' && !(prot === 'std' && (dc.pres === 'fire' || dc.pres === 'all'));
+    P = P.slice(0, 4); if (prot === 'max') P = P.filter(([q]) => q !== 'RB').slice(0, 2); if (rbOut) P = P.slice(0, 3).concat([['RB', 'swing']]);
+    const R = [];
+    P.forEach(([role, rt], i) => {
+      const ins = oc.hunt === role && oc.mot, d = coverMan(dc, role, ins), ed = clamp(edgeOf(g, role, d), -14, 16); let p = OPEN[rt][dc.cov] + 0.055 * (i < 2 ? rating - K.off - 0.3 : 0) + (man ? 0.014 : 0.005) * ed;
+      if (FORMS[oc.form].bunch && man && ['drag', 'slant', 'flat', 'cross'].includes(rt)) p += 0.08; if (W.seq && i < 2) p += 0.22 * W.seq.lv; if (W.jump && i < 2) p -= 0.14 * W.jump.lv;
+      if (oc.hunt === role) p += man ? 0.12 : 0.03; if (prot === 'max') p -= dc.pres === 'none' ? 0.12 : 0.03; if (help) p += help === role ? -0.3 : 0.05; if (hunted) p += role === oc.hunt ? -0.2 : 0.06;
+      if (tag === 'press' && ['slant', 'stick', 'hitch'].includes(rt)) p -= 0.08; if (tag === 'press' && rt === 'go') p += 0.08; if (tag === 'robber' && ['dig', 'cross', 'drag'].includes(rt)) p -= 0.15; if (dc.disg && i === 0) p -= 0.05; if (A.bust && i === 0) p += 0.35;
+      R.push({ role, rt, d, ed: Math.round(ed), p: clamp(p, 0.06, 0.93) });
+    });
+    if (prot === 'free') R.forEach((x) => { x.p = Math.min(0.93, x.p + 0.05); });
+    const lim = !press ? R.length : quick ? (r() < 0.55 ? 1 : 2) : r() < 0.4 ? 1 : r() < 0.7 ? 2 : 3; let pick = -1;
+    for (let i = 0; i < Math.min(lim, R.length); i++) { R[i].s = r() < R[i].p ? 'o' : 'c'; if (R[i].s === 'o') { pick = i; break; } }
+    let end = 'open'; A.scr = press ? 0.12 : 0.025; A.ta = 0;
+    if (pick < 0) { // nobody he got to was open
+      const q = r(), back = R.findIndex((x) => x.role === 'RB' && ['swing', 'flat'].includes(x.rt) && !x.s);
+      A.scr = press ? 0.16 : 0.22 + (man ? 0.05 : 0); if (tag === 'spy') A.scr *= 0.4;
+      if (back >= 0 && q < 0.45) { pick = back; end = 'dump'; } else if (q < 0.7) { end = 'away'; A.ta = 1; pick = 0; } else { end = 'force'; pick = Math.max(0, Math.min(lim, R.length) - 1); }
+      A.sk *= 1.2;
+    } else if (tag === 'spy') A.scr *= 0.4;
+    const T = R[pick] || { role: 'WR1', rt: 'slant' }; W.read = pick + 1; W.end = end; W.reads = R.map((x) => ({ r: x.role, rt: x.rt, d: x.d, e: x.ed, s: x.s || '' }));
+    A.rt = RTV[T.rt]; A.role = T.role; A.drole = T.d; A.deepT = throwKey(T.rt) === 'd';
+    A.pcAdd = cadd0 * 0.6 + (end === 'open' ? 0.055 : end === 'dump' ? 0.04 : -0.24) + (press ? -0.15 : 0) - 0.045 + (tg <= 20 ? -0.09 : 0) + (man ? -0.12 : 0.012) + (g.down >= 3 && g.togo > 2 ? -0.04 : 0) + (dc.pres === 'all' ? 0.03 : 0) ;
+    A.intm = clamp(A.intm * (end === 'force' ? 2.6 : end === 'dump' ? 0.35 : 0.72) * (press ? 1.3 : 1), 0.2, 3.5); if (man) A.ym *= 1.07; if (W.seq) A.bigm *= 1 + 0.5 * W.seq.lv;
+    return W;
+  }
+  /*/TEACHENG*/
   function recent(g, side) { return (g.advHist = g.advHist || { home: [], away: [] })[side]; }
   function resolve(g, oc, dc) {
     const r = g.rng, A = { ym: 1, cadd: 0, sackm: 1, intm: 1, bigm: 1 }, F = FORMS[oc.form], Pp = PERS[oc.pers];
@@ -2582,7 +2726,8 @@ const SimAdv = (() => {
     }
     // predictability: the same concept over and over and they sit on it
     const H = recent(g, g.poss); if (H.length >= 6) { const sh = H.filter((x) => x === oc.concept).length / H.length, lim = C.kind === 'run' ? 0.4 : 0.25; if (sh > lim) { A.ym *= Math.max(0.6, 1 - 1.2 * (sh - lim)); A.cadd -= 0.4 * (sh - lim); } }
-    return { key, A, rating, box, rpo };
+    let why; { const rn = OFFKIND(key) === 'run'; why = rn ? teachRun(g, oc, dc, A, rpo ? 'iz' : cid, C, rating, box, Pp.blk + (C.read || (rpo && !rpo.thr) ? 1 : 0) + (F.option ? 0.5 : 0)) : teachPass(g, oc, dc, A, rpo ? 'slant' : cid, rpo ? CON.slant : C, rating, key, rpo); }
+    return { key, A, rating, box, rpo, why };
   }
   const OFFKIND = (k) => E.OFF_PLAYS[k].kind;
   const disgHist = (g, s) => (g.disgH = g.disgH || { home: [], away: [] })[s];
@@ -2604,9 +2749,17 @@ const SimAdv = (() => {
       if (g.qtr === 4 && lead > 0 && g.clock <= (5 - g.down) * 39 - (g.timeouts ? g.timeouts[other(side)] : 0) * 36) return { st: 'kneel' };
       if (g.qtr === 2 && g.clock <= 20 && g.ball < 45 && !g.ot) return { st: 'kneel' };
     }
-    const b0 = E.aiOffense(g);
-    if (!E.OFF_PLAYS[b0] || E.OFF_PLAYS[b0].kind === 'st') return { st: b0 };
-    const bk = bucket(g), P = profile(T, bk), D = dprofile(opp, bk);
+    const b00 = E.aiOffense(g);
+    if (!E.OFF_PLAYS[b00] || E.OFF_PLAYS[b00].kind === 'st') return { st: b00 };
+    const bk = bucket(g), P = profile(T, bk), D = dprofile(opp, bk); let b0 = b00;
+    if (b0 !== 'qb_sneak' && !g.fakeNote) {
+      const t = Math.min(g.togo, 100 - g.ball), dn = Math.min(3, g.down), lean = ((T.run_share || 0.52) - 0.52) * 0.9, late = g.qtr === 4 && !g.ot, mn = g.clock / 60;
+      let pr = dn === 1 ? 0.54 : dn === 2 ? (t <= 2 ? 0.68 : t <= 6 ? 0.55 : t <= 10 ? 0.43 : 0.31) : (t <= 2 ? 0.75 : t <= 6 ? 0.27 : t <= 10 ? 0.12 : 0.15); if (P.run != null) pr = 0.5 * pr + 0.5 * P.run; if (100 - g.ball <= 5) pr = Math.max(pr, 0.62);
+      pr += lean * (dn === 3 && t > 2 ? 0.5 : 1); if (late && mn < 9 && lead > 0) pr += lead > 8 ? 0.3 : 0.17; if (late && mn < 9 && lead < 0) pr -= (lead < -8 ? 0.34 : 0.2) + (mn < 3 ? 0.15 : 0); if (g.qtr === 2 && g.clock < 100) pr -= 0.28;
+      if (T.style === 'option') pr = Math.max(pr, dn === 3 && t > 6 ? 0.45 : 0.72); const want = r() < clamp(pr, 0.04, 0.95);
+      if (want && OFFKIND(b0) !== 'run') b0 = r() < 0.6 ? 'inside_run' : 'outside_run'; else if (!want && OFFKIND(b0) === 'run') { const w = E.STYLES[T.style || 'balanced'].pass; b0 = pickW(r, { screen: 0.13 * w.screen, short_pass: 0.36 * w.short, medium_pass: (t >= 7 ? 0.36 : 0.26) * w.medium, deep_pass: 0.1 * w.deep, play_action: dn < 3 ? 0.16 * w.pa : 0.02 }) || 'short_pass'; }
+    }
+    const SU = {}; for (const x of setups(g, side)) if (x.lv > 0.2) for (const c of x.s.pay) SU[c] = Math.max(SU[c] || 0, x.lv);
     let pers = sample(r, P.pers, (p) => PERS[p] && formsFor(p, T).length) || '11';
     if (T.style === 'option' && !['20', '21', '22'].includes(pers) && r() < 0.7) pers = '21';
     let form = P.form ? sample(r, P.form, (f) => FORMS[f] && FORMS[f].pers.includes(pers) && (!FORMS[f].option || T.style === 'option')) : null;
@@ -2615,14 +2768,14 @@ const SimAdv = (() => {
     let concept;
     if (OFFKIND(b0) === 'run') {
       if (P.rpo && r() < P.rpo * 1.2 && !FORMS[form].option) concept = 'rpo';
-      else concept = sample(r, P.runc, (c) => CON[c] && allowed(c, form, T));
+      else concept = sample(r, Object.fromEntries(Object.entries(P.runc || {}).map(([k, v]) => [k, v * (1 + 1.5 * (SU[k] || 0))])), (c) => CON[c] && allowed(c, form, T));
       if (!concept) concept = FORMS[form].empty ? 'draw' : 'iz';
     } else {
       let fam = P.passc ? sample(r, P.passc) : null;
       fam = fam || { screen: 'screen', short_pass: 'quick', medium_pass: 'mid', deep_pass: 'deep', play_action: 'pa' }[b0] || 'quick';
       if (fam === 'rpo' && FORMS[form].empty) fam = 'quick';
       const w = {}; // the OC leans toward what beats the coverage he expects here
-      for (const c of FAMS[fam]) if (allowed(c, form, T)) { const exp = CON[c].mat ? Object.entries(D.cov).reduce((a, [k, v]) => a + v * CON[c].mat[k], 0) : 0; w[c] = Math.exp(0.6 * exp); }
+      for (const c of FAMS[fam]) if (allowed(c, form, T)) { const exp = CON[c].mat ? Object.entries(D.cov).reduce((a, [k, v]) => a + v * CON[c].mat[k], 0) : 0; w[c] = Math.exp(0.6 * exp) * (1 + 1.5 * (SU[c] || 0)); }
       concept = pickW(r, w) || (FORMS[form].empty ? 'stick' : 'slant');
     }
     return { pers, form, concept };
@@ -2673,6 +2826,11 @@ const SimAdv = (() => {
     if (oc.st) return play(g, oc, null);
     dc = dc || aiDef(g, oc);
     if (g.human !== g.poss) oc = qbCheck(g, oc, dc);
+    srcOf(g, dc);
+    if (g.human !== g.poss && !oc.prot && CON[oc.concept] && CON[oc.concept].kind === 'pass') { // their QB sets the protection and hunts a matchup now and then
+      const q = g.rng(), lk = look(g, dc); oc = Object.assign({}, oc); if (lk.tell && dc.src && q < 0.45) oc.prot = dc.src === 'L' ? 'left' : 'right'; else if (q < 0.55 && CON[oc.concept].fam === 'deep') oc.prot = 'max'; else if (q > 0.78 && !FORMS[oc.form].empty) oc.prot = 'free';
+      if (g.rng() < 0.3) { const mm = matchups(g, oc, dc)[0]; if (mm && mm.edge >= 5) { oc.hunt = mm.role; oc.mot = mm.mot; } }
+    }
     const side = g.poss, R = resolve(g, oc, dc);
     { const dh = disgHist(g, other(side)); dh.push(!!dc.disg); if (dh.length > 8) dh.shift(); }
     autoTempo(g, side);
@@ -2682,7 +2840,9 @@ const SimAdv = (() => {
     if (!g._advRoles && dc.tag === 'bracket' && E.OFF_ROLES[R.key] && E.OFF_PLAYS[R.key].kind !== 'run') g._advRoles = E.OFF_ROLES[R.key].map(([k, w]) => [k, k === 'WR1' ? w * 0.35 : w]);
     g._adv = R.A; g._advCall = { oc, dc }; let e; try { e = E.snap(g, R.key, 'base'); } finally { g._advCall = null; } g._adv = null; g._advRoles = null;
     const H = recent(g, side); H.push(oc.concept); if (H.length > 12) H.shift();
-    if (e) { e.adv = { oc, dc, rating: R.rating, box: R.box, rpo: R.rpo, bust: R.A.bust, aiAud: oc.aiAud, notes: R.A.notes }; e.play = labelOff(oc); e.def = labelDef(dc); }
+    if (R.why && R.why.kind === 'pass') { const HH = (g.huntH = g.huntH || { home: [], away: [] })[side]; HH.push(oc.hunt || ''); if (HH.length > 10) HH.shift(); }
+    if (e && e.type !== 'penalty') { const SQ = seqHist(g, side), pd = primed(g, side, oc.concept); if (pd && pd.lv >= 0.25) SQ.push({ p: pd.id }); SQ.push({ c: oc.concept, ok: (e.yards || 0) >= Math.min(4, e.togo || 4) && !['int', 'fumble'].includes(e.res) ? 1 : 0 }); while (SQ.length > 16) SQ.shift(); }
+    if (e) { e.adv = { oc, dc, rating: R.rating, box: R.box, rpo: R.rpo, bust: R.A.bust, aiAud: oc.aiAud, notes: R.A.notes, why: R.why }; e.play = labelOff(oc); e.def = labelDef(dc); }
     return e;
   }
   function autoTempo(g, side) { // AI offenses go hurry-up when the clock matters
@@ -2801,7 +2961,7 @@ const SimAdv = (() => {
     if (a.notes && a.notes.length) t += a.notes.join(' ') + ' ';
     return t + (ok ? '✅' : '❌');
   }
-  return { DGAME, DTAG, PERS, FORMS, CON, COV, PKG, FRONT, PRES, FAMS, BUCKET, K, setTend: (t) => { TEND = t; }, hasTend: () => !!TEND, bucket, sitLabel, formsFor, conceptsFor, allowed, profile, dprofile, look, resolve, aiOff, aiDef, setup, play, kneel, spike, simDrive, simToEnd, callSheet, scout, film, labelOff, labelDef, boxOf, weightOf };
+  return { setups, matchups, progOf, coverMan, PROT, RTN, ISMAN, SETUP, primed, srcOf, DGAME, DTAG, PERS, FORMS, CON, COV, PKG, FRONT, PRES, FAMS, BUCKET, K, setTend: (t) => { TEND = t; }, hasTend: () => !!TEND, bucket, sitLabel, formsFor, conceptsFor, allowed, profile, dprofile, look, resolve, aiOff, aiDef, setup, play, kneel, spike, simDrive, simToEnd, callSheet, scout, film, labelOff, labelDef, boxOf, weightOf };
 })();
 
 /*/ADV*/</script>
@@ -2858,7 +3018,7 @@ const SimReplay = (() => {
     const dc = a ? a.dc : (() => { const b = BASIC_DEF[e.defKey] || BASIC_DEF.base; return { pkg: b[0], front: b[1], cov: b[2], pres: b[3] }; })();
     const F = FORM[oc.form] || FORM.doubles, txt = e.text || '', Y = e.yards || 0;
     const res = e.res === 'fumble' ? (/SACKED/.test(txt) ? 'sack' : /Complete/.test(txt) ? 'comp' : 'run') : e.res, fum = e.res === 'fumble';
-    const isRun = res === 'run';
+    const isRun = res === 'run' && !e.scr;
     const O = [], X = [], add = (L, id, lab, x, y) => { while (O.concat(X).some((q) => q.id === id)) id += 'b'; const p = { id, lab, kf: [[0, x, y], [T0, x, y]] }; L.push(p); return p; };
     // offense
     const ol = [-4, -2, 0, 2, 4].map((x, i) => add(O, 'OL' + i, '', x, -0.8));
@@ -2867,13 +3027,15 @@ const SimReplay = (() => {
     const fb = F.fb ? add(O, 'F', 'F', F.fb[0], F.fb[1]) : null;
     const rec = {};
     for (const [id, v] of Object.entries(F.r)) { const [x, y] = Array.isArray(v) ? v : [v, -1]; rec[id] = add(O, id, { X: 'W', Z: 'W', H: 'S', Y: 'T', T: 'T', R: 'R' }[id] || id, x, y); }
-    if (!rb && rec.R) { /* empty: the back is split out */ }
+    let mot = null; if (oc.hunt && oc.mot) { const id = { WR1: 'X', WR2: 'Z' }[oc.hunt], p = rec[id], h = rec.H; if (p) { // he motions inside before the snap
+      const sg = Math.sign(p.kf[0][1]) || 1, wide = p.kf[0][1]; let nx = h && Math.sign(h.kf[0][1]) === sg ? h.kf[0][1] : sg * 8; if (h && Math.sign(h.kf[0][1]) === sg) { h.kf = [[0, wide, -1], [T0, wide, -1]]; }
+      p.kf = [[0, nx, -1.2], [T0, nx, -1.2]]; mot = [p, wide * 0.8, nx]; } }
     const carrierRole = e.offKey === 'qb_sneak' || (oc.concept === 'sneak') || String(e.offRole || '').startsWith('QB') ? 'Q' : (ROLE[(e.offRole || 'RB').split('~')[0]] || 'R');
     const conc = ({ split_zone: 'iz', trap: 'iz', iso: 'iz', gt_counter: 'counter', toss: 'oz', pin_pull: 'oz', qb_draw: 'draw', spacing: 'stick', snag: 'stick', shallow: 'mesh', levels: 'dagger', drive: 'mesh', hank: 'curlflat', cornerpost: 'postwheel', mills: 'pa_shot', sluggo: 'fourverts', te_screen: 'screen_rb', jailbreak: 'bubble', pa_naked: 'pa_boot', pa_yankee: 'pa_shot', flea: 'pa_shot', rpo_glance: 'rpo', rpo_stick: 'rpo' })[oc.concept] || oc.concept, rpoThrow = a && a.rpo ? a.rpo.thr : false;
     const passPlay = !isRun;
     const routes = CROUTE[(passPlay && conc === 'rpo') ? 'rpo' : conc] || (passPlay ? CROUTE[{ screen: 'screen_rb', short_pass: 'slant', medium_pass: 'dagger', deep_pass: 'fourverts', play_action: 'pa_shot' }[e.offKey] || 'slant'] : {});
     const fam = FAM[conc] || (e.offKey === 'deep_pass' || e.offKey === 'play_action' ? 'd' : e.offKey === 'medium_pass' ? 'm' : 'q');
-    const Tt = T0 + (fam === 'q' ? 0.15 : fam === 'm' ? 0.27 : 0.34); // throw
+    const WY = a && a.why && a.why.kind === 'pass' ? a.why : null, scr = !!e.scr, Tt = Math.min(0.58, T0 + (fam === 'q' ? 0.15 : fam === 'm' ? 0.27 : 0.34) + (WY && WY.read > 1 && !WY.press ? 0.04 * (WY.read - 1) : 0)); // throw
     function runRoute(p, name, until = TE) {
       const [x0, y0] = [p.kf[1][1], p.kf[1][2]], s = x0 >= 0 ? 1 : -1; let t = T0, cx = x0, cy = y0;
       for (const [dx, dy] of RT[name] || RT.go) { const nx = x0 + dx * s, ny = dy, d = Math.hypot(nx - cx, ny - cy); t += d / V; if (t > until) { const f = 1 - (t - until) / (d / V); p.kf.push([until, lerp(cx, nx, f), lerp(cy, ny, f)]); return; } p.kf.push([t, nx, ny]); cx = nx; cy = ny; }
@@ -2910,8 +3072,11 @@ const SimReplay = (() => {
       for (const [id, p] of Object.entries(rec)) runRoute(p, routes[id] || (id === 'T' ? 'protect' : 'go'));
       if (rb && !['pa_boot', 'pa_shot'].includes(conc)) runRoute(rb, routes.R || 'protect');
       if (fb) runRoute(fb, 'protect');
-      let tgt = rec[carrierRole] || (carrierRole === 'R' ? rb : null);
-      if (!tgt || ['block', 'protect', 'fake'].includes(routes[tgt.id])) tgt = Object.values(rec).find((r) => !['block', 'protect', 'fake'].includes(routes[r.id])) || Object.values(rec)[0] || rb;
+      if (WY && WY.reads && rb && WY.reads.some((q) => q.r === 'RB' && q.rt === 'swing') && (routes.R || 'protect') === 'protect') { rb.kf = rb.kf.slice(0, 2); rb.kf.push([T0 + 0.12, rb.kf[1][1], rb.kf[1][2] + 0.6]); const q0 = rb.kf[2]; rb.kf.push([T0 + 0.34, q0[1] + 7, 1], [TE, q0[1] + 10, 3]); }
+      if (scr) { qb.kf.push([Tt, qb.kf[qb.kf.length - 1][1] + 1, drop + 1], [Tt + 0.12, 5, 0], [TE, 7 + (Y % 3), Y]); carrier = qb; finalSpot = [TE, 7 + (Y % 3), Y]; ball.push([T0 + 0.1, ...at(qb.kf, T0 + 0.1)]); }
+      let tgt = scr ? null : rec[carrierRole] || (carrierRole === 'R' ? rb : null); const rbSw = tgt && tgt === rb && WY;
+      if (!scr) {
+      if (!rbSw) if (!tgt || ['block', 'protect', 'fake'].includes(routes[tgt.id])) tgt = Object.values(rec).find((r) => !['block', 'protect', 'fake'].includes(routes[r.id])) || Object.values(rec)[0] || rb;
       if (conc === 'screen_rb' && rb) tgt = rb;
       carrier = tgt;
       const qbAt = at(qb.kf, Tt);
@@ -2925,6 +3090,7 @@ const SimReplay = (() => {
         else if (res === 'int') { finalSpot = [TE, cp[0], cp[1] - 6]; tacklePt = [cp[0] + 0.4, cp[1] + 0.6, Tc]; }
         else finalSpot = tgt.kf[tgt.kf.length - 1];
         ball.Tc = Tc; ball.tgt = tgt;
+      }
       }
     }
     if (carrier && res !== 'inc' && res !== 'int') { const startT = isRun ? ball[ball.length - 1][0] : (ball.Tc || TE); for (const k of carrier.kf) if (k[0] > startT) ball.push([k[0], k[1], k[2]]); }
@@ -2948,13 +3114,15 @@ const SimReplay = (() => {
     if (dc.front === 'under' && lbs.length) { const sam = lbs[lbs.length - 1]; sam.kf = [[0, 8.5, 1], [T0, 8.5, 1]]; }
     // who blitzes
     const rushers = new Set(dl);
-    if (dc.pres === 'fire' && lbs[0]) rushers.add(lbs[0]);
+    const rsd = dc.src === 'R' && lbs.length > 1 ? lbs[lbs.length - 1] : lbs[0];
+    if (dc.pres === 'fire' && rsd) rushers.add(rsd);
     if (dc.pres === 'all') { lbs.slice(0, 2).forEach((l) => rushers.add(l)); if (hi < 2) rushers.add(ss); }
-    if (dc.pres === 'sim' && lbs[0]) { rushers.add(lbs[0]); rushers.delete(dl[0]); }
+    if (dc.pres === 'sim' && rsd) { rushers.add(rsd); rushers.delete(rsd === lbs[0] ? dl[dl.length - 1] : dl[0]); }
     const qbS = at(qb.kf, T0 + 0.3);
     // tackler (from the sim's play log)
     const map = { EDGE: dl[dl.length - 1], EDGE2: dl[0], DT: dl[Math.min(2, dl.length - 1)], DT2: dl[1], LB: lbs[Math.floor(lbs.length / 2)] || lbs[0], LB2: lbs[0], CB1: cbL, CB2: cbR, NB: nb || lbs[0], S: fs, S2: ss };
     const tk = map[(e.defRole || '').split('~')[0]] || (isRun ? lbs[0] : fs);
+    if (res === 'sack' && !rushers.has(tk)) rushers.add(tk);
     // zone landmarks and man assignments
     const ZN = { c3: [[-17, 16], [17, 16], [0, 17]], c2: [[-13, 18], [13, 18]], c4: [[-18, 15], [18, 15], [-8, 15], [8, 15]], c6: [[-12, 18], [18, 15], [8, 15]], c1: [[0, 16]], c2m: [[-13, 18], [13, 18]], c0: [] }[dc.cov] || [];
     const deepers = dc.cov === 'c3' ? [cbL, cbR, fs] : dc.cov === 'c2' || dc.cov === 'c2m' ? [fs, ss] : dc.cov === 'c4' ? [cbL, cbR, fs, ss] : dc.cov === 'c6' ? [fs, cbR, ss] : dc.cov === 'c1' ? [fs] : [];
@@ -2990,7 +3158,8 @@ const SimReplay = (() => {
     if (fum) ball.push([TE + 0.03, fsp[1] + 1.5, fsp[2] + 1], [TE + 0.08, fsp[1] + 1.8, fsp[2] + 1.2]);
     for (const P of [...O, ...X]) P.kf.sort((a2, b2) => a2[0] - b2[0]);
     ball.sort((a2, b2) => a2[0] - b2[0]);
-    return { O, X, ball, tk, carrier, target: ball.tgt || carrier, finalSpot: fsp, isRun, oc, dc, rushers };
+    if (mot) { const [p, x0, nx] = mot; p.kf.splice(0, 2, [0, x0, -1.8], [T0 * 0.85, nx, -1.6], [T0, nx, -1.2]); for (const [d, q] of manMap) if (q === p) { const y0 = d.kf[0][2]; d.kf.splice(0, 2, [0, x0 * 0.9, y0 + 1], [T0 * 0.9, d.kf[0][1], y0], [T0, d.kf[0][1], y0]); } }
+    return { O, X, ball, tk, carrier, target: ball.tgt || carrier, finalSpot: fsp, isRun, oc, dc, rushers, manMap, deepers, rec, rb, qb, dl, lbs, Tt, Th: T0 + 0.17, scr };
   }
 
   // ---------- drawing ----------
@@ -3112,6 +3281,7 @@ const SimReplay = (() => {
     if (mode === 'slate') { const x = D.games[+$('slate').value] || D.games[0]; return { away: x.away, home: x.home, neutral: x.neutral, hfa: x.hfa, spread: x.spread }; }
     return { away: $('away').value, home: $('home').value, neutral: $('neutral').checked, hfa: 2.5 };
   }
+  window.__nniPick = pick; window.__nniSide = () => me;
   function renderSide() {
     const p = pick();
     $('side').innerHTML = ['away', 'home', 'watch'].map((s) => `<button data-s="${s}" class="${me === s ? 'on' : ''}">${s === 'watch' ? 'Just watch' : p[s]}</button>`).join('');
@@ -3594,7 +3764,9 @@ const SimReplay = (() => {
     const qb = nm(O, e.qbRole || 'QB', { last: true }), who = nm(O, e.offRole), d = nm(Dd, e.defRole);
     const y = e.yards, abs = Math.abs(y);
     let t;
-    if (e.res === 'run') t = e.offKey === 'qb_sneak' ? `${qb} pushes ahead for ${y}.` : y >= 10 ? `${who} breaks free for ${y}! 💨` : y <= 0 ? `${who} is stuffed by ${d} for ${y === 0 ? 'no gain' : 'a loss of ' + abs}.` : `${who} runs for ${y}, brought down by ${d}.`;
+    if (e.scr && e.res === 'run') t = y > 0 ? `${qb} takes off and scrambles for ${y}.` : `${qb} tries to escape and ${d} drags him down for ${y === 0 ? 'no gain' : 'a loss of ' + abs}.`;
+    else if (e.away && e.res === 'inc') t = `${qb} throws it away.`;
+    else if (e.res === 'run') t = e.offKey === 'qb_sneak' ? `${qb} pushes ahead for ${y}.` : y >= 10 ? `${who} breaks free for ${y}! 💨` : y <= 0 ? `${who} is stuffed by ${d} for ${y === 0 ? 'no gain' : 'a loss of ' + abs}.` : `${who} runs for ${y}, brought down by ${d}.`;
     else if (e.res === 'comp') t = y >= 15 ? `${qb} finds ${who} for ${y}! 🎯` : `${qb} hits ${who} for ${y}, ${d} makes the tackle.`;
     else if (e.res === 'inc') t = `${qb} throws for ${who}: incomplete, ${d} in coverage.`;
     else if (e.res === 'sack') t = `${d} sacks ${qb} for a loss of ${abs}! 💥`;
@@ -3909,6 +4081,7 @@ const SimReplay = (() => {
         $('callTitle').textContent = '🔭 At the line';
         h += `<div class="adv-line">You're in <b>${F.label}</b> with <b>${A.CON[AP.oc.concept].label}</b> called.<br>They subbed <b>${A.PKG[lk.pkg].label}</b> in ${/^[AEIOU]/i.test(A.FRONT[lk.front]) ? 'an' : 'a'} ${A.FRONT[lk.front]} front.<br>Shell: <b>${lk.shell}</b>. Box: <b>${lk.box}</b> vs your ${blk} blockers${lk.box > blk ? ' (they have the numbers against the run)' : lk.box < blk ? ' (you have the numbers to run it)' : ''}.${lk.tell ? '<br>⚠️ Linebackers are creeping toward the line: pressure could be coming.' : ''}</div>`;
         h += `<div class="adv-build"><button class="btn primary" data-asnap="1">▶️ Snap it</button><div><label>Check to</label><select id="advAud">${A.conceptsFor(AP.oc.form, g[me]).filter((c) => c !== AP.oc.concept).map((c) => `<option value="${c}">${A.CON[c].label}</option>`).join('')}</select></div><button class="btn" data-aaud="1">🔁 Audible</button></div>`;
+        if (window.NNITEACH) h += NNITEACH.lineHTML(g, AP, g._tact && g._tact.motion && g._tact.motion[me]);
         h += toolsHTML(false);
         $('tip').innerHTML = coach && !seen.o ? READ_TIP : '';
       }
@@ -3940,7 +4113,7 @@ const SimReplay = (() => {
           <div><label>Pressure</label><select id="adP">${Object.keys(A.PRES).map((k) => o(k, A.PRES[k].label, k === sg.pres)).join('')}</select></div>
           <div><label>D-line game</label><select id="adG">${Object.keys(A.DGAME).map((k) => o(k, A.DGAME[k].label, k === 'none')).join('')}</select></div>
           <div><label>Coverage tag</label><select id="adT">${Object.keys(A.DTAG).map((k) => o(k, A.DTAG[k].label + (k === 'robber' ? ' (Cover 1/3)' : ''), k === 'none')).join('')}</select></div>
-          <div><label>Disguise</label><select id="adD"><option value="0">Show it</option><option value="1">Disguise (rotate at the snap)</option></select></div>
+          <div><label>Disguise</label><select id="adD"><option value="0">Show it</option><option value="1">Disguise (rotate at the snap)</option></select></div><div><label>Blitz from</label><select id="adS"><option value="">Either side</option><option value="L">Offense’s left</option><option value="R">Offense’s right</option></select></div>
           <button class="btn primary" data-adsnap="1">▶️ Snap</button></div><p class="hint">Cover 0 always sends everyone. 🎭 Disguise shows the opposite shell (two-high for Cover 0/1/3, one-high for Cover 2/4/6) and rotates at the snap: it baits the QB's check and slows his read, but the rotation is a step late against runs and quick throws, sometimes busts, and QBs stop trusting the look if you do it every snap. 🔀 Twists need time: they get home against dropbacks and play action off a 4-man rush, but quick throws beat them and draws and screens run right past them. A slant is a guess on runs: into the play it's a stuff, away from it it's a cutback lane. 🏷️ Press jams quick timing but gets beat deep; a robber jumps crossers and digs; a bracket takes their best receiver away; a spy shuts down QB runs at the cost of a rusher.</p></details>` + toolsHTML(false);
       $('tip').innerHTML = coach && !seen.d ? '🧢 <b>Match personnel, then take away what they love here.</b> Nickel against 3 receivers, base against 2 tight ends or 2 backs, heavy at the goal line. Single-high (Cover 1, 3) adds a defender to the box against the run; two-high (Cover 2, 4, 6) takes away deep shots; man (Cover 1, 2-Man) kills zone-beaters like Flood and Stick but gets rubbed by Mesh and crossers. Pressure gets home on long downs but leaves no help behind it.' : '';
     }
@@ -3967,7 +4140,7 @@ const SimReplay = (() => {
     Object.keys(A.CON).forEach((c, ci) => {
       if (c === 'sneak' && togo > 2) return;
       const r = rec.find((x) => x.concept === c), forms = formsOf(c, r ? { pers: r.pers, form: r.form } : null, ci); if (!forms.length) return;
-      rows.push({ concept: c, forms, why: r ? r.why : shortBeat(A.CON[c]), star: !!r });
+      const sp = A.primed ? A.primed(g, me, c) : null, sup = sp && sp.lv >= 0.5; rows.push({ concept: c, forms, why: sup ? `Set up: ${sp.s.does.charAt(0).toLowerCase() + sp.s.does.slice(1)}` : r ? r.why : shortBeat(A.CON[c]), star: !!r || sup });
     });
     return rows;
   }
@@ -3989,7 +4162,7 @@ const SimReplay = (() => {
   function breakHuddle(oc) { AP.oc = oc; AP.dc = A.aiDef(g, oc); AP.look = A.look(g, AP.dc); AP.stage = 'line'; renderCalls(); }
   function snapAdv(oc, dc) { (g.tipSeen = g.tipSeen || {})[userOnOffense() ? 'o' : 'd'] = 1; idleStop(); stopSong(); const e = A.play(g, oc, dc); if (e) e.byUser = true; AP = null; after(e, null); }
   function advClick(b) {
-    const ds = b.dataset;
+    const ds = b.dataset; if ((ds.tprot || ds.thunt) && AP && AP.oc && window.NNITEACH && NNITEACH.lineClick(b, AP)) { renderCalls(); return true; }
     if (ds.dg) { const D2 = (AP.dg = AP.dg || {}); D2[ds.dg] = !D2[ds.dg]; renderCalls(); return true; }
     if (ds.asheet != null) { AP.sel = { i: +ds.asheet, af: +(ds.af || 0) }; renderCalls(); return true; }
     if (ds.ago) { const c = AP.full[AP.sel.i], f = c.forms[AP.sel.af] || c.forms[0]; breakHuddle({ pers: f.pers, form: f.form, concept: c.concept }); return true; }
@@ -4008,7 +4181,7 @@ const SimReplay = (() => {
     if (ds.aspike) { snapAdv({ st: 'spike' }, null); return true; }
     if (ds.akneel) { snapAdv({ st: 'kneel' }, null); return true; }
     if (ds.apkg) { AP.pkg = ds.apkg; AP.sug = Object.assign(A.aiDef(g, AP.oc), { pkg: ds.apkg }); if (ds.apkg === 'heavy') AP.sug.front = 'bear'; AP.stage = 'align'; renderCalls(); return true; }
-    if (ds.adsnap) { const dc = { pkg: AP.pkg, front: $('adF').value, cov: $('adC').value, pres: $('adP').value, disg: $('adD').value === '1', game: $('adG').value, tag: $('adT').value }; if (dc.cov === 'c0') dc.pres = 'all'; snapAdv(AP.oc, dc); return true; }
+    if (ds.adsnap) { const dc = { pkg: AP.pkg, front: $('adF').value, cov: $('adC').value, pres: $('adP').value, disg: $('adD').value === '1', game: $('adG').value, tag: $('adT').value }; if ($('adS') && $('adS').value && dc.pres !== 'none') dc.src = $('adS').value; if (dc.cov === 'c0') dc.pres = 'all'; snapAdv(AP.oc, dc); return true; }
     if (ds.ast) { snapAdv(AP.oc, null); return true; }
     return false;
   }
@@ -4217,7 +4390,7 @@ const NNIBC = (() => {
     const ppy = W / VIEW;
     const bt = ballAt(S, t), bw = S.toW(bt[0], bt[1]);
     // camera follows the ball, smoothly, kept on the field
-    const want = clamp(bw[0] + S.dir * 4, VIEW / 2 - 2, 120 - VIEW / 2 + 2);
+    let want = clamp(bw[0] + S.dir * 4, VIEW / 2 - 2, 120 - VIEW / 2 + 2); if (st.show && st.mk) { const mq = S.toW(...at(st.mk.kf, t)); want = clamp(want, mq[0] - VIEW / 2 + 5, mq[0] + VIEW / 2 - 5); }
     st.cam = st.cam == null ? want : lerp(st.cam, want, 0.12);
     const cam = st.cam;
     // perspective: far sideline at the top, a little narrower
@@ -4263,8 +4436,10 @@ const NNIBC = (() => {
     for (const { p, w } of order) {
       const [px, py] = P(w[0], w[1]), s = SC(w[1]), r = R * s;
       if (px < -20 || px > W + 20) continue;
+      if (st.show && p === st.mk) { ctx.save(); ctx.globalAlpha = st.show; ctx.fillStyle = 'rgba(255,210,74,.30)'; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.ellipse(px, py, r * 3, r * 1.25, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); st.mp = [px, py, r]; }
       figure(ctx, p, px, py, r * 0.74, S, P, w, t, dpr);
     }
+    if (st.show && st.mp && st.lab) { const [mx, my, mr] = st.mp, fs = Math.round(Math.max(12, W / dpr / 30) * dpr); ctx.save(); ctx.globalAlpha = st.show; ctx.font = `700 ${fs}px Inter, Arial, sans-serif`; const tw = ctx.measureText(st.lab).width + 14 * dpr, th = fs * 1.55, bx = Math.max(4 * dpr, Math.min(W - tw - 4 * dpr, mx - tw / 2)), by = my - mr * 4.6 - th < 4 * dpr ? my + mr * 1.6 : my - mr * 4.6 - th; ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, tw, th, 5 * dpr) : ctx.rect(bx, by, tw, th); ctx.fill(); ctx.fillStyle = '#14161c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(st.lab, bx + tw / 2, by + th / 2 + 1); ctx.restore(); }
     // the ball (and its shadow when it's in the air)
     if (bt[2] > 0.8) { let pv = null; ctx.save(); ctx.lineCap = 'round'; for (let i = 10; i >= 0; i--) { const z = ballAt(S, t - i * 0.01); if (z[2] < 0.6) { pv = null; continue; } const zw = S.toW(z[0], z[1]), zp = P(zw[0], zw[1]), pt = [zp[0], zp[1] - z[2] * ppy * 0.55 - R * 1.6]; if (pv) { ctx.strokeStyle = `rgba(255,236,170,${(0.65 * (1 - i / 10)).toFixed(2)})`; ctx.lineWidth = (3.4 - i * 0.25) * dpr; ctx.beginPath(); ctx.moveTo(pv[0], pv[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke(); } pv = pt; } ctx.restore(); } // throw trail
     { const [bx, by] = P(bw[0], bw[1]), s = SC(bw[1]), h = bt[2] * ppy * 0.55;
@@ -4313,8 +4488,9 @@ const NNIBC = (() => {
     const size = () => { const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(280, Math.min(760, wrap.clientWidth || 360)); cv._dpr = dpr; cv.width = Math.round(w * dpr); cv.height = Math.round(w * 0.56 * dpr); cv.style.width = w + 'px'; cv.style.height = Math.round(w * 0.56) + 'px'; };
     size();
     const st = { cam: null };
-    const run = (slow) => { const id = ++RUN, dur = (slow ? 7.5 : 3.6) * 1000, t0 = performance.now(); st.cam = null;
-      const step = (now) => { if (id !== RUN || !cv.isConnected) return; const t = Math.min(1.02, (now - t0) / dur); draw(cv, g, S, t, st); if (t < 1.02) requestAnimationFrame(step); };
+    const wy = window.NNITEACH ? NNITEACH.explain(g, e) : null; if (wy && wy.p && !S.B.real) { const w0 = S.toW(...at(wy.p.kf, wy.t)); st.mk = S.players.filter((p) => p.side === 'd').map((p) => { const q = S.toW(...at(p.kf, wy.t)); return [Math.hypot(q[0] - w0[0], q[1] - w0[1]), p]; }).sort((a, b) => a[0] - b[0])[0][1]; st.lab = wy.lab; }
+    const run = (slow) => { const id = ++RUN, dur = (slow ? 7.5 : 3.6) * 1000, t0 = performance.now(), hold = st.mk ? 1900 : 0; st.cam = null; st.show = 0;
+      const step = (now) => { if (id !== RUN || !cv.isConnected) return; let el = now - t0; const f0 = wy ? wy.t * dur : 0; st.show = 0; if (hold && el >= f0) { if (el < f0 + hold) { el = f0; st.show = 1; } else { el -= hold; st.show = el < f0 + 420 ? 0.5 : 0; } } const t = Math.min(1.02, el / dur); draw(cv, g, S, t, st); if (t < 1.02) requestAnimationFrame(step); };
       requestAnimationFrame(step); };
     wrap.addEventListener('click', (ev) => { const b = ev.target.closest('[data-bc]'); if (!b) return; const k = b.dataset.bc;
       if (k === '3d') { if (window.NNILEARN) window.NNILEARN.open(g, e, me); return; }
@@ -5688,7 +5864,7 @@ const NNITACT = (() => {
     // pre-snap motion and post-snap disguise
     const mo = human(off) ? T.motion[off] : r() < (T[off].mo != null ? T[off].mo : ({ spread: 0.5, airraid: 0.45, option: 0.55, vertical: 0.4 }[g[off].style] || 0.4));
     const dz = human(dfs) ? T.disg[dfs] : r() < (T[dfs].blitz === 'high' ? 0.4 : 0.28);
-    const man = def === 'blitz' || def === 'run_stop';
+    const man = g._advCall && g._advCall.dc ? ['c0', 'c1', 'c2m'].includes(g._advCall.dc.cov) : def === 'blitz' || def === 'run_stop';
     if (mo) { if (man) { m.comp += 0.025; m.rym *= 1.03; m.bigm *= 1.06; N.push('🔁 A defender ran with the motion: man coverage, and the offense knew it.'); } else { m.comp += 0.008; N.push('🔁 Nobody travelled with the motion: zone.'); } }
     if (dz) {
       const k = mo ? 0.5 : 1; // motion makes defenses declare
@@ -7683,7 +7859,7 @@ window.NNIBIG = (() => {
     const how = el('button', { type: 'button', className: 'btn cl-lnk', textContent: 'How the sim works' }); how.onclick = () => { const o = B.classList.toggle('cl-how'); if (o) { const p = $('game').nextElementSibling; if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
     opt.append(tour, how); go.after(prep, opt);
     const sweep = () => { // everything else on the setup card goes under Prepare (some of it arrives late)
-      const keep = new Set([h, $('mode'), $('slateBox'), $('anyBox'), side, seg, $('clModeD'), proj, go, prep, opt, $('mdPill')]);
+      const keep = new Set([$('pracBtn'), h, $('mode'), $('slateBox'), $('anyBox'), side, seg, $('clModeD'), proj, go, prep, opt, $('mdPill')]);
       [...S.children].forEach((c) => { if (keep.has(c) || c.classList.contains('cl-lab') || (c.tagName === 'LABEL' && c.nextElementSibling === side)) return; prep.appendChild(c); });
     };
     sweep(); let n = 0; const mo = new MutationObserver(() => { if (n++ < 60) sweep(); mode0(); }); mo.observe(S, { childList: true });
@@ -7726,13 +7902,13 @@ window.NNIBIG = (() => {
     if (/NO GOOD|no good|misses|missed/i.test(t) && /kick|field goal|extra/i.test(t)) { h = 'No good'; good(false); } else if (/TOUCHDOWN/.test(t)) { h = 'Touchdown'; good(e.res !== 'int' && !e.retSide); } else if (/SAFETY/.test(t)) { h = 'Safety'; good(false); } else if (e.res === 'int' || /INTERCEPTED/.test(t)) { h = 'Intercepted'; good(false); } else if (/FUMBLE/.test(t) && e.res === 'fumble') { h = 'Fumble'; good(false); }
     else if (/field goal is GOOD|is good/i.test(t)) { h = 'It’s good'; good(true); } else if (/punt/i.test(e.offKey || '')) h = 'Punt'; else if (/^ko_/.test(e.offKey || '')) h = 'Kickoff'; else if (e.type === 'info' || !e.offKey) h = ''; else if (e.res === 'sack') { h = `Sacked, ${signed(y)}`; good(false); } else if (e.res === 'inc') { h = 'Incomplete'; good(false); }
     else { const fd = e.togo && y >= e.togo; h = (y ? signed(y) + (Math.abs(y) === 1 ? ' yard' : ' yards') : 'No gain') + (fd ? ', first down' : ''); good(fd || y >= 4); } if (/🚩|flag|penalty/i.test(t) && h && !/Touchdown/.test(h)) h = 'Flag. ' + h;
-    const full = ($('last').textContent || t).replace(/\s+/g, ' ').trim(), at = full.search(/they (showed|ran|called|came out)[^.]*\.\s/i), short = at >= 0 ? full.slice(at).replace(/^[^.]*\.\s*/, '') : full; r.style.setProperty('--rc', c || '#7f8db0'); const cut = short.length > 110 ? short.slice(0, 107).replace(/\s\S*$/, '') + '…' : short; B.classList.remove('cl-open'); r.innerHTML = `${h ? `<b>${h}</b>` : ''}<span>${esc(cut)}</span> <em>Details</em>`;
+    const full = ($('last').textContent || t).replace(/\s+/g, ' ').trim(), at = full.search(/they (showed|ran|called|came out)[^.]*\.\s/i), short = at >= 0 ? full.slice(at).replace(/^[^.]*\.\s*/, '') : full; r.style.setProperty('--rc', c || '#7f8db0'); const cut = short.length > 110 ? short.slice(0, 107).replace(/\s\S*$/, '') + '…' : short; B.classList.remove('cl-open'); r.innerHTML = `${h ? `<b>${h}</b>` : ''}<span>${esc(cut)}</span> <em>Details</em>${(() => { const w = window.NNITEACH && NNITEACH.explain(g || G, e); return w && w.line ? `<span class="cl-why">${esc(w.line)}</span>` : ''; })()}`;
   }
   function over() { const o = !!(G && G.over), a = $('again'), m = $('clMore'); B.classList.toggle('cl-over', o); if (!a || !m) return; const rep = $('report'); const dr = $('dynReturn'); if (dr && a.previousElementSibling !== dr) a.before(dr); if (o && rep && a.parentNode === m) { if (dr) rep.before(dr); rep.before(a); a.textContent = 'New game'; } else if (!o && a.parentNode !== m) { if (dr) m.appendChild(dr); m.appendChild(a); a.textContent = 'Quit and start a new game'; } }
   function after(ev) {
     const d = ev.detail || {}; G = d.g || G; if (d.me) ME = d.me; over(); adopt(); order(); result(d.entry, G);
     const has = !!document.querySelector('#replay canvas, #replay svg'), s = $('clStage'); clearTimeout(timer); touched = false; if (s) s.style.display = has && !(G && G.over) ? '' : 'none';
-    if (has) { stage('last'); if (!(G && G.over)) timer = setTimeout(() => { if (!touched) stage('next'); }, 5200); } else stage('next');
+    if (has) { stage('last'); if (!(G && G.over)) timer = setTimeout(() => { if (!touched) stage('next'); }, window.NNITEACH && d.entry && NNITEACH.explain(G, d.entry) ? 7600 : 5200); } else stage('next');
     if (G && G.over) { $('clAdj') && $('callCard').classList.remove('cl-adj'); }
     if (B.dataset.ct === 'play' && scrollY > 60) window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
@@ -7743,5 +7919,256 @@ window.NNIBIG = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0)); else setTimeout(init, 0);
 })();
 /*/CLEAN*/</script>
+<style>/*TEACHCSS*/
+#clRes .cl-why{display:block;margin-top:5px;padding-top:6px;border-top:1px solid rgba(130,160,230,.2);color:#ffe49a;font-size:14.5px;line-height:1.42}
+.tl{margin:10px 0}.tl>b{display:block;font-size:13px;margin-bottom:5px}.tl>span{display:block;font-size:13.5px;line-height:1.4;color:#c3cde6;margin:3px 0 6px}
+.tl-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tl-g.tl-m{grid-template-columns:1fr}
+.tl-g .btn,.pr-c .btn{margin:0!important;width:auto!important;min-height:44px;padding:8px 8px!important;font-size:13.5px!important;line-height:1.25;text-align:center;box-shadow:none;border:1px solid var(--line);white-space:normal}
+.tl-m .btn{text-align:left;padding:8px 12px!important}
+.tl-g .btn.on,.pr-c .btn.on{background:rgba(255,210,74,.18)!important;border-color:#ffd24a!important;color:#ffe49a!important}
+#tcBox{margin-bottom:12px}#tcBox p{margin:4px 0 8px;font-size:14px;line-height:1.45;color:#c3cde6}#tcBox h4,#prac h4{font-size:13px;margin:14px 0 5px;color:var(--fg)}
+.tc-w{border-left:4px solid #ffd24a;padding:4px 12px;background:rgba(8,12,22,.5);border-radius:8px}.tc-w small{font-size:12.5px;color:var(--muted)}#tcBox .tc-w p{font-size:15.5px;color:var(--fg)}
+.tc-r{list-style:none;margin:0;padding:0;counter-reset:r}.tc-r li{counter-increment:r;display:grid;grid-template-columns:22px 1fr auto;column-gap:8px;padding:7px 8px;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.tc-r li::before{content:counter(r);grid-row:1/3;color:var(--muted);font-weight:700}.tc-r li span{grid-column:2;font-size:12.5px;color:var(--muted)}.tc-r li em{grid-column:3;grid-row:1/3;font-style:normal;font-size:12.5px;font-weight:700;color:var(--muted)}
+.tc-r li.on{background:rgba(255,210,74,.09)}.tc-r em.g{color:#35d07f!important}.tc-r em.r{color:#ff8a95!important}
+.tc-s{padding:6px 0 8px;font-size:14px}.tc-s b{display:inline-block;min-width:132px}.tc-s span{display:block;font-size:13.5px;line-height:1.4;color:#c3cde6;margin-top:3px}
+.tc-b{display:inline-block;vertical-align:middle;width:90px;height:7px;border-radius:9px;background:rgba(130,160,230,.22);overflow:hidden}.tc-b i{display:block;height:100%;background:#ffd24a}
+#setup #pracBtn{width:100%;margin:4px 0 0;min-height:48px;font-size:15px}
+body.cl-prac #callJump,body:not(.cl-game) #callJump{display:none!important}
+.bc-wrap{max-width:100%;min-width:0;overflow:hidden}.bc-wrap .bc-cv{max-width:100%!important;height:auto!important}
+#prac{box-sizing:border-box;width:100%;overflow:hidden}#prRep{min-width:0}
+#prac{display:none}body.cl-prac #prac{display:block}body.cl-prac #setup,body.cl-prac .wrap>div:first-child:not(.card),body.cl-prac #dynBtn,body.cl-prac #pbCard{display:none!important}
+#prac{max-width:640px;margin:0 auto;padding:14px}#prac p{font-size:14.5px;line-height:1.45;color:#c3cde6;margin:4px 0 8px}
+.pr-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.pr-h .btn{width:auto!important;flex:none;min-height:42px;padding:8px 14px;font-size:13.5px;margin:0}
+.pr-i{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg);padding:11px 4px;font:inherit;cursor:pointer}.pr-i b{display:block;font-size:15.5px}.pr-i span{font-size:13.5px;line-height:1.4;color:var(--muted)}
+.pr-c{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pr-c .btn{text-align:left;padding:9px 11px!important;font-weight:700}.pr-c small{display:block;font-weight:500;font-size:12.5px;line-height:1.3;color:var(--muted);margin-top:2px}
+.pr-dots{display:flex;gap:5px;margin:7px 0 4px}.pr-dots i{width:13px;height:13px;border-radius:50%;border:2px solid rgba(130,160,230,.35);box-sizing:border-box}.pr-dots i.g{background:#35d07f;border-color:#35d07f}.pr-dots i.r{background:#ff7a88;border-color:#ff7a88}.pr-dots i.n{border-color:#ffd24a}
+#prac .pr-go{width:100%;min-height:50px;font-size:16px;margin:12px 0 4px}.pr-go[disabled]{opacity:.5}
+.pr-res{border-left:4px solid #35d07f;background:rgba(8,12,22,.6);border-radius:8px;padding:9px 12px;margin-top:8px}.pr-res.r{border-color:#ff7a88}.pr-res b{display:block;font-size:18px}.pr-res small{color:var(--muted);font-size:12.5px}#prac .pr-res p{color:#ffe49a;font-size:15px;margin:5px 0 0}
+.pr-m summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 2px}
+#prac .bc-ctl{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:6px}#prac .bc-ctl .btn{flex:0 0 auto;width:auto!important;font-size:13px;padding:8px 11px;margin:0}
+#prac [data-bc=board]{display:none}
+/*/TEACHCSS*/</style>
+<script>/*TEACH*/
+// Why it worked (Dec 30): one plain line after every snap, the key defender circled in the replay, reads, protection,
+// matchups and set-ups on the Coach tab, and a practice field for one idea at a time. No quizzes and no pop-ups.
+const NNITEACH = (() => {
+  const E = SimEngine, A = typeof SimAdv !== 'undefined' ? SimAdv : null, $ = (id) => document.getElementById(id);
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const other = (s) => (s === 'home' ? 'away' : 'home'), cap = (t) => t.charAt(0).toUpperCase() + t.slice(1), NUM = ['no', 'one', 'two', 'three', 'four'];
+  const at = (kf, t) => { if (t <= kf[0][0]) return [kf[0][1], kf[0][2]]; for (let i = 1; i < kf.length; i++) if (t <= kf[i][0]) { const a = kf[i - 1], b = kf[i], f = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 1; return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; } const l = kf[kf.length - 1]; return [l[1], l[2]]; };
+  const POS = { CB1: 'corner', CB2: 'corner', NB: 'nickel', DB6: 'extra corner', S: 'safety', S2: 'safety', LB: 'linebacker', LB2: 'linebacker', EDGE: 'end', EDGE2: 'end', DT: 'tackle', DT2: 'tackle' };
+  const OP = { WR1: 'outside receiver', WR2: 'outside receiver', SLOT: 'slot', TE: 'tight end', RB: 'back' };
+  const last = (p) => { const w = String(p.n).split(' '); return /^(Jr\.?|Sr\.?|II|III|IV)$/.test(w[w.length - 1]) ? w[w.length - 2] : w[w.length - 1]; };
+  function roleOf(B, d) { if (/^DL/.test(d.id)) { const i = B.dl.indexOf(d); return i <= 0 ? 'EDGE2' : i === B.dl.length - 1 ? 'EDGE' : i === 1 ? 'DT2' : 'DT'; } if (/^LB/.test(d.id)) return d.id === 'LB2' ? 'LB2' : 'LB'; return d.id; }
+  function dname(g, side, B, d) { const k = roleOf(B, d), w = POS[k] || 'defender', p = g && g[side] && g[side].roster && (k !== 'LB' || d.id === 'LB' || d.id === 'LB0') && g[side].roster[k]; return { pos: w, t: p && p.n && !/walk-?on/i.test(p.n) ? `the ${w}, ${last(p)},` : `the ${w}` }; }
+  const oname = (g, side, role) => { const p = g && g[side] && g[side].roster && g[side].roster[role]; return p && p.n ? last(p) : 'the ' + OP[role]; };
+  const near = (L, x, y, t) => L.map((d) => { const q = at(d.kf, t); return [Math.hypot(q[0] - x, q[1] - y), d]; }).sort((a, b) => a[0] - b[0]).map((q) => q[1])[0];
+  // {D} = the key defender. [who to look at, what it means when it is open, what it means when it is covered]
+  const ZL = {
+    slant: ['U', '{D} widened with the flat, so the slant hit the space behind him', '{D} sat inside, right in the slant window'], flat: ['U', '{D} dropped under the deeper route and left the flat open', '{D} stayed in the flat and never backed up'],
+    stick: ['U', '{D} drifted outside, so the stick route sat down inside him', '{D} closed on the stick route'], hitch: ['C', '{D} bailed deep, so the hitch was open in front of him', '{D} squatted on the hitch'],
+    curl: ['U', '{D} ran out to the flat, so the curl opened behind him', '{D} dropped right under the curl'], drag: ['U', '{D} dropped deep and the shallow cross ran free underneath', '{D} stayed low and took the shallow cross'],
+    dig: ['H', '{D} ran with the vertical route, so the dig opened in front of him', '{D} sat down in front of the dig'], cross: ['U', '{D} never saw the crosser come in behind him', '{D} sank under the deep cross'],
+    sail: ['U', '{D} stayed down on the flat, so the sail route opened over his head', '{D} got depth and stayed under the sail route'], corner: ['U', '{D} sat on the short route, so the corner route opened behind him', '{D} stayed deep over the corner route'],
+    seam: ['H', '{D} had two vertical routes to cover, and the seam was the one he left', '{D} stayed on top of the seam'], post: ['H', '{D} stepped up on the shorter route, so the post ran in behind him', '{D} stayed deep and capped the post'],
+    wheel: ['U', '{D} looked inside and let the wheel go by him up the sideline', '{D} ran with the wheel'], go: ['H', '{D} was late getting over the top of the go route', '{D} stayed over the top of the go route'],
+    swing: ['U', '{D} dropped deep, which left the checkdown open', '{D} rallied down to the checkdown'], bubble: ['U', '{D} was caught inside, so the bubble had room', '{D} beat the block and got to the bubble'] };
+  const deepCov = { corner: 1, wheel: 1 };
+  const ML = { drag: ['{D} got caught in traffic on the crossing routes', '{D} ran right across the field with him'], cross: ['{D} had to chase the crosser through traffic and lost him', '{D} ran stride for stride with the crosser'], go: ['{D} got beat over the top with no help behind him', '{D} stayed on top of the go route'],
+    post: ['{D} had outside position and lost the post inside', '{D} stayed inside of the post'], corner: ['{D} was playing inside and the corner route broke away from him', '{D} stayed on top of the corner route'], swing: ['{D} was slow getting out to the back', '{D} had the back man to man'] };
+  const kinds = (B, x, y, t) => { const non = B.X.filter((d) => !B.rushers.has(d)), dp = non.filter((d) => B.deepers.includes(d)), un = non.filter((d) => !B.deepers.includes(d)); return { U: near(un.length ? un : non, x, y, t), H: near(dp.length ? dp : non, x, y, t), C: near(non.filter((d) => /^CB/.test(d.id)), x, y, t), A: near(non, x, y, t) }; };
+  const SIDE = { L: 'left', R: 'right' };
+
+  function explain(g, e) {
+    if (!e || !e.offKey || !e.side || /^ko_|^pat_|^two_|punt|field_goal/.test(e.offKey) || typeof SimReplay === 'undefined') return null;
+    if (e._why !== undefined) return e._why;
+    let out = null; try { const x = e.res === 'penalty' && e.pres ? Object.assign({}, e, { res: e.pres }) : e, B = (SimReplay.build0 || SimReplay.build)(x); if (B) out = x.adv && x.adv.why ? adv(g, x, B) : basic(g, x, B); } catch (err) { console.error(err); }
+    Object.defineProperty(e, '_why', { value: out, enumerable: false, configurable: true, writable: true }); return out;
+  }
+  function adv(g, e, B) {
+    const a = e.adv, W = a.why, ds = other(e.side), C = A.CON[a.oc.concept], txt = e.text || '', res = e.res === 'fumble' ? (/SACK/.test(txt) ? 'sack' : /Complete/.test(txt) ? 'comp' : 'run') : e.res, F = (t, d) => cap(t.replace('{D}', dname(g, ds, B, d).t).replace(/,\s*\./g, '.').replace(/, ([a-z]+) his/, ', $1 his'));
+    const mk = (line, d, t, lab) => ({ line: line.replace(/,\./g, '.').replace(/\s+/g, ' ').trim(), p: d, t, lab: lab || cap(dname(g, ds, B, d).pos) });
+    let pre = a.rpo ? (a.rpo.thr ? (a.rpo.right ? 'The box was loaded, so he pulled it and threw. ' : 'He threw into a light box; the handoff was the better read. ') : (a.rpo.right ? 'The box was light, so he handed it off. ' : 'He handed it into a loaded box; the throw was the better read. ')) : '';
+    if (W.kind === 'run') return runWhy(g, e, B, W, C, F, mk, pre);
+    const t = B.Tt, hot = W.press && W.hot;
+    if (res === 'sack') {
+      const D = B.tk, from = SIDE[W.src]; let l;
+      if (a.dc.pres !== 'none') l = W.hot < 0 ? (W.prot === 'free' ? `They blitzed five blockers with everyone out in a route, and {D} came free.` : `The blitz came from the ${from} and the line slid ${W.prot === 'left' ? 'left' : 'right'}. Nobody was there for {D}.`) : W.hot > 0 ? `The protection was right for the blitz, but {D} still beat his man.` : `Pressure came from the ${from}, and {D} got home before anyone came open.`;
+      else l = a.notes && /twist/.test(a.notes[0] || '') ? `The ${A.DGAME[a.dc.game].short} freed up {D} on a four-man rush.` : `Only four rushed, but {D} won his one-on-one.`;
+      return mk(l.replace('{D}', dname(g, ds, B, D).t).replace(/Nobody was there for (.*),\./, 'Nobody was there for $1.'), D, Math.min(0.48, B.Tt + 0.06), 'Free rusher');
+    }
+    if (e.scr) { const q = at(B.qb.kf, t), rs = near([...B.rushers], q[0], q[1], t), k = kinds(B, q[0], q[1] + 9, t); return W.press ? mk(F('{D} flushed him out of the pocket, and there was grass in front of him.', rs), rs, t, 'Pressure') : mk(W.man ? `Nobody was open, and in man coverage the defenders had their backs to him. He ran.` : `Every route was covered, so he took off.`, k.U, t); }
+    if (!W.reads) { // screens
+      const s = B.target ? at(B.target.kf, t) : [0, 0], k = kinds(B, s[0], s[1], t), hotD = a.dc.pres === 'fire' || a.dc.pres === 'all', good = res === 'comp' && e.yards >= 4;
+      const rs = near([...B.rushers], 0, -5, t); if (good && hotD) return mk('They blitzed, and the screen went right behind the rushers.', rs, t, 'Rushed past it'); if (good && W.seq) return mk(seqLine(W) + ' The rushers ran right past the screen.', rs, t, 'Rushed past it');
+      return good ? mk(F('{D} was late getting off his block, so the screen had room.', k.U), k.U, t) : mk(F(W.man ? '{D} was locked on in man coverage and got to it right away.' : '{D} was sitting underneath in zone, right where the screen went.', k.U), k.U, t);
+    }
+    const T = W.reads[W.read - 1] || W.reads[0], tp = B.target ? at(B.target.kf, Math.min(0.8, t + 0.05)) : [0, 8], k = kinds(B, tp[0], tp[1], t); let md = null; for (const [d, r] of B.manMap) if (r === B.target) md = d;
+    const Z = ZL[T.rt] || ZL.slant, open = W.end === 'open' || W.end === 'dump', D = W.man && md ? md : W.man ? k.A : Z[0] === 'U' && !open && deepCov[T.rt] ? k.H : k[Z[0]] || k.A;
+    let l = W.man ? (ML[T.rt] || [`{D} was a step behind on the ${A.RTN[T.rt]}`, `{D} was all over the ${A.RTN[T.rt]}`])[open ? 0 : 1] : Z[open ? 1 : 2];
+    if (W.end === 'dump') return mk(`Nobody was open downfield, so he took the checkdown${res === 'comp' ? '' : ' and missed it'}.`, D, t);
+    if (W.end === 'away') return mk(F(l, D) + '. Nothing else was open, so he threw it away.', D, t);
+    l = F(l, D);
+    if (W.end === 'force') l += res === 'comp' ? '. He fit it in anyway.' : res === 'int' ? ', and he threw it anyway.' : '. He tried to force it.';
+    else {
+      const n = W.read - 1; if (n > 0) l = (n === 1 ? 'First read covered. ' : `First ${NUM[n]} reads covered. `) + l; l += '.';
+      if (res !== 'comp') l += W.press ? ' But pressure hurried the throw.' : ' The throw was off.';
+      else if (W.seq && W.read <= 2) l += ' ' + seqLine(W); else if (W.hot > 0 && !W.press && a.dc.pres !== 'none') l += ' The protection picked up the pressure.'; else if (W.man && T.e >= 8 && T.r !== 'RB') l += ' That was the matchup to attack.';
+    }
+    return mk(pre + l, D, t);
+  }
+  const sObj = (id) => A.SETUP.find((s) => s.id === id);
+  const seqLine = (W) => { const s = sObj(W.seq.id); return `The earlier ${s.n} set it up.`; };
+  function runWhy(g, e, B, W, C, F, mk, pre) {
+    const a = e.adv, good = e.yards >= Math.min(4, e.togo || 4), t = B.Th, ds = other(e.side), fx = W.fx.filter(([v]) => (good ? v > 0.04 : v < -0.04)).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]))[0], bl = [...B.rushers].filter((d) => !B.dl.includes(d))[0]; let D = B.tk, l, lab;
+    if (a.oc.concept === 'sneak') return mk(good ? 'A sneak only needs a push: the center and guards got it.' : F('{D} got under the push.', D), D, t);
+    const extra = B.X.find((d) => d.id === 'S2') || D;
+    const v = (L) => L[(e.ball0 + e.clock + e.yards * 3 + 300) % L.length];
+    if (!fx) l = e.yards >= 10 ? v(['Even numbers up front. {D} got blocked, and there was nobody left behind him.', '{D} was the one they had to block, and they did. After that it was open grass.']) : good ? v(['{D} got blocked. Even numbers, and the line won.', 'It was man on man up front, and the blocker got the better of {D}.', '{D} got moved off his spot, and that was the hole.']) : e.yards <= 0 ? v(['{D} beat his block at the line. The numbers were even; this one was won up front.', '{D} was in the backfield before the hole could open.']) : v(['{D} got off his block in time. The numbers were even.', 'Everyone was blocked at first, but {D} shed his man and made the stop.']);
+    else switch (fx[1]) {
+      case 'num': if (good) l = W.blk <= W.box ? 'Good numbers up front once the read is counted. {D} was a step late.' : v([`${W.blk} blockers for ${W.box} in the box. ${B.dl.includes(D) ? '{D} got sealed off.' : '{D} had to come from too far away.'}`, `A light box: ${W.box} defenders, ${W.blk} blockers. {D} got there late.`]); else { D = a.box > 6.5 && A.COV[a.dc.cov].high <= 1 && /^(DL)/.test(D.id) ? extra : D; l = W.box <= W.blk ? 'They had just enough bodies up front, and {D} came free.' : v([`${W.box} in the box against ${W.blk} blockers. {D} was the one nobody could block.`, `They had one more than the offense could block, and {D} came free.`, `Loaded box, ${W.box} against ${W.blk}. {D} was unblocked.`]); lab = 'Extra man'; } break;
+      case 'front': l = good ? `${C.label} is a good answer to the ${A.FRONT[a.dc.front].replace(/ \(.*/, '')} front. {D} was the man they moved.` : `The ${A.FRONT[a.dc.front].replace(/ \(.*/, '')} front is a tough look for ${C.label}. {D} held his ground.`; if (B.dl.length) D = near(B.dl, 1.5, 0.8, t); break;
+      case 'pres': D = bl || D; l = 'They blitzed, and {D} ran himself out of the play.'; lab = 'Blitzer'; break;
+      case 'blitz': D = bl || D; l = good ? v(['{D} blitzed away from the run and left his spot empty.', 'The run went right where {D} had just blitzed from.']) : v(['{D} blitzed right into the run.', 'They guessed right: {D} blitzed the gap the run was going to.']); lab = 'Blitzer'; break;
+      case 'cov': l = good ? 'They were in man coverage, chasing receivers. {D} was late to see the run.' : 'Zone coverage kept eyes in the backfield. {D} saw it all the way.'; break;
+      case 'game': l = (a.notes[0] || '').replace(/: penetration.*/, '.'); break;
+      case 'seq': l = seqLine(W) + ' {D} was leaning the other way.'; lab = 'Leaning'; break;
+      case 'jump': l = `They have seen a lot of ${sObj(W.jump.id).n}. {D} was moving before the handoff.`; lab = 'Jumped it'; break;
+    }
+    l = l.replace('{D}', dname(g, ds, B, D).t); l = l.replace(/(^|\. )the /g, (m, q) => q + 'The '); return mk(pre + l, D, t, lab);
+  }
+  function basic(g, e, B) { // simple plays: say what the defensive call gave up or took away
+    const ds = other(e.side), d = e.defKey, run = B.isRun, y = e.yards || 0, good = run ? y >= 4 : e.res === 'comp' && y >= 5, sack = e.res === 'sack', deep = e.offKey === 'deep_pass' || e.offKey === 'play_action', t = run ? B.Th : sack ? 0.42 : B.Tt;
+    const L = { run_stop: { r: ['They had an extra man in the box, and the line still opened a hole.', 'They loaded the box, one more defender than the offense could block.'], p: ['They were packed in to stop the run, so there was space behind them.', 'Even with everyone up close, the receiver was covered.'] },
+      blitz: { r: ['The blitz ran right past the play.', 'A blitzer hit the gap where the run was going.'], p: ['The ball was out before the blitz got there.', 'The blitz rushed the throw.'] }, cover2: { r: ['Both safeties were deep, so there were fewer defenders near the ball.', 'The front held up without help from the safeties.'], p: [deep ? 'He fit it in between the two deep safeties.' : 'The safeties stayed deep, so the short throw was open.', deep ? 'Two deep safeties took away the long throw.' : 'Five defenders underneath crowded the throw.'] },
+      prevent: { r: ['Everyone was back guarding the deep ball, so the run had room.', 'They were spread out, but got to the ball.'], p: [deep ? 'He beat a defense that was built to stop this throw.' : 'They gave up the short throw to stop the long one.', 'Everyone was deep and nothing got behind them.'] }, base: { r: ['The line won its blocks.', 'A defender got off his block.'], p: ['The receiver found a gap in the coverage.', 'The coverage held up.'] } }[d] || null;
+    if (!L) return null; const line = sack ? (d === 'blitz' ? 'They sent extra rushers, and one came free.' : 'The rush got home before anyone was open.') : L[run ? 'r' : 'p'][good ? 0 : 1];
+    const tp = B.target ? at(B.target.kf, Math.min(0.8, t + 0.05)) : [0, 5], D = run || sack ? B.tk : kinds(B, tp[0], tp[1], t).A; return { line, p: D, t, lab: cap(dname(g, ds, B, D).pos) };
+  }
+
+  // ---------- Coach tab: the last snap taken apart, and what has been set up ----------
+  const bar = (v) => `<i class="tc-b"><i style="width:${Math.round(100 * v)}%"></i></i>`;
+  function readsHTML(g, e) {
+    const W = e.adv && e.adv.why; if (!W) return ''; const R = [];
+    if (W.reads) { const st = (x, i) => (i === W.read - 1 ? (W.end === 'open' ? ['Open', 'g'] : W.end === 'dump' ? ['Checkdown', 'g'] : W.end === 'away' ? ['Covered, thrown away', 'r'] : ['Covered, forced', 'r']) : x.s === 'c' ? ['Covered', 'r'] : ['Not reached', '']);
+      R.push(`<h4>His reads</h4><ol class="tc-r">${W.reads.map((x, i) => { const s = st(x, i); return `<li class="${i === W.read - 1 ? 'on' : ''}"><b>${cap(A.RTN[x.rt])}</b><span>${esc(oname(g, e.side, x.r))} against the ${POS[x.d] || 'linebacker'}</span><em class="${s[1]}">${s[0]}</em></li>`; }).join('')}</ol>${W.press ? '<p>Pressure cut his time short.</p>' : ''}`); }
+    if (W.kind === 'pass') { const p = Math.round(100 * W.pp), src = W.src ? `Pressure came from the ${SIDE[W.src]}. ` : 'They rushed four. '; R.push(`<h4>Protection</h4><p>${A.PROT[W.prot]}. ${src}${W.hot > 0 ? 'The protection was pointed at it. ' : W.hot < 0 ? (W.prot === 'free' ? 'Five blockers were not enough. ' : 'The line went the other way. ') : ''}A play like this gets pressured about ${p}% of the time.</p>`); }
+    else R.push(`<h4>Numbers</h4><p>${W.box} in the box against ${W.blk} blockers.</p>`);
+    if (W.help) R.push(`<p>They doubled ${esc(oname(g, e.side, W.help))}, so everyone else had one defender.</p>`); if (W.helpAdj) R.push(`<p>You have gone to ${esc(oname(g, e.side, W.helpAdj))} a lot. They are sliding help to him.</p>`);
+    return R.join('');
+  }
+  function setupsHTML(g, side, mine) {
+    const L = A.setups(g, side).filter((x) => x.n >= 2 && (x.lv > 0.1 || x.jump > 0)).sort((a, b) => b.lv - a.lv).slice(0, 3); if (!L.length) return `<p>${mine ? 'Nothing yet. Call the same kind of play a few times and the defense starts to lean. That is when the counter-punch opens.' : 'Nothing yet.'}</p>`;
+    return L.map((x) => `<div class="tc-s"><b>${x.n} ${x.s.n}</b>${bar(x.lv)}<span>${x.s.does}${x.lv >= 0.6 ? '. ' + (mine ? 'Now is the time for ' : 'Watch for ') + x.s.next : ''}.${x.jump > 0.25 && mine ? ` They are starting to jump the ${x.s.n}.` : ''}</span></div>`).join('');
+  }
+  function coachBox(g, e, me) {
+    const co = $('clCoach'); if (!co) return; let b = $('tcBox'); if (!b) { b = document.createElement('div'); b.id = 'tcBox'; } if (co.children[1] !== b) co.insertBefore(b, co.children[1] || null);
+    const w = e && explain(g, e), my = me === 'home' || me === 'away' ? me : null; let h = '';
+    if (w) h += `<div class="tc-w"><small>${esc(e.play)} against ${esc(e.def)}</small><p>${esc(w.line)}</p></div>` + (e.adv ? readsHTML(g, e) : '');
+    if (g.adv && my) h += `<h4>What you have set up</h4>${setupsHTML(g, my, true)}<h4>What they are setting up</h4>${setupsHTML(g, other(my), false)}`;
+    b.innerHTML = h || '<p>After each snap, the reason it worked or didn’t shows up here.</p>';
+  }
+
+  // ---------- at the line: protection and the matchup ----------
+  const mvName = (g, m) => { const p = oname(g, g.poss, m.role); return m.mot ? `Motion ${p} inside on the ${POS[m.d]}` : `Look for ${p} first, on the ${POS[m.d]}`; };
+  function lineHTML(g, AP, motion) {
+    const oc = AP.oc, dc = AP.dc, C = A.CON[oc.concept], pass = C.kind === 'pass'; let h = '';
+    if (pass) {
+      A.srcOf(g, dc); if (AP.look.tell && !AP.clue) { const real = dc.src || (g.rng() < 0.5 ? 'L' : 'R'); AP.clue = g.rng() < 0.85 ? real : real === 'L' ? 'R' : 'L'; }
+      h += `<div class="tl"><b>Protection</b>${AP.look.tell ? `<span>Blitz look on the ${SIDE[AP.clue]}.</span>` : ''}<div class="tl-g">${Object.keys(A.PROT).filter((k) => !(k === 'max' && A.FORMS[oc.form].empty)).map((k) => `<button type="button" class="btn${(oc.prot || 'std') === k ? ' on' : ''}" data-tprot="${k}" aria-pressed="${(oc.prot || 'std') === k}">${A.PROT[k]}</button>`).join('')}</div></div>`;
+      const M = A.matchups(g, oc, dc).filter((m) => m.edge > 2).slice(0, 2);
+      if (M.length) h += `<div class="tl"><b>Matchup</b><div class="tl-g tl-m">${M.map((m) => `<button type="button" class="btn${oc.hunt === m.role ? ' on' : ''}" data-thunt="${m.role}" data-tm="${m.mot}" aria-pressed="${oc.hunt === m.role}">${esc(mvName(g, m))}</button>`).join('')}</div>${oc.hunt && oc.mot || motion ? `<span>${A.ISMAN[dc.cov] ? 'A defender ran with him: man coverage.' : 'Nobody ran with him: zone.'}</span>` : ''}</div>`;
+      else if (motion) h += `<div class="tl"><span>${A.ISMAN[dc.cov] ? 'A defender ran with the motion: man coverage.' : 'Nobody ran with the motion: zone.'}</span></div>`;
+    }
+    const p = A.primed(g, g.poss, oc.concept); if (p && p.lv > 0.3) h += `<div class="tl"><span>Set up: ${p.s.does.charAt(0).toLowerCase() + p.s.does.slice(1)}.</span></div>`;
+    return h;
+  }
+  function lineClick(b, AP) { const d = b.dataset; if (d.tprot) { AP.oc = Object.assign({}, AP.oc, { prot: d.tprot }); return true; } if (d.thunt) { const on = AP.oc.hunt === d.thunt; AP.oc = Object.assign({}, AP.oc, { hunt: on ? null : d.thunt, mot: on ? 0 : +d.tm }); return true; } return false; }
+
+  // ---------- practice: one idea, ten snaps, no score and no clock ----------
+  const DR = [
+    { id: 'c4', n: 'Beat Quarters', d: 'Four defenders deep. The space is underneath and in front of the safeties.', cov: ['c4', 'c4', 'c6'], c: ['curlflat', 'levels', 'drive', 'stick', 'dagger', 'fourverts'] },
+    { id: 'c3', n: 'Beat Cover 3', d: 'One deep safety, corners bailing. Stretch the flat and the seams.', cov: ['c3'], c: ['flood', 'fourverts', 'curlflat', 'ycross', 'pa_shot', 'smash'] },
+    { id: 'c2', n: 'Beat Cover 2', d: 'Two safeties split the field and the corners stay low. Go behind the corners.', cov: ['c2'], c: ['smash', 'cornerpost', 'dagger', 'fourverts', 'slant', 'flood'] },
+    { id: 'man', n: 'Beat man coverage', d: 'Everyone has one defender. Use traffic, crossers and your best matchup.', cov: ['c1', 'c1', 'c2m', 'c0'], c: ['mesh', 'shallow', 'ycross', 'postwheel', 'shot', 'stick'] },
+    { id: 'blz', n: 'Handle the blitz', d: 'They bring five or more. Point the protection at it, or get the ball out.', cov: ['c1', 'c3', 'c0'], pres: ['fire', 'fire', 'all'], tell: 1, c: ['slant', 'screen_rb', 'dagger', 'shot', 'draw', 'fourverts'] },
+    { id: 'num', n: 'Run or pass by the box', d: 'Count the box against your blockers. Light box, run it. Loaded box, throw it.', cov: ['c2', 'c4', 'c1', 'c3'], pk: ['dime', 'nickel', 'base', 'heavy'], c: ['iz', 'power', 'oz', 'curlflat', 'pa_shot', 'rpo'] },
+    { id: 'set', n: 'Set it up, then break it', d: 'Run at them until they lean, then hit the play that looks the same. Watch the meter.', cov: ['c3', 'c1', 'c4'], keep: 1, c: ['oz', 'pa_naked', 'counter', 'iz', 'pa_shot', 'slant'] },
+    { id: 'mat', n: 'Find the matchup', d: 'Man coverage every snap. Move your best receiver onto the weakest defender. They will adjust.', cov: ['c1', 'c0', 'c1'], pk: ['base', 'nickel'], hunt: 1, c: ['ycross', 'slant', 'mesh', 'postwheel', 'dagger', 'shot'] },
+    { id: 'drun', n: 'Stop the run', d: 'You call the defense on first down. Match their blockers without giving up the pass.', def: 1, run: 0.8, down: 1, togo: 10 },
+    { id: 'd3', n: 'Stop 3rd and long', d: 'You call the defense on 3rd and 8. Hide it, rush it or drop everyone.', def: 1, run: 0.05, down: 3, togo: 8 },
+  ];
+  let P = null;
+  const pickR = (r, L) => L[Math.floor(r() * L.length)];
+  function pbox() { let b = $('prac'); if (!b) { b = document.createElement('div'); b.id = 'prac'; b.className = 'card'; $('setup').after(b); b.addEventListener('click', pclick); } return b; }
+  function openP() { document.body.classList.add('cl-prac'); P = null; menu(); window.scrollTo(0, 0); }
+  function closeP() { document.body.classList.remove('cl-prac'); P = null; const b = $('prac'); if (b) b.innerHTML = ''; window.scrollTo(0, 0); }
+  function teams() { const D = window.__SIM__, p = window.__nniPick ? window.__nniPick() : null, me = window.__nniSide ? window.__nniSide() : 'home'; const ok = (n) => n && D.teams[n]; const h = ok(p && p.home) ? p.home : 'Georgia', a = ok(p && p.away) && p.away !== h ? p.away : Object.keys(D.teams).find((n) => n !== h); return me === 'away' ? [a, h] : [h, a]; }
+  function menu() {
+    const [m, o] = teams(), row = (x) => `<button type="button" class="pr-i" data-pd="${x.id}"><b>${x.n}</b><span>${x.d}</span></button>`;
+    pbox().innerHTML = `<div class="pr-h"><div><div class="h2">Practice</div><p>${esc(m)} against ${esc(o)}. Pick one idea and run it 10 times. No score, no clock.</p></div><button type="button" class="btn" data-px="1">Back</button></div><h4>With the ball</h4>${DR.filter((x) => !x.def).map(row).join('')}<h4>On defense</h4>${DR.filter((x) => x.def).map(row).join('')}`;
+  }
+  function startD(id) {
+    const d = DR.find((x) => x.id === id), [m, o] = teams(), g = E.init(window.__SIM__, m, o, { neutral: true, seed: (Math.random() * 1e9) | 0 }); A.setup(g, { human: 'home' }); g._noPen = true;
+    P = { d, g, n: 0, log: [], cov: null }; rep();
+  }
+  function rep() { // line up the next snap
+    const { d, g } = P, r = g.rng; g.over = false; g.ko = null; g.pat = null; g.poss = d.def ? 'away' : 'home'; g.down = d.down || 1; g.togo = d.togo || 10; g.ball = 35 + Math.floor(r() * 15); g.qtr = 1; g.clock = 600; g.score.home = g.score.away = 0; g.drive = g.drive || { plays: 0, yards: 0 }; g.hurry = {}; g.milk = {}; g.qb2 = null;
+    if (!d.keep) { g.advHist = { home: [], away: [] }; g.seqH = { home: [], away: [] }; } if (!d.hunt || !g.huntH) g.huntH = { home: [], away: [] };
+    P.st = 'call'; P.oc = null; P.prot = 'std'; P.hunt = null; P.w = null;
+    if (d.def) { let oc = null; for (let i = 0; i < 40; i++) { oc = A.aiOff(g); if (oc.st) continue; const run = A.CON[oc.concept].kind !== 'pass'; if (run === (r() < d.run)) break; } if (oc.st) oc = { pers: '11', form: 'trips', concept: 'dagger' }; P.oc = oc; }
+    else { const i = P.n % (d.pk ? d.pk.length : 1), pk = d.pk ? d.pk[(P.n * 3 + 1) % d.pk.length] : r() < 0.75 ? 'nickel' : 'dime', cov = d.pk && !d.hunt ? { dime: 'c4', nickel: 'c2', base: 'c3', heavy: 'c1' }[pk] : pickR(r, d.cov), pr = d.pres ? (cov === 'c0' ? 'all' : pickR(r, d.pres)) : cov === 'c0' ? 'all' : r() < 0.15 ? 'sim' : 'none';
+      P.dc = { pkg: pk, front: pk === 'heavy' ? 'bear' : pickR(r, ['over', 'under', 'odd']), cov, pres: pr, disg: r() < 0.15, game: 'none', tag: A.ISMAN[cov] && r() < 0.3 ? 'press' : 'none', tell: d.tell ? r() < 0.8 : undefined };
+      if (d.hunt) { const H = g.huntH.home.slice(-4), top = H.filter((x) => x).sort((a, b) => H.filter((y) => y === b).length - H.filter((y) => y === a).length)[0]; if (top && H.filter((x) => x === top).length >= 3) { P.dc.tag = 'bracket'; P.dbl = top; } else P.dbl = null; }
+      P.look = A.look(g, P.dc); A.srcOf(g, P.dc); P.clue = P.look.tell && P.dc.src ? (r() < 0.88 ? P.dc.src : P.dc.src === 'L' ? 'R' : 'L') : null; }
+    draw();
+  }
+  const formFor = (c) => { const T = P.g.home; if (['iz', 'power', 'oz', 'counter', 'pa_shot', 'pa_naked'].includes(c)) return { pers: '12', form: 'ace', concept: c }; const f = ['trips', 'doubles', 'pistol'].find((x) => A.allowed(c, x, T)); return { pers: '11', form: f || 'doubles', concept: c }; };
+  const dots = () => `<div class="pr-dots" aria-label="${P.log.length} of 10 done">${Array.from({ length: 10 }, (_, i) => `<i class="${P.log[i] ? (P.log[i].ok ? 'g' : 'r') : i === P.log.length ? 'n' : ''}"></i>`).join('')}</div>`;
+  const seg = (k, L, on) => `<div class="tl-g">${L.map(([v, t]) => `<button type="button" class="btn${on === v ? ' on' : ''}" data-${k}="${v}" aria-pressed="${on === v}">${t}</button>`).join('')}</div>`;
+  function draw() {
+    const { d, g } = P, b = pbox(), C = P.oc && A.CON[P.oc.concept]; let h = `<div class="pr-h"><div><div class="h2">${d.n}</div>${dots()}</div><button type="button" class="btn" data-pm="1">All drills</button></div>`;
+    if (!P.n) h += `<p>${d.d}</p>`;
+    if (d.def) {
+      const oc = P.oc, dc = P.dcall || (P.dcall = { cov: 'c3', pres: 'none', pkg: 'nickel', disg: false });
+      h += `<div class="tl"><b>${['', '1st', '2nd', '3rd', '4th'][g.down]} and ${g.togo}</b><span>They are in ${A.PERS[oc.pers].label} (${A.PERS[oc.pers].who}), ${A.FORMS[oc.form].label.replace(/ \(.*/, '')}.</span></div><div class="tl"><b>Coverage</b>${seg('pc', Object.keys(A.COV).map((k) => [k, A.COV[k].label]), dc.cov)}</div><div class="tl"><b>Rush</b>${seg('pp', [['none', 'Four'], ['sim', 'Four, disguised'], ['fire', 'Five'], ['all', 'Six or more']], dc.pres)}</div><div class="tl"><b>Personnel</b>${seg('pk', [['base', 'Base'], ['nickel', 'Nickel'], ['dime', 'Dime']], dc.pkg)}</div><button type="button" class="btn primary pr-go" data-pg="1">Snap it</button>`;
+    } else {
+      const lk = P.look, H = (x) => x.replace(/ \(.*/, ''); h += `<div class="tl"><b>What you see</b><span>${H(A.PKG[lk.pkg].label)}, ${lk.hi >= 2 ? 'two safeties deep' : lk.hi === 1 ? 'one safety deep' : 'nobody deep'}, ${lk.box} in the box.${P.clue ? ` Blitz look on the ${SIDE[P.clue]}.` : ''}${P.dbl ? ` They are shading help toward ${esc(oname(g, 'home', P.dbl))}.` : ''}</span></div>`;
+      if (d.keep) h += `<div class="pr-set">${setupsHTML(g, 'home', true)}</div>`;
+      h += `<div class="tl"><b>Your call</b><div class="pr-c">${d.c.map((c) => `<button type="button" class="btn${P.oc && P.oc.concept === c ? ' on' : ''}" data-pcall="${c}" aria-pressed="${!!(P.oc && P.oc.concept === c)}">${A.CON[c].label}<small>${A.CON[c].fam === 'run' ? 'Run' : 'Beats ' + A.CON[c].beats.split(':')[0]}</small></button>`).join('')}</div></div>`;
+      if (P.oc && C.kind === 'pass') { h += `<div class="tl"><b>Protection</b>${seg('pprot', Object.entries(A.PROT), P.prot)}</div>`; const M = A.matchups(g, P.oc, P.dc).filter((m) => m.edge > 0 || d.hunt).slice(0, 3); if (M.length) h += `<div class="tl"><b>Matchup</b><div class="tl-g tl-m">${M.map((m) => `<button type="button" class="btn${P.hunt === m.role ? ' on' : ''}" data-ph="${m.role}" data-pmot="${m.mot}" aria-pressed="${P.hunt === m.role}">${esc(mvName(g, m))}</button>`).join('')}</div></div>`; }
+      h += `<button type="button" class="btn primary pr-go" data-pg="1"${P.oc ? '' : ' disabled'}>${P.oc ? 'Snap it' : 'Pick a call'}</button>`;
+    }
+    b.innerHTML = h;
+  }
+  const success = (e) => !['int', 'fumble', 'sack'].includes(e.res) && (/TOUCHDOWN/.test(e.text || '') || (e.yards || 0) >= (e.down === 1 ? 0.4 : e.down === 2 ? 0.6 : 1) * e.togo);
+  function snap() {
+    const { d, g } = P; let e;
+    if (d.def) { const c = P.dcall, wide = c.cov === 'c0' ? 'all' : c.pres; e = A.play(g, P.oc, { pkg: c.pkg, front: 'over', cov: c.cov, pres: wide, disg: g.rng() < 0.2, game: 'none', tag: 'none' }); }
+    else { const oc = Object.assign({}, P.oc, { prot: P.prot }); if (P.hunt) { oc.hunt = P.hunt; oc.mot = P.mot; } e = A.play(g, oc, P.dc); }
+    if (!e) return rep(); const s = success(e), ok = d.def ? !s : s, w = explain(g, e); P.log.push({ ok, y: e.yards || 0, k: d.def ? A.COV[e.adv.dc.cov].label : A.CON[e.adv.oc.concept].label, res: e.res }); P.n++;
+    const b = pbox(), y = e.yards || 0, hd = /TOUCHDOWN/.test(e.text || '') ? 'Touchdown' : e.res === 'inc' ? 'Incomplete' : e.res === 'int' ? 'Intercepted' : e.res === 'sack' ? `Sacked, −${-y}` : e.res === 'fumble' ? 'Fumble' : y > 0 ? `+${y} yards` : y < 0 ? `−${-y} yards` : 'No gain';
+    b.innerHTML = `<div class="pr-h"><div><div class="h2">${d.n}</div>${dots()}</div><button type="button" class="btn" data-pm="1">All drills</button></div><div id="prRep"></div><div class="pr-res ${ok ? 'g' : 'r'}"><b>${hd}</b><small>${esc(e.play)} against ${esc(e.def)}</small><p>${esc(w ? w.line : '')}</p></div><button type="button" class="btn primary pr-go" data-pn="1">${P.n >= 10 ? 'See how you did' : 'Next snap'}</button><details class="pr-m"><summary>Reads and protection</summary>${readsHTML(g, e)}</details>`;
+    try { NNIBC.mount($('prRep'), g, e, 'home', { home: 0, away: 0 }); } catch (err) { console.error(err); } b.scrollIntoView({ block: 'start' });
+  }
+  function done() {
+    const { d, log } = P, m = {}; for (const x of log) { const o = (m[x.k] = m[x.k] || { n: 0, ok: 0, y: 0 }); o.n++; o.ok += x.ok ? 1 : 0; o.y += x.res === 'int' || x.res === 'fumble' ? 0 : x.y; } const L = Object.entries(m).sort((a, b) => b[1].ok / b[1].n - a[1].ok / a[1].n || b[1].n - a[1].n), k = log.filter((x) => x.ok).length;
+    pbox().innerHTML = `<div class="pr-h"><div><div class="h2">${d.n}</div>${dots()}</div><button type="button" class="btn" data-pm="1">All drills</button></div><p><b>${k} of 10 ${d.def ? 'stops' : 'successful'}.</b> ${d.def ? 'A stop keeps them off schedule.' : 'Success means staying on schedule: 4 yards on 1st and 10.'}</p><table class="rep"><tr><th>${d.def ? 'Coverage' : 'Call'}</th><th>Snaps</th><th>${d.def ? 'Stops' : 'Worked'}</th><th>Yards each</th></tr>${L.map(([q, o]) => `<tr><td>${q}</td><td>${o.n}</td><td>${o.ok}</td><td>${(o.y / o.n).toFixed(1)}</td></tr>`).join('')}</table><p>${d.d}</p><button type="button" class="btn primary pr-go" data-pd="${d.id}">Run it again</button>`;
+  }
+  function pclick(ev) {
+    const b = ev.target.closest('button'); if (!b) return; const s = b.dataset;
+    if (s.px) closeP(); else if (s.pm) menu(); else if (s.pd) startD(s.pd); else if (s.pn) (P.n >= 10 ? done : rep)(); else if (s.pg) snap();
+    else if (s.pcall) { P.oc = formFor(s.pcall); P.hunt = null; draw(); } else if (s.pprot) { P.prot = s.pprot; draw(); } else if (s.ph) { const on = P.hunt === s.ph; P.hunt = on ? null : s.ph; P.mot = on ? 0 : +s.pmot; draw(); }
+    else if (s.pc) { P.dcall.cov = s.pc; if (s.pc === 'c0') P.dcall.pres = 'all'; draw(); } else if (s.pp) { P.dcall.pres = s.pp; if (s.pp !== 'all' && P.dcall.cov === 'c0') P.dcall.cov = 'c1'; draw(); } else if (s.pk) { P.dcall.pkg = s.pk; draw(); }
+  }
+  function init() { const go = $('start'); if (!A || !go || $('pracBtn')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'pracBtn'; b.textContent = 'Practice one idea'; b.onclick = openP; go.after(b); }
+  window.addEventListener('nni:start', () => { document.body.classList.remove('cl-prac'); setTimeout(() => { const b = $('tcBox'); if (b) b.innerHTML = ''; }, 0); });
+  window.addEventListener('nni:after', (ev) => { const d = ev.detail || {}; if (d.g) { let e = d.entry; if (!e) for (let i = d.g.log.length - 1; i >= 0 && !e; i--) if (d.g.log[i].offKey) e = d.g.log[i]; try { coachBox(d.g, e, d.me); } catch (err) { console.error(err); } } });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 30)); else setTimeout(init, 30);
+  return { explain, coachBox, lineHTML, lineClick, open: openP, close: closeP, drills: DR };
+})();
+window.NNITEACH = NNITEACH;
+/*/TEACH*/</script>
 </body>
 </html>
