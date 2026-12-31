@@ -4485,12 +4485,14 @@ const NNIBC = (() => {
     wrap.innerHTML = `<canvas class="bc-cv" aria-label="Broadcast replay of the last play"></canvas><div class="bc-ctl"><button class="btn" data-bc="play">▶️ Replay</button><button class="btn" data-bc="slow">🐢 Slow-mo</button><button class="btn" data-bc="ez">🎥 End zone</button><button class="btn" data-bc="3d">🧊 3D</button><button class="btn" data-bc="board">📋 Chalkboard</button></div>`;
     box.prepend(wrap);
     const cv = wrap.querySelector('canvas');
-    const size = () => { const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(280, Math.min(760, wrap.clientWidth || 360)); cv._dpr = dpr; cv.width = Math.round(w * dpr); cv.height = Math.round(w * 0.56 * dpr); cv.style.width = w + 'px'; cv.style.height = Math.round(w * 0.56) + 'px'; };
+    const size = () => { const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(280, Math.min(760, wrap.clientWidth || 360)); cv._dpr = dpr; cv.width = Math.round(w * dpr); cv.height = Math.round(w * 0.56 * dpr); cv.style.width = w + 'px'; cv.style.height = Math.round(w * 0.56) + 'px'; cv._cw = wrap.clientWidth; };
     size();
-    const st = { cam: null };
+    const st = { cam: null }; let lastT = 0;
+    const fit = () => { if (!wrap.clientWidth || Math.abs(wrap.clientWidth - cv._cw) < 3) return false; size(); st.crowd = null; st.cam = null; return true; };
+    if (window.ResizeObserver) new ResizeObserver(() => { if (cv.isConnected && fit()) draw(cv, g, S, lastT, st); }).observe(wrap);
     const wy = window.NNITEACH ? NNITEACH.explain(g, e) : null; if (wy && wy.p && !S.B.real) { const w0 = S.toW(...at(wy.p.kf, wy.t)); st.mk = S.players.filter((p) => p.side === 'd').map((p) => { const q = S.toW(...at(p.kf, wy.t)); return [Math.hypot(q[0] - w0[0], q[1] - w0[1]), p]; }).sort((a, b) => a[0] - b[0])[0][1]; st.lab = wy.lab; }
     const run = (slow) => { const id = ++RUN, dur = (slow ? 7.5 : 3.6) * 1000, t0 = performance.now(), hold = st.mk ? 1900 : 0; st.cam = null; st.show = 0;
-      const step = (now) => { if (id !== RUN || !cv.isConnected) return; let el = now - t0; const f0 = wy ? wy.t * dur : 0; st.show = 0; if (hold && el >= f0) { if (el < f0 + hold) { el = f0; st.show = 1; } else { el -= hold; st.show = el < f0 + 420 ? 0.5 : 0; } } const t = Math.min(1.02, el / dur); draw(cv, g, S, t, st); if (t < 1.02) requestAnimationFrame(step); };
+      const step = (now) => { if (id !== RUN || !cv.isConnected) return; let el = now - t0; const f0 = wy ? wy.t * dur : 0; st.show = 0; if (hold && el >= f0) { if (el < f0 + hold) { el = f0; st.show = 1; } else { el -= hold; st.show = el < f0 + 420 ? 0.5 : 0; } } const t = lastT = Math.min(1.02, el / dur); draw(cv, g, S, t, st); if (t < 1.02) requestAnimationFrame(step); };
       requestAnimationFrame(step); };
     wrap.addEventListener('click', (ev) => { const b = ev.target.closest('[data-bc]'); if (!b) return; const k = b.dataset.bc;
       if (k === '3d') { if (window.NNILEARN) window.NNILEARN.open(g, e, me); return; }
@@ -8170,5 +8172,32 @@ const NNITEACH = (() => {
 })();
 window.NNITEACH = NNITEACH;
 /*/TEACH*/</script>
+<style>/*IPADCSS*/
+body.cl-game button,body.cl-game .btn,body.cl-game .ps-row,#prac button,#setup button{touch-action:manipulation}
+body.cl-game .ps-tabs{background:#121b30;z-index:6}
+#sbBar{container-type:inline-size}
+@container (max-width:760px){#sbBar .sb-nm{display:none!important}#sbBar .sb-row{grid-template-columns:auto 1fr auto 1fr auto!important}#sbBar .sb-t{padding:0 4px}#sbBar .sb-sc{justify-content:center}}
+@container (max-width:900px){#sbBar .sb-nm small{display:none}}
+@media (min-width:700px) and (max-width:979px){
+  body.cl-game #ffBox{width:min(100%,60vh);margin:0 auto!important}
+}
+@media (min-width:980px){
+  /* the picked play sits inside the call card: Safari clips fixed bars inside scrolling boxes */
+  body.cl-game #callCard .ps-go{position:sticky!important;left:auto!important;right:auto!important;width:auto!important;bottom:-2px!important;margin:8px 0 0;z-index:7}
+  body.cl-game #callCard .ps-go .btn.primary{flex:1 1 auto}
+  body.cl-game.dock-go #callCard{padding-bottom:12px!important}
+  body.cl-game.dock-go #game{padding-bottom:0}
+  body.cl-game.dock-go #clNav{display:grid}
+  body.cl-game #clNav{width:460px}
+  html body.hub-on.cl-game #game>#callCard{max-height:calc(100vh - 84px);max-height:calc(100dvh - 84px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  body.cl-game #callCard .ps-tabs{top:-13px;padding-top:14px}
+  body.cl-game #soundBox{bottom:8px!important;left:8px!important;right:auto!important;max-width:calc(50vw - 246px)!important;box-sizing:border-box;padding:6px 8px!important}
+  body.cl-game #soundBox #songCap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 0 4px!important;font-size:12px}
+  body.cl-game #soundBox #songX{padding:0 4px;line-height:1}
+}
+@media (min-width:980px) and (max-height:820px){
+  body.cl-game #ffBox,body.cl-game #replay .bc-wrap{width:min(100%,68vh);margin-left:auto!important;margin-right:auto!important}
+}
+/*/IPADCSS*/</style>
 </body>
 </html>
