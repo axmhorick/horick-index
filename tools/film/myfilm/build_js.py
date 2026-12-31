@@ -34,8 +34,10 @@ if '/*MATE*/' not in s:
     r("state: () => ({ F,","mate, state: () => ({ bg, F,")
     r("(() => {\n  const $ = (s) =>","(() => {\n/*FL*//*/FL*/\n  const $ = (s) =>")
 fl=open(H+'/fieldlock.js').read();src=fl[fl.index("const FIELDLOCK = (")+len("const FIELDLOCK = ("):fl.rindex(")();")]
+_c=open(H+'/clockread.js').read();ck=_c[_c.index('const CLOCKR = (')+len('const CLOCKR = ('):_c.rindex(')();')]
 def blk(tag,new):
     global s
     a,z='/*%s*/'%tag,'/*/%s*/'%tag;i,j=s.index(a)+len(a),s.index(z);s=s[:i]+new+s[j:]
-blk('MATE','\n'+open(H+'/mate.js').read());blk('FL','\n  const FL_F = '+src+', FIELDLOCK = FL_F(), FIELDLOCK_SRC = FL_F.toString();\n')
+blk('MATE','\n'+open(H+'/mate.js').read())
+blk('FL','\n  const FL_F = '+src+', FIELDLOCK = FL_F(), FIELDLOCK_SRC = FL_F.toString();\n  const CLOCKR_SRC = "(" + ('+ck+').toString() + ")", CLOCKR_W = "'+open(H+'/clock_w.b64').read().strip()+'";\n')
 open(H+'/myfilm.js','w').write(s);print('built',len(s))

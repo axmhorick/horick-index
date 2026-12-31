@@ -8,7 +8,7 @@ import csv, json, os, re, sys, statistics as st, collections
 csv.field_size_limit(10 ** 9)
 U = '/mnt/user-data/uploads/'
 FEEDS = ['play_feed_3.csv', 'play_feed_Week_11.csv', 'play_feed__1_.csv', '1efcc4fb-play_feed_2.csv', '6aacf63a-play_feed_3.csv',
-         '0f91fe36-play_feed_4.csv', '6ce86bff-play_feed_5.csv']
+         '0f91fe36-play_feed_4.csv', '6ce86bff-play_feed_5.csv', '26b12d70-play_feed_6.csv']
 OUT = sys.argv[1]
 os.makedirs(OUT + '/games', exist_ok=True)
 TEAM = {r['code']: r['team'] for r in csv.DictReader(open('/home/claude/val/pff_teams.csv'))}
