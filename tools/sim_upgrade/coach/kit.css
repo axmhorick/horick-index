@@ -23,10 +23,10 @@ body.cl-kit #setup,body.cl-kit .wrap>div:first-child:not(.card),body.cl-kit #dyn
 @page{margin:.5in}
 @media print{
   body.kt-pr{background:#fff!important;padding:0!important}body.kt-pr>*:not(#kitPrint){display:none!important}body.kt-pr::before,body.kt-pr::after{display:none!important}
-  body.kt-pr #kitPrint{display:block;color:#000;font-family:Arial,sans-serif;background:#fff}
+  body.kt-pr #kitPrint{display:block;box-sizing:border-box;width:100%;padding:0 3pt 0 1pt;color:#000;font-family:Arial,sans-serif;background:#fff}
   #kitPrint h1{font-size:20pt;margin:0 0 8pt;color:#000}#kitPrint h2{font-size:12.5pt;margin:0 0 3pt;color:#000;text-transform:none;letter-spacing:0}#kitPrint p{font-size:9.5pt;margin:0 0 4pt;color:#222}
-  .kp-g{display:grid;grid-template-columns:1fr 1fr;gap:10pt}.kp-g section{border:1pt solid #000;padding:7pt;break-inside:avoid}.kp-g ol{margin:0;padding-left:16pt;font-size:11pt;line-height:1.5;color:#000}
-  .kp-c{display:grid;grid-template-columns:1fr 1fr;gap:12pt}.kp-c section{border:1pt solid #000;padding:8pt;break-inside:avoid;height:29vh;overflow:hidden;box-sizing:border-box}.kp-c svg{width:100%;height:auto;max-height:24vh}
+  .kp-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10pt}.kp-g section{border:1pt solid #000;padding:7pt;break-inside:avoid}.kp-g ol{margin:0;padding-left:16pt;font-size:11pt;line-height:1.5;color:#000}
+  .kp-c{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12pt}.kp-c section{border:1pt solid #000;padding:8pt;break-inside:avoid;height:29vh;overflow:hidden;box-sizing:border-box}.kp-c svg{width:100%;height:auto;max-height:24vh}
   #kitPrint svg *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#kitPrint svg>rect{fill:#fff!important}#kitPrint svg [stroke="#f4f1e6"]{stroke:#000!important}#kitPrint svg [fill="#f4f1e6"]{fill:#000!important}#kitPrint svg circle[fill="#24452f"]{fill:#fff!important}#kitPrint svg text[fill="#24452f"]{fill:#fff!important}#kitPrint svg [stroke="#f2c94c"]{stroke:#444!important;stroke-opacity:1}#kitPrint svg [stroke="#7fb2ff"]{stroke:#666!important}#kitPrint svg [fill="#ffd24a"]{fill:#ddd!important}
 }
 /*/COACHKITCSS*/</style>
