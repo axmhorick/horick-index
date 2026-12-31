@@ -12,3 +12,7 @@ build_film.py now also writes personnel (pe), formation group (fg), screen (scr)
 
 ## 🎯 Live scout (Dec 22)
 Fifth room. Tap personnel, formation (2x2, trips, bunch, empty, 2x1, heavy), QB alignment, down, distance and field zone; the panel shows the team's tendencies from that look (offense: play type, run concepts and direction, targeted routes, time to throw; defense: coverage, blitz, rushers, rotation, box). If the exact look has fewer than 8 snaps it drops field zone, then QB alignment, formation and distance, and says which. ▶ plays the matching snaps.
+
+## My film (Dec 31)
+Button under the room tabs (or `film.html#myfilm`). The user's own cutups, stored in IndexedDB `nniMyFilm` on that device, never uploaded. Splits a cutup at hard cuts in the background, timed drawings that stop the tape, follow a player, Hudl CSV play info, markup files in and out.
+Source: `myfilm/myfilm.js` + `myfilm.css`; `python3 patch_myfilm.py <decrypted page>` (re-runnable) goes last. Then encrypt as above.
