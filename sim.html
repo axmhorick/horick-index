@@ -2564,6 +2564,51 @@ const SimAdv = (() => {
   }
   function runRating(C, dc) { return ((C.front || {})[dc.front] || 0) + ((C.pres || {})[dc.pres] || 0) + ((C.cov || {})[dc.cov] || 0) + ((C.pkg || {})[dc.pkg] || 0); }
   function passRating(cid, cov) { return CON[cid].mat[cov] + K.off; }
+  /*COACHENG*/
+  // ---------- which Quarters? the rules inside each coverage, and what each defender is told ----------
+  const RULES = {
+    c4: { mod: { n: 'Match (MOD)', m: 1, d: 'Corners play their man if he goes deep. Safeties read number 2: carry him if he goes vertical, help on number 1 if he does not.', adj: { go: -0.05, seam: -0.1, corner: -0.04, flat: 0.07, stick: 0.03, post: 0.05 } },
+      palms: { n: 'Palms (2-read)', m: 1, d: 'Corner and safety read number 2. If he runs to the flat, the corner jumps him and the safety takes number 1 over the top.', adj: { flat: -0.14, bubble: -0.1, go: 0.05, wheel: 0.06, curl: 0.04, seam: -0.03 } },
+      solo: { n: 'Solo (vs trips)', m: 1, d: 'Against three receivers, the backside safety helps on number 3 vertical. The backside corner is alone.', adj: { seam: -0.12, cross: -0.05, slant: 0.05, dig: 0.05, post: 0.05 } }, spot: { n: 'Spot drop', d: 'Everyone drops to a spot and breaks on the ball.', adj: { go: 0, seam: 0.05, hitch: 0.04, curl: 0.05, drag: -0.04 } } },
+    c3: { sky: { n: 'Sky', d: 'The strong safety rolls down to the flat. Corners and the free safety take the deep thirds.', adj: { flat: -0.06, seam: 0.03 } }, buzz: { n: 'Buzz', d: 'The strong safety drops inside to the hook. The outside linebacker takes the flat.', adj: { dig: -0.08, cross: -0.07, slant: -0.05, flat: 0.08, sail: 0.03 } },
+      match: { n: 'Match (Rip/Liz)', m: 1, d: 'Flat defenders carry number 2 vertical up the seam. Corners lock number 1 on anything deep.', adj: { seam: -0.13, go: -0.04, flat: 0.08, drag: 0.04, wheel: -0.05 } }, cloud: { n: 'Cloud', d: 'The strong corner stays down in the flat and the safety takes his deep third.', adj: { flat: -0.12, hitch: -0.06, bubble: -0.08, corner: 0.08, sail: 0.05 } } },
+    c2: { tampa: { n: 'Tampa 2', d: 'Two deep safeties, and the middle linebacker runs down the pipe between them.', adj: { seam: -0.1, post: -0.08, dig: 0.05, cross: 0.05, stick: 0.05 } }, spot: { n: 'Spot drop', d: 'Corners jam and sit in the flat. Five underneath, two deep halves.', adj: { corner: 0.05, seam: 0.04, flat: -0.04 } }, sink: { n: 'Corners sink', d: 'Corners get depth under a deep route when nobody threatens the flat.', adj: { corner: -0.12, sail: -0.07, flat: 0.12, hitch: 0.05 } } },
+    c6: { base: { n: 'Quarters strong, Cover 2 weak', m: 1, d: 'The strong side plays Quarters. The weak side plays Cover 2 with the corner in the flat.', adj: {} } },
+    c1: { rat: { n: 'Low hole', d: 'A linebacker with no man sits in the low middle and cuts crossers.', adj: { drag: -0.1, slant: -0.06, dig: 0.03, corner: 0.03 } }, free: { n: 'Extra rusher', d: 'No low help. The spare defender adds to the rush.', adj: { drag: 0.07, slant: 0.05, cross: 0.05 }, pr: 1.12 }, funnel: { n: 'Funnel to the safety', d: 'Corners play outside and force everything in to the free safety.', adj: { go: -0.05, corner: -0.06, post: -0.03, dig: 0.06, slant: 0.06 } } },
+    c0: { bail: { n: 'Off, catch technique', d: 'No help, so corners play off and break on the quick throw.', adj: { go: -0.06, slant: -0.03, hitch: 0.08 } }, press: { n: 'Press with inside help', d: 'Corners press and take away the slant. The ball has to go outside and deep.', adj: { slant: -0.1, hitch: -0.05, go: 0.06, corner: 0.04 } } },
+    c2m: { trail: { n: 'Trail', d: 'Man defenders play underneath and trail, because the two safeties have the deep ball.', adj: { drag: 0.03, go: -0.02 } } },
+  };
+  const ruleDef = (dc, form) => (dc.cov === 'c4' && ['trips', 'bunch', 'trey', 'empty'].includes(form) ? 'solo' : Object.keys(RULES[dc.cov] || { x: 1 })[0]);
+  function ruleOf(g, dc, oc) { const L = RULES[dc.cov] || {}; if (dc.cov === 'c0') dc.rule = dc.tag === 'press' ? 'press' : 'bail'; if (!L[dc.rule]) dc.rule = g && g.rng() < 0.45 ? Object.keys(L)[Math.floor(g.rng() * Object.keys(L).length)] : ruleDef(dc, oc && oc.form); if (dc.rule === 'solo' && oc && !['trips', 'bunch', 'trey', 'empty'].includes(oc.form)) dc.rule = 'mod'; return L[dc.rule] || { n: '', d: '', adj: {} }; }
+  const rulePlain = (dc) => (RULES[dc.cov] || {})[dc.rule] || null;
+
+  // ---------- where the ball is spotted: hash, field and boundary ----------
+  const HASH = 6.67; // college hashes are 40 feet apart
+  function ballX(g) { // yards from the middle of the field, plus = the offense's right
+    const h = g.hs; if (!h || g.pat || g.ko) return 0; if (h.side !== g.poss) { h.v = -h.v; h.side = g.poss; } return h.v;
+  }
+  function newSpot(g, side, x) { g.hs = { side, v: Math.round(clamp(x, -HASH, HASH) * 100) / 100 }; }
+  const hashName = (x) => (x > 3.2 ? 'right hash' : x < -3.2 ? 'left hash' : 'middle of the field');
+  function strength(g, oc) { if (!oc.str) { const x = ballX(g); oc.str = Math.abs(x) < 1 ? (g.rng() < 0.62 ? 'R' : 'L') : (g.rng() < 0.78) === (x < 0) ? 'R' : 'L'; } return oc.str; }
+  function roomFor(g, oc) { const x = ballX(g); return 26.65 - (strength(g, oc) === 'L' ? -1 : 1) * x; } // yards from the ball to the sideline on the strong side
+
+  // ---------- coaching points: feet, eyes and leverage ----------
+  const CP = {
+    slant: ['QB: one step and throw. Lead him inside, chest high.', 'Receiver: three hard steps, stick the outside foot, stay flat.', 'Defender: play inside and square. Make him go over the top of you.'], flat: ['QB: eyes on the flat defender. If he widens, come back inside.', 'Receiver: gain ground to the sideline and never drift past five yards.', 'Defender: break on the throwing shoulder and tackle the near hip.'],
+    stick: ['QB: read the linebacker over the inside receiver. Throw away from his leverage.', 'Receiver: push to six, plant, and turn away from the closest man.', 'Defender: do not chase the flat until the stick is covered.'], hitch: ['QB: ball is out as his back foot lands.', 'Receiver: sell the go route with your eyes, then snap down in three steps.', 'Defender: stay in your backpedal until his hips sink, then drive.'],
+    curl: ['QB: five steps and a hitch. Throw it before he turns.', 'Receiver: push to twelve and work back to the ball.', 'Flat defender: get to ten yards under the curl first, then rally to the flat.'], drag: ['QB: let him clear the first linebacker, then hit him on the run.', 'Receiver: come off the ball low, under the linebackers, and settle against zone.', 'Defender: pass him off and look for the next crosser.'],
+    dig: ['QB: hold the safety with your eyes on the vertical first.', 'Receiver: lean on the corner, break flat, and do not drift upfield.', 'Safety: read the vertical release, and be ready to drive on the in-cut.'], cross: ['QB: do not rush it. He comes open in the second window.', 'Receiver: cross the face of the near linebacker and get to eighteen.', 'Linebacker: find the crosser with your eyes and wall him off.'],
+    sail: ['QB: high to low. Sail first, flat second.', 'Receiver: stem inside to twelve, then break to the sideline.', 'Flat defender: get depth until the quarterback looks at the flat.'], corner: ['QB: put air under it, to the pylon side.', 'Receiver: nod inside at ten to turn the safety, then break out.', 'Corner: sink under it if nobody is in the flat.'],
+    seam: ['QB: throw it off the back shoulder of the linebacker, before the safety.', 'Receiver: stay on the hash. Drifting outside helps the corner.', 'Safety: midpoint the two verticals and lean to the quarterback’s eyes.'], post: ['QB: move the safety with your eyes, then let it go early.', 'Receiver: get even with the corner before you break inside.', 'Safety: stay deeper than the deepest route. No false steps up.'],
+    wheel: ['QB: wait for him to turn upfield. Throw it over the outside shoulder.', 'Receiver: sell the flat, then turn it up tight to the numbers.', 'Defender: when a back or slot goes flat, expect the wheel.'], go: ['QB: pick one side of the safety and drop it in, away from him.', 'Receiver: win the release and leave four yards to the sideline.', 'Corner: stay on top and squeeze him to the sideline.'],
+    swing: ['QB: when the picture is bad, get it to the back and live for second down.', 'Back: check for the blitz first, then get out in his vision.', 'Linebacker: come up under control. Do not overrun it.'], bubble: ['QB: catch it and throw it, out in front so he runs through it.', 'Blockers: take the most dangerous man first, and stay on him.', 'Defender: beat the block to the outside and turn it back in.'],
+    iz: ['Back: aim at the inside leg of the guard, read the first down lineman past center.', 'Line: step together. Move the lineman first, then climb.', 'Linebackers: be slow with your feet and fast to the gap.'], oz: ['Back: aim a yard outside the tight end. One cut, then go.', 'Line: reach the outside shoulder and run.', 'Edge: keep the outside arm free and turn it back.'],
+    gap: ['Back: be patient. Follow the puller’s inside hip.', 'Pullers: stay tight to the line. First man kicks out, second man turns up.', 'Linebackers: read the guards. When one pulls, go with him.'], man: ['Back: press the hole, make the linebacker commit, then cut off him.', 'Line: double teams move the lineman into the linebacker’s lap.', 'Tackles: do not get turned. Drop a knee to hold the double.'],
+    draw: ['Back: two counts, then hit it. The rushers have to go past you.', 'Line: show pass, invite them upfield, then climb.', 'Linebackers: check for the draw before you drop.'], option: ['QB: read the end. If he turns his shoulders in, keep it.', 'Back: run full speed whether you get it or not.', 'End: stay square and make him wait.'],
+    prot: ['Line: set to the side you were told. Pass off the twist, do not chase it.', 'Back: eyes from inside to out. Take the most dangerous man.', 'QB: know who is not blocked before the snap. That is your hot throw.'],
+  };
+  const cpKey = (cid) => ({ iz: 'iz', split_zone: 'iz', duo: 'man', iso: 'man', oz: 'oz', toss: 'oz', jet: 'oz', pin_pull: 'gap', power: 'gap', counter: 'gap', gt_counter: 'gap', trap: 'gap', qbpower: 'gap', draw: 'draw', qb_draw: 'draw', option: 'option', sneak: 'man' })[cid] || 'iz';
+  /*/COACHENG*/
   /*TEACHENG*/
   // ---------- why plays work: reads, protection, matchups and set-ups (Dec 30) ----------
   // Every pass play is a list of reads. Each read is open or covered for a stated reason, pressure can cut the list
@@ -2614,7 +2659,7 @@ const SimAdv = (() => {
   const MISM = { WR: { LB: 9, LB2: 9, NB: 1, S2: 4 }, TE: { CB1: -5, CB2: -4, S2: 0, LB2: 2 }, RB: { LB: 3, LB2: 3 } };
   function edgeOf(g, role, d) { const o = g.poss, f = other(o); return (E.prt(g, o, role) - E.unitAvg(g, o, true)) - (E.prt(g, f, d) - E.unitAvg(g, f, false)) + ((MISM[role.slice(0, 2)] || {})[d] || 0); }
   const idsOf = (form) => FORM_IDS[form] || 'XHYZR';
-  function progOf(cid, form) { const P = PROG[BASEC[cid] || cid]; if (!P) return null; const ids = idsOf(form); return P.filter(([r]) => ids.includes(RID[r])); }
+  function progOf(cid, form) { if (typeof SimReplay !== 'undefined' && SimReplay.prog) return SimReplay.prog(cid, form); const P = PROG[BASEC[cid] || cid]; if (!P) return null; const ids = idsOf(form); return P.filter(([r]) => ids.includes(RID[r])); }
   function matchups(g, oc, dc) { // the ways to get a receiver on someone he can beat, best first
     const P = progOf(oc.concept, oc.form); if (!P) return []; const L = [], seen = {};
     for (const [role, rt] of P) { if (role === 'RB' || seen[role]) continue; seen[role] = 1;
@@ -2641,6 +2686,7 @@ const SimAdv = (() => {
     const fr = (C.front || {})[dc.front] || 0, pr = (C.pres || {})[dc.pres] || 0, cv = (C.cov || {})[dc.cov] || 0; if (fr) fx.push([0.12 * fr, 'front']); if (pr) fx.push([0.12 * pr, 'pres']); if (cv) fx.push([0.1 * cv, 'cov']);
     if ((dc.game || 'none') !== 'none' && A.notes && A.notes.length) { const t = A.notes[0]; fx.push([/crease|cutback|past the draw/.test(t) ? 0.16 : -0.18, 'game']); }
     if (dc.pres === 'all' || dc.pres === 'fire') { const into = g.rng() < 0.5; if (into) { A.ym *= 0.86; A.stuff = 1.25; fx.push([-0.15, 'blitz']); } else { A.ym *= 1.13; A.bigm *= 1.15; fx.push([0.14, 'blitz']); } }
+    if (['oz', 'toss', 'pin_pull', 'jet', 'option'].includes(cid)) { const rm = roomFor(g, oc) - 26.65; if (Math.abs(rm) > 2) { A.ym *= 1 + rm * 0.009; fx.push([rm * 0.013, 'room']); } } ruleOf(g, dc, oc);
     seqFx(g, side, cid, A, W, false); return W;
   }
   function seqFx(g, side, cid, A, W, pass) {
@@ -2655,23 +2701,25 @@ const SimAdv = (() => {
     // pressure first
     const fr = E.frontEdge ? Math.exp(0.02 * E.frontEdge(g, ds)) : 1, pm = protMult(prot, dc); let pp = 0.355 * Math.pow(A.sackm, 0.55) * pm * fr * (third ? 1.25 : 1) * (g.down === 1 ? 0.92 : 1); if (rpo) pp *= 0.35; if (screen) pp *= 0.45;
     if (W.seq && W.seq.id === 'rush') pp *= 0.8;
-    pp = clamp(pp, 0.02, 0.8); const press = W.press = r() < pp; W.pp = +pp.toFixed(2); W.hot = dc.pres !== 'none' ? (pm < 1 ? 1 : pm > 1 ? -1 : 0) : 0;
+    pp = clamp(pp, 0.02, 0.8); let press = W.press = r() < pp; W.pp = +pp.toFixed(2); W.hot = dc.pres !== 'none' ? (pm < 1 ? 1 : pm > 1 ? -1 : 0) : 0;
     A.sk = press ? 0.2 * (quick ? 0.55 : screen ? 0.3 : C.fam === 'deep' ? 1.25 : 1.1) * (pm > 1.2 && dc.pres !== 'none' ? 1.2 : 1) : 0.006;
     if (press && dc.pres !== 'none' && pm >= 1) A.sackBy = [[src === 'L' ? 'LB2' : 'LB', 0.55], [src === 'L' ? 'EDGE2' : 'EDGE', 0.3], ['DT', 0.15]];
     const cadd0 = 0.02 * rating, tag = dc.tag || 'none';
     if (screen) { A.pcAdd = cadd0 + (press ? -0.08 : 0.06); A.scr = 0.01; A.ta = 0.02; W.read = 0; if (A.bust) A.bigm *= 1.2; return W; }
     // the reads
-    let P = rpo ? (progOf('rpo', oc.form) || []) : progOf(cid, oc.form) || []; if (oc.hunt) { const i = P.findIndex(([q]) => q === oc.hunt); if (i > 0) P = [P[i]].concat(P.filter((x, j) => j !== i)); }
+    let P = progOf(rpo ? oc.concept : cid, oc.form) || []; const RU = ruleOf(g, dc, oc), room = roomFor(g, oc); W.rule = dc.rule; if (RU.pr && press === false && r() < (RU.pr - 1)) W.press = true; if (oc.hunt) { const i = P.findIndex(([q]) => q === oc.hunt); if (i > 0) P = [P[i]].concat(P.filter((x, j) => j !== i)); }
     const help = tag === 'bracket' ? (oc.hunt || 'WR1') : null, hunted = oc.hunt && huntN(g, side, oc.hunt) >= 3 && help !== oc.hunt; if (help) W.help = help; if (hunted) W.helpAdj = oc.hunt;
     const rbOut = !P.some(([q]) => q === 'RB') && !FORMS[oc.form].empty && C.fam !== 'pa' && prot !== 'max' && !(prot === 'std' && (dc.pres === 'fire' || dc.pres === 'all'));
-    P = P.slice(0, 4); if (prot === 'max') P = P.filter(([q]) => q !== 'RB').slice(0, 2); if (rbOut) P = P.slice(0, 3).concat([['RB', 'swing']]);
+    P = P.slice(0, 4); if (prot === 'max') P = P.filter(([q]) => q !== 'RB').slice(0, 2); if (rbOut) P = P.slice(0, 3).concat([['RB', 'swing', 'checkdown']]);
     const R = [];
-    P.forEach(([role, rt], i) => {
+    press = W.press; const strongId = SimReplay.slots ? SimReplay.slots(oc.form).S : [];
+    P.forEach(([role, rt, nm], i) => {
       const ins = oc.hunt === role && oc.mot, d = coverMan(dc, role, ins), ed = clamp(edgeOf(g, role, d), -14, 16); let p = OPEN[rt][dc.cov] + 0.055 * (i < 2 ? rating - K.off - 0.3 : 0) + (man ? 0.014 : 0.005) * ed;
       if (FORMS[oc.form].bunch && man && ['drag', 'slant', 'flat', 'cross'].includes(rt)) p += 0.08; if (W.seq && i < 2) p += 0.22 * W.seq.lv; if (W.jump && i < 2) p -= 0.14 * W.jump.lv;
       if (oc.hunt === role) p += man ? 0.12 : 0.03; if (prot === 'max') p -= dc.pres === 'none' ? 0.12 : 0.03; if (help) p += help === role ? -0.3 : 0.05; if (hunted) p += role === oc.hunt ? -0.2 : 0.06;
       if (tag === 'press' && ['slant', 'stick', 'hitch'].includes(rt)) p -= 0.08; if (tag === 'press' && rt === 'go') p += 0.08; if (tag === 'robber' && ['dig', 'cross', 'drag'].includes(rt)) p -= 0.15; if (dc.disg && i === 0) p -= 0.05; if (A.bust && i === 0) p += 0.35;
-      R.push({ role, rt, d, ed: Math.round(ed), p: clamp(p, 0.06, 0.93) });
+      p += (RU.adj || {})[rt] || 0; if (['flat', 'corner', 'sail', 'wheel', 'bubble', 'go', 'curl'].includes(rt)) { const rm = strongId.includes(RID[role]) || role === 'RB' ? room : 53.3 - room; p += clamp((rm - 26.65) * 0.009, -0.06, 0.05); }
+      R.push({ role, rt, nm, d, ed: Math.round(ed), p: clamp(p, 0.06, 0.93) });
     });
     if (prot === 'free') R.forEach((x) => { x.p = Math.min(0.93, x.p + 0.05); });
     const lim = !press ? R.length : quick ? (r() < 0.55 ? 1 : 2) : r() < 0.4 ? 1 : r() < 0.7 ? 2 : 3; let pick = -1;
@@ -2683,7 +2731,7 @@ const SimAdv = (() => {
       if (back >= 0 && q < 0.45) { pick = back; end = 'dump'; } else if (q < 0.7) { end = 'away'; A.ta = 1; pick = 0; } else { end = 'force'; pick = Math.max(0, Math.min(lim, R.length) - 1); }
       A.sk *= 1.2;
     } else if (tag === 'spy') A.scr *= 0.4;
-    const T = R[pick] || { role: 'WR1', rt: 'slant' }; W.read = pick + 1; W.end = end; W.reads = R.map((x) => ({ r: x.role, rt: x.rt, d: x.d, e: x.ed, s: x.s || '' }));
+    const T = R[pick] || { role: 'WR1', rt: 'slant' }; W.read = pick + 1; W.end = end; W.reads = R.map((x) => ({ r: x.role, rt: x.rt, n: x.nm, d: x.d, e: x.ed, s: x.s || '' }));
     A.rt = RTV[T.rt]; A.role = T.role; A.drole = T.d; A.deepT = throwKey(T.rt) === 'd';
     A.pcAdd = cadd0 * 0.6 + (end === 'open' ? 0.055 : end === 'dump' ? 0.04 : -0.24) + (press ? -0.15 : 0) - 0.045 + (tg <= 20 ? -0.09 : 0) + (man ? -0.12 : 0.012) + (g.down >= 3 && g.togo > 2 ? -0.04 : 0) + (dc.pres === 'all' ? 0.03 : 0) ;
     A.intm = clamp(A.intm * (end === 'force' ? 2.6 : end === 'dump' ? 0.35 : 0.72) * (press ? 1.3 : 1), 0.2, 3.5); if (man) A.ym *= 1.07; if (W.seq) A.bigm *= 1 + 0.5 * W.seq.lv;
@@ -2831,14 +2879,17 @@ const SimAdv = (() => {
       const q = g.rng(), lk = look(g, dc); oc = Object.assign({}, oc); if (lk.tell && dc.src && q < 0.45) oc.prot = dc.src === 'L' ? 'left' : 'right'; else if (q < 0.55 && CON[oc.concept].fam === 'deep') oc.prot = 'max'; else if (q > 0.78 && !FORMS[oc.form].empty) oc.prot = 'free';
       if (g.rng() < 0.3) { const mm = matchups(g, oc, dc)[0]; if (mm && mm.edge >= 5) { oc.hunt = mm.role; oc.mot = mm.mot; } }
     }
-    const side = g.poss, R = resolve(g, oc, dc);
+    strength(g, oc); const side = g.poss, bx = ballX(g), drv0 = g.drive, R = resolve(g, oc, dc);
     { const dh = disgHist(g, other(side)); dh.push(!!dc.disg); if (dh.length > 8) dh.shift(); }
     autoTempo(g, side);
     const CARRY = { qbpower: [['QB', 1]], qb_draw: [['QB', 1]], option: [['QB', 0.45], ['RB', 0.55]], jet: [['SLOT', 0.6], ['WR2', 0.4]],
-      bubble: [['SLOT', 0.55], ['WR2', 0.3], ['WR1', 0.15]], jailbreak: [['WR1', 0.5], ['SLOT', 0.3], ['WR2', 0.2]], te_screen: [['TE', 1]] };
+      te_screen: [['TE', 1]] }; for (const k of ['bubble', 'jailbreak', 'te_screen']) if (oc.concept === k) { const q = (progOf(k, oc.form) || [])[0]; if (q) CARRY[k] = [[q[0], 1]]; }
     g._advRoles = R.rpo ? (R.rpo.thr ? [['SLOT', 0.5], ['WR2', 0.3], ['WR1', 0.2]] : null) : (CARRY[oc.concept] || null);
     if (!g._advRoles && dc.tag === 'bracket' && E.OFF_ROLES[R.key] && E.OFF_PLAYS[R.key].kind !== 'run') g._advRoles = E.OFF_ROLES[R.key].map(([k, w]) => [k, k === 'WR1' ? w * 0.35 : w]);
     g._adv = R.A; g._advCall = { oc, dc }; let e; try { e = E.snap(g, R.key, 'base'); } finally { g._advCall = null; } g._adv = null; g._advRoles = null;
+    if (e && e.type !== 'penalty') { e.bx = bx; // where the next snap is spotted: between the hashes, where this one ended
+      let x = bx; if (e.res !== 'inc') { x = bx * 0.4 + (g.rng() - 0.5) * 30; if (g.human && typeof SimReplay !== 'undefined') try { e.adv = { oc, dc, why: R.why, rpo: R.rpo }; const B = (SimReplay.build0 || SimReplay.build)(e); x = bx + B.finalSpot[1]; } catch (err) {} }
+      if (g.drive !== drv0) { const q = g.rng(); x = q < 0.4 ? 0 : q < 0.7 ? HASH : -HASH; } newSpot(g, g.poss, g.poss === side || g.drive !== drv0 ? x : -x); }
     const H = recent(g, side); H.push(oc.concept); if (H.length > 12) H.shift();
     if (R.why && R.why.kind === 'pass') { const HH = (g.huntH = g.huntH || { home: [], away: [] })[side]; HH.push(oc.hunt || ''); if (HH.length > 10) HH.shift(); }
     if (e && e.type !== 'penalty') { const SQ = seqHist(g, side), pd = primed(g, side, oc.concept); if (pd && pd.lv >= 0.25) SQ.push({ p: pd.id }); SQ.push({ c: oc.concept, ok: (e.yards || 0) >= Math.min(4, e.togo || 4) && !['int', 'fumble'].includes(e.res) ? 1 : 0 }); while (SQ.length > 16) SQ.shift(); }
@@ -2961,7 +3012,7 @@ const SimAdv = (() => {
     if (a.notes && a.notes.length) t += a.notes.join(' ') + ' ';
     return t + (ok ? '✅' : '❌');
   }
-  return { setups, matchups, progOf, coverMan, PROT, RTN, ISMAN, SETUP, primed, srcOf, DGAME, DTAG, PERS, FORMS, CON, COV, PKG, FRONT, PRES, FAMS, BUCKET, K, setTend: (t) => { TEND = t; }, hasTend: () => !!TEND, bucket, sitLabel, formsFor, conceptsFor, allowed, profile, dprofile, look, resolve, aiOff, aiDef, setup, play, kneel, spike, simDrive, simToEnd, callSheet, scout, film, labelOff, labelDef, boxOf, weightOf };
+  return { RULES, ruleOf, ruleDef, rulePlain, ballX, hashName, strength, roomFor, CP, cpKey, newSpot, CONS: CON, FAMSX: FAMS, setups, matchups, progOf, coverMan, PROT, RTN, ISMAN, SETUP, primed, srcOf, DGAME, DTAG, PERS, FORMS, CON, COV, PKG, FRONT, PRES, FAMS, BUCKET, K, setTend: (t) => { TEND = t; }, hasTend: () => !!TEND, bucket, sitLabel, formsFor, conceptsFor, allowed, profile, dprofile, look, resolve, aiOff, aiDef, setup, play, kneel, spike, simDrive, simToEnd, callSheet, scout, film, labelOff, labelDef, boxOf, weightOf };
 })();
 
 /*/ADV*/</script>
@@ -3013,10 +3064,116 @@ const SimReplay = (() => {
   const BASIC_DEF = { base: ['nickel', 'over', 'c3', 'none'], run_stop: ['base', 'bear', 'c1', 'none'], blitz: ['nickel', 'over', 'c1', 'all'], cover2: ['nickel', 'over', 'c2', 'none'], prevent: ['dime', 'odd', 'c4', 'none'] };
   const FAM = { screen_rb: 'q', bubble: 'q', slant: 'q', stick: 'q', mesh: 'q', rpo: 'q', smash: 'm', flood: 'm', curlflat: 'm', dagger: 'm', ycross: 'm', fourverts: 'd', postwheel: 'd', shot: 'd', pa_boot: 'd', pa_shot: 'd' };
 
+  /*COACHRP*/
+  // ---------- every concept's own routes, set by where a receiver lines up ----------
+  // Receivers are numbered from the sideline in, the way coaches do it: S1 S2 S3 on the strong side, W1 W2 on the weak side.
+  Object.assign(RT, {
+    sit: [[0, 5], [-0.6, 5]], midsit: [[-1, 4], [-5, 7]], snagr: [[-1, 2], [-6, 6], [-5.4, 5.6]], in5: [[0, 5], [-16, 6]], over: [[0, 8], [-9, 16], [-26, 21]], sluggo: [[0, 2], [-3, 5], [-2, 8], [0, 26]],
+    comeback: [[0, 15], [2.5, 12.5]], whip: [[-3, 4], [-3.4, 4.4], [5, 5]], arrow: [[4, 1.5], [9, 3]], tunnel: [[1, 1], [-5, -1.5], [-9, -0.5]], tescreen: [[0.6, 0.3], [3, -1.6], [6, -1.2]], seamx: [[0, 10], [-9, 20], [-10, 27]],
+    slide: [[-3, -1], [-12, 0.5], [-18, 3]], glance: [[0, 6], [-6, 14]], fade: [[1.5, 8], [2.5, 28]], out10: [[0, 10], [6, 10]], postcorner: [[0, 9], [-2.5, 13], [5, 22]], stickr: [[0, 6], [-1.5, 6]], angle: [[4, 1], [4.5, 3], [-4, 8]], outup: [[0, 6], [3, 6], [4, 26]], lead: [[2, 1]],
+  });
+  // for each concept: routes by receiver number (strong side by how many are there), and the order the QB looks
+  const CX = {
+    slant: { s: ['slant', 'arrow', 'sit'], w: ['slant', 'arrow'], reads: ['S1', 'S2', 'W1'] },
+    stick: { s2: ['fade', 'stickr'], s3: ['fade', 'arrow', 'stickr'], w: ['slant', 'sit'], r2: 'arrow', reads: ['SI', 'FL', 'W1'] },
+    spacing: { s2: ['hitch', 'sit'], s3: ['hitch', 'sit', 'arrow'], w: ['slant', 'sit'], r2: 'arrow', reads: ['S2', 'S1', 'FL'] },
+    snag: { s2: ['snagr', 'corner'], s3: ['snagr', 'corner', 'arrow'], w: ['dig', 'hitch'], r2: 'arrow', reads: ['S2', 'S1', 'FL'] },
+    mesh: { s2: ['corner', 'drag'], s3: ['corner', 'sit', 'drag'], w1: ['drag'], w2: ['post', 'drag'], r: 'swing', reads: ['SI', 'WI', 'S1', 'R'] },
+    shallow: { s2: ['go', 'drag'], s3: ['go', 'hitch', 'drag'], w1: ['dig'], w2: ['post', 'dig'], r: 'swing', reads: ['SI', 'WI', 'R'] },
+    drive: { s2: ['drag', 'dig'], s3: ['drag', 'dig', 'sit'], w: ['curl', 'sit'], r: 'swing', reads: ['S1', 'S2', 'W1'] },
+    levels: { s2: ['in5', 'dig'], s3: ['in5', 'in5', 'dig'], w1: ['post'], w2: ['post', 'hitch'], r: 'swing', reads: ['S1', 'SI', 'W1'] },
+    smash: { s2: ['hitch', 'corner'], s3: ['hitch', 'corner', 'seam'], w1: ['dig'], w2: ['hitch', 'corner'], reads: ['S2', 'S1', 'W1'] },
+    flood: { s2: ['go', 'sail'], s3: ['go', 'sail', 'arrow'], w1: ['dig'], w2: ['post', 'drag'], r2: 'arrow', reads: ['S2', 'FL', 'S1'] },
+    curlflat: { s2: ['curl', 'arrow'], s3: ['curl', 'arrow', 'midsit'], w: ['curl', 'arrow'], reads: ['S1', 'S2', 'W1'] },
+    hank: { s2: ['curl', 'midsit'], s3: ['curl', 'arrow', 'midsit'], w: ['curl', 'arrow'], r2: 'arrow', reads: ['SI', 'S1', 'FL'] },
+    dagger: { s2: ['dig', 'seam'], s3: ['dig', 'seam', 'drag'], w1: ['curl'], w2: ['go', 'drag'], r: 'swing', reads: ['S2', 'S1', 'DR'] },
+    ycross: { s2: ['go', 'cross'], s3: ['go', 'hitch', 'cross'], w1: ['post'], w2: ['post', 'hitch'], r: 'arrow', reads: ['SI', 'W1', 'R'] },
+    fourverts: { s2: ['go', 'seam'], s3: ['go', 'seam', 'seamx'], w1: ['go'], w2: ['go', 'seam'], reads: ['SI', 'S2', 'W1', 'S1'] },
+    postwheel: { s2: ['post', 'wheel'], s3: ['post', 'wheel', 'drag'], w1: ['dig'], w2: ['dig', 'sit'], reads: ['S1', 'S2', 'W1'] },
+    cornerpost: { s2: ['post', 'corner'], s3: ['post', 'corner', 'drag'], w1: ['dig'], w2: ['dig', 'sit'], reads: ['S2', 'S1', 'W1'] },
+    mills: { s2: ['post', 'dig'], s3: ['post', 'dig', 'arrow'], w1: ['curl'], w2: ['go', 'drag'], reads: ['S1', 'S2', 'W1'] },
+    sluggo: { s2: ['sluggo', 'arrow'], s3: ['sluggo', 'arrow', 'sit'], w: ['slant', 'arrow'], reads: ['S1', 'W1', 'S2'] },
+    shot: { s2: ['post', 'protect'], s3: ['post', 'protect', 'protect'], w1: ['go'], w2: ['go', 'protect'], reads: ['S1', 'W1'] },
+    pa_boot: { s2: ['comeback', 'arrow'], s3: ['comeback', 'sail', 'arrow'], w1: ['cross'], w2: ['post', 'cross'], r: 'fake', reads: ['SI', 'WI', 'S1'] },
+    pa_naked: { s2: ['go', 'sail'], s3: ['go', 'sail', 'arrow'], w1: ['cross'], w2: ['post', 'slide'], r: 'fake', reads: ['S2', 'WI', 'S1'] },
+    pa_shot: { s2: ['dig', 'protect'], s3: ['dig', 'drag', 'protect'], w1: ['post'], w2: ['post', 'protect'], r: 'fake', reads: ['W1', 'S1', 'DR'] },
+    pa_yankee: { s2: ['over', 'protect'], s3: ['over', 'protect', 'protect'], w1: ['post'], w2: ['post', 'protect'], r: 'fake', reads: ['S1', 'W1'] },
+    flea: { s2: ['go', 'cross'], s3: ['go', 'cross', 'protect'], w1: ['post'], w2: ['post', 'protect'], r: 'fake', reads: ['W1', 'S1', 'S2'] },
+    rpo: { s2: ['block', 'bubble'], s3: ['block', 'bubble', 'block'], w1: ['glance'], w2: ['slant', 'block'], r: 'fake', reads: ['S2', 'W1'] },
+    rpo_glance: { s2: ['block', 'bubble'], s3: ['block', 'bubble', 'block'], w1: ['glance'], w2: ['glance', 'block'], r: 'fake', reads: ['W1', 'S2'] },
+    rpo_stick: { s2: ['fade', 'stickr'], s3: ['fade', 'arrow', 'stickr'], w: ['hitch', 'block'], r: 'fake', reads: ['SI', 'W1'] },
+    screen_rb: { s2: ['go', 'block'], s3: ['go', 'go', 'block'], w: ['go', 'dig'], r: 'rbscreen', reads: ['R'] },
+    bubble: { s2: ['block', 'bubble'], s3: ['block', 'bubble', 'block'], w: ['hitch', 'sit'], reads: ['S2'] },
+    jailbreak: { s2: ['tunnel', 'block'], s3: ['tunnel', 'block', 'block'], w: ['go', 'dig'], reads: ['S1'] },
+    te_screen: { s2: ['go', 'tescreen'], s3: ['go', 'go', 'tescreen'], w: ['go', 'dig'], r: 'fake', reads: ['SI'] },
+  };
+  // the route family each one behaves like when the engine decides if it came open
+  const LIKE = { arrow: 'flat', stickr: 'stick', sit: 'hitch', midsit: 'stick', snagr: 'hitch', in5: 'drag', over: 'cross', sluggo: 'go', fade: 'go', comeback: 'curl', whip: 'flat', seamx: 'seam', slide: 'flat', glance: 'slant', out10: 'sail', postcorner: 'corner', angle: 'slant', outup: 'wheel', out: 'flat', tunnel: 'bubble', tescreen: 'bubble', rbscreen: 'bubble' };
+  const RNAME = { arrow: 'flat route', stickr: 'stick route', sit: 'sit route', midsit: 'middle sit', snagr: 'snag', in5: '5-yard in', over: 'deep over', sluggo: 'slant and go', fade: 'fade', comeback: 'comeback', whip: 'whip', seamx: 'bender', slide: 'slide to the flat', glance: 'glance', out10: 'deep out', postcorner: 'post-corner', angle: 'angle route', outup: 'out and up', out: 'out', slant: 'slant', flat: 'flat route', stick: 'stick route', go: 'go route', drag: 'shallow cross', swing: 'checkdown', corner: 'corner route', hitch: 'hitch', sail: 'sail route', curl: 'curl', seam: 'seam', dig: 'dig', cross: 'deep cross', post: 'post', wheel: 'wheel route', bubble: 'bubble', tunnel: 'tunnel screen', tescreen: 'tight end screen', rbscreen: 'screen', block: 'block', protect: 'pass protect', fake: 'run fake' };
+  const DEAD = { block: 1, protect: 1, fake: 1, lead: 1 };
+  const IDROLE = { X: 'WR1', Z: 'WR2', H: 'SLOT', Y: 'TE', T: 'TE', R: 'RB' };
+  function slots(form) { // receiver ids by number, outside in
+    const F = FORM[form] || FORM.doubles, L = Object.entries(F.r).map(([id, v]) => [id, Array.isArray(v) ? v[0] : v]);
+    return { S: L.filter((q) => q[1] > 0).sort((a, b) => b[1] - a[1]).map((q) => q[0]), W: L.filter((q) => q[1] < 0).sort((a, b) => a[1] - b[1]).map((q) => q[0]), back: !!F.rb };
+  }
+  const USER = {}; // plays drawn by the user: id -> { form, routes: { X: 'post', ... }, paths: { X: [[x, y], ...] }, reads: ['X', ...] }
+  function assign(cid, form) { // { routes: { X: 'post', ... }, reads: ['X', 'H', 'R'] }
+    const u = USER[cid]; if (u) return { routes: Object.assign({}, u.routes), reads: u.reads.slice(), paths: u.paths || {} };
+    const C = CX[cid]; if (!C) return null; const N = slots(form), n = N.S.length, m = N.W.length, s = C['s' + Math.max(2, n)] || C.s, w = C['w' + m] || C.w || C.w2 || C.w1, r = {};
+    N.S.forEach((id, i) => { r[id] = (n === 1 ? [s[0]] : s)[i] || 'sit'; }); N.W.forEach((id, i) => { r[id] = w[i] || 'sit'; });
+    if (N.back) r.R = C.r || (n < 3 && C.r2) || 'protect';
+    if (r.T && !['pa_naked', 'mesh', 'shallow', 'dagger', 'te_screen'].includes(cid)) r.T = DEAD[r.T] ? r.T : /^(pa_|flea|shot)/.test(cid) ? 'protect' : r.T;
+    const find = (f) => Object.keys(r).find((id) => f(r[id])), pick = { S1: N.S[0], S2: N.S[1], SI: N.S[n - 1], W1: N.W[0], WI: N.W[m - 1], R: N.back ? 'R' : null, FL: find((x) => x === 'arrow'), DR: find((x) => x === 'drag') };
+    const out = []; for (const k of C.reads) { const id = pick[k]; if (id && !DEAD[r[id]] && !out.includes(id)) out.push(id); }
+    if (out.length < 2) for (const id of N.S.concat(N.W)) if (!DEAD[r[id]] && !out.includes(id) && out.length < 2) out.push(id);
+    return { routes: r, reads: out };
+  }
+  function prog(cid, form) { const Q = assign(cid, form); if (!Q) return null; const seen = {}, L = []; for (const id of Q.reads) { const role = IDROLE[id]; if (!role || seen[role]) continue; seen[role] = 1; const n = Q.routes[id]; L.push([role, LIKE[n] || n, RNAME[n] || n]); } return L; }
+
+  // ---------- who blocks who ----------
+  const OLN = ['left tackle', 'left guard', 'center', 'right guard', 'right tackle'];
+  const SCHEME = { iz: 'zone', split_zone: 'zone', option: 'zone', jet: 'reach', oz: 'reach', toss: 'reach', duo: 'man', iso: 'man', draw: 'man', qb_draw: 'man', sneak: 'man', power: 'gap', qbpower: 'gap', counter: 'gap', gt_counter: 'gap', trap: 'gap', pin_pull: 'gap', rpo: 'zone', rpo_glance: 'zone', rpo_stick: 'zone' };
+  const PULL = { power: [1], qbpower: [1], counter: [1], gt_counter: [1, 0], trap: [1], pin_pull: [3, 2] };
+  function blocking(cid, k) { // every blocker gets a man by the rules of the scheme; what is left over is the free hitter
+    const sch = SCHEME[cid] || 'zone', X = (p) => p.kf[0][1], shift = sch === 'zone' ? 0.8 : sch === 'reach' ? 1.2 : 0, pulls = (PULL[cid] || []).map((i) => k.ol[i]);
+    const tight = Object.values(k.rec).filter((p) => p !== k.carrier && Math.abs(X(p)) < 9 && p.id !== 'R'), line = k.ol.concat(tight).filter((p) => !pulls.includes(p)), dl = k.dl.slice().sort((a, b) => X(a) - X(b));
+    const box = dl.concat(k.lbs, k.hi <= 1 && k.ss ? [k.ss] : []), done = new Map(), used = new Set(), out = [], put = (b, d, kind, climb) => { out.push({ b, d, kind, climb: climb || null }); used.add(b); if (d && !done.has(d)) done.set(d, b); if (climb && !done.has(climb)) done.set(climb, b); };
+    const key = ['option', 'jet', 'rpo', 'rpo_glance', 'rpo_stick'].includes(cid) ? dl[0] : null, edge = dl[dl.length - 1], open = (L) => L.filter((d) => !done.has(d) && d !== key), nearX = (L, x) => L.slice().sort((a, b) => Math.abs(X(a) - x) - Math.abs(X(b) - x))[0];
+    // the special jobs first
+    const helper = k.fb || (tight.find((p) => p.id === 'T')) || null, lbNear = (x) => nearX(open(k.lbs), x);
+    if (cid === 'split_zone' && helper) put(helper, dl[0], 'kick'); if (cid === 'iso' && k.fb) { const l = lbNear(1.5); if (l) put(k.fb, l, 'lead'); }
+    if (cid === 'power' || cid === 'qbpower') { const kicker = k.fb || (cid === 'qbpower' ? k.rb : null) || null; if (kicker) put(kicker, edge, 'kick'); const l = lbNear(3); if (l) put(pulls[0], l, 'wrap'); }
+    if (cid === 'counter') { put(pulls[0], edge, 'kick'); if (helper) { const l = lbNear(3); if (l) put(helper, l, 'wrap'); } }
+    if (cid === 'gt_counter') { put(pulls[0], edge, 'kick'); const l = lbNear(3); if (l) put(pulls[1], l, 'wrap'); }
+    if (cid === 'trap') { const t = dl.find((d) => X(d) > 0.4 && d !== edge) || edge; put(pulls[0], t, 'trap'); }
+    if (cid === 'pin_pull') { const l = nearX(open(k.lbs), 6), f = k.hi <= 1 && k.ss ? k.ss : nearX(open(k.lbs).filter((d) => d !== l), 3); if (l) put(pulls[0], l, 'lead'); if (f) put(pulls[1], f, 'lead'); }
+    // then the line: every down lineman gets the blocker his rule sends there
+    for (const d of open(dl)) { const L = line.filter((b) => !used.has(b)); if (!L.length) break; const gapside = sch === 'gap' && X(d) > -2, b = L.sort((p, q) => Math.abs(X(p) + (gapside ? -1 : shift) - X(d)) - Math.abs(X(q) + (gapside ? -1 : shift) - X(d)))[0]; if (Math.abs(X(b) - X(d)) < 5) put(b, d, gapside && X(b) - X(d) > 0.8 ? 'down' : sch === 'reach' ? 'reach' : 'base'); }
+    // anyone left helps on a double team, then climbs to a linebacker
+    for (const b of line.filter((q) => !used.has(q)).sort((p, q) => Math.abs(X(p)) - Math.abs(X(q)))) { const d = nearX(dl.filter((q) => done.has(q) && q !== key), X(b)), l = nearX(open(k.lbs.concat(k.hi <= 1 && k.ss ? [k.ss] : [])), X(b) + shift); if (d && Math.abs(X(d) - X(b)) < 3.2) put(b, d, 'double', l); else if (l && Math.abs(X(l) - X(b)) < 6.5) put(b, l, 'climb'); else if (d) put(b, d, 'double'); }
+    if (k.fb && !used.has(k.fb) && k.fb !== k.carrier) { const l = lbNear(2); if (l) put(k.fb, l, 'lead'); }
+    return { list: out, free: box.filter((d) => !done.has(d) && d !== key), key, box, scheme: sch };
+  }
+  function moveBlocks(BK, k, Y, tk) { // put the blocks on the field
+    const X = (p) => p.kf[0][1], Yy = (p) => p.kf[0][2];
+    for (const { b, d, kind, climb } of BK.list) {
+      const dx = X(d), dy = Yy(d), pulling = ['kick', 'wrap', 'trap', 'lead'].includes(kind) && /^OL/.test(b.id), start = b.kf[0]; b.kf = [[0, start[1], start[2]], [T0, start[1], start[2]]];
+      if (pulling) { b.kf.push([T0 + 0.07, start[1] + Math.sign(dx - start[1]) * 1.6, start[2] - 1.3]); b.kf.push([T0 + 0.2, kind === 'wrap' || kind === 'lead' ? Math.min(dx, 5.5) - 0.8 : dx - 1.2, kind === 'wrap' || kind === 'lead' ? 0.2 : -0.2]); }
+      const lb = dy > 2.5, tc = lb ? T0 + 0.27 : pulling ? T0 + 0.24 : T0 + 0.1, mx = dx + (BK.scheme === 'reach' ? 1.3 : BK.scheme === 'zone' ? 0.6 : 0), my = lb ? dy - 1.4 : Math.max(0.5, dy - 0.2), out = kind === 'kick' || kind === 'trap' ? 1.6 : kind === 'down' ? -1.4 : 0;
+      b.kf.push([tc, mx - (kind === 'double' ? Math.sign(mx - start[1]) * 0.7 : 0), my - 0.75]);
+      if (kind === 'double' && climb) b.kf.push([T0 + 0.32, climb.kf[0][1] + 0.4, climb.kf[0][2] - 1]);
+      if (!d._bl) { d._bl = b; d.kf = [[0, dx, dy], [T0, dx, dy], [tc, mx, my]]; const push = d === tk ? 0.2 : Y >= 4 ? 1.7 : Y > 0 ? 0.7 : -0.8; d.kf.push([T0 + 0.42, mx + out, my + push]); if (kind !== 'double' || !climb) b.kf.push([T0 + 0.42, mx + out * 0.9, my + push - 0.8]); }
+    }
+  }
+  // gap for every box defender: front first, linebackers fill what is left
+  const GAPN = [[-7.8, 'weak D gap'], [-5, 'weak C gap'], [-3, 'weak B gap'], [-1, 'weak A gap'], [1, 'strong A gap'], [3, 'strong B gap'], [5, 'strong C gap'], [7.8, 'strong D gap']];
+  function fits(box, dl) { const L = GAPN.slice(), out = [], take = (d) => { const x = d.kf[0][1]; L.sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x)); const q = L.shift(); out.push({ d, gap: q ? q[1] : 'the ball' }); }; dl.forEach(take); L.sort((a, b) => Math.abs(a[0]) - Math.abs(b[0])); const rest = L.slice(0, Math.max(0, box.length - dl.length)); L.length = 0; L.push(...rest); box.filter((d) => !dl.includes(d)).forEach(take); return out; }
+  /*/COACHRP*/
   function build(e) {
     const a = e.adv, oc = a ? a.oc : (() => { const b = BASIC_OFF[e.offKey] || BASIC_OFF.inside_run; return { pers: b[0], form: b[1], concept: b[2] }; })();
     const dc = a ? a.dc : (() => { const b = BASIC_DEF[e.defKey] || BASIC_DEF.base; return { pkg: b[0], front: b[1], cov: b[2], pres: b[3] }; })();
-    const F = FORM[oc.form] || FORM.doubles, txt = e.text || '', Y = e.yards || 0;
+    const F = FORM[oc.form] || FORM.doubles, txt = e.text || '', Y = e.yards || 0, sg = oc.str === 'L' ? -1 : 1, bx = (e.bx || 0) * sg; // everything below is drawn strong right, then mirrored
+    const wide = (x) => { const m = Math.abs(x); if (m <= 8.6) return x; const q = Math.sign(x), room = 26.65 - q * bx, to = 20 + (room - 26.65) * (room > 26.65 ? 0.45 : 0.6); return q * (8.6 + (m - 8.6) * (to - 8.6) / 11.4); };
     const res = e.res === 'fumble' ? (/SACKED/.test(txt) ? 'sack' : /Complete/.test(txt) ? 'comp' : 'run') : e.res, fum = e.res === 'fumble';
     const isRun = res === 'run' && !e.scr;
     const O = [], X = [], add = (L, id, lab, x, y) => { while (O.concat(X).some((q) => q.id === id)) id += 'b'; const p = { id, lab, kf: [[0, x, y], [T0, x, y]] }; L.push(p); return p; };
@@ -3026,20 +3183,21 @@ const SimReplay = (() => {
     const rb = F.rb ? add(O, 'R', 'R', F.rb[0], F.rb[1]) : null;
     const fb = F.fb ? add(O, 'F', 'F', F.fb[0], F.fb[1]) : null;
     const rec = {};
-    for (const [id, v] of Object.entries(F.r)) { const [x, y] = Array.isArray(v) ? v : [v, -1]; rec[id] = add(O, id, { X: 'W', Z: 'W', H: 'S', Y: 'T', T: 'T', R: 'R' }[id] || id, x, y); }
+    for (const [id, v] of Object.entries(F.r)) { const [x0, y] = Array.isArray(v) ? v : [v, -1], x = wide(x0); rec[id] = add(O, id, { X: 'W', Z: 'W', H: 'S', Y: 'T', T: 'T', R: 'R' }[id] || id, x, y); }
     let mot = null; if (oc.hunt && oc.mot) { const id = { WR1: 'X', WR2: 'Z' }[oc.hunt], p = rec[id], h = rec.H; if (p) { // he motions inside before the snap
       const sg = Math.sign(p.kf[0][1]) || 1, wide = p.kf[0][1]; let nx = h && Math.sign(h.kf[0][1]) === sg ? h.kf[0][1] : sg * 8; if (h && Math.sign(h.kf[0][1]) === sg) { h.kf = [[0, wide, -1], [T0, wide, -1]]; }
       p.kf = [[0, nx, -1.2], [T0, nx, -1.2]]; mot = [p, wide * 0.8, nx]; } }
     const carrierRole = e.offKey === 'qb_sneak' || (oc.concept === 'sneak') || String(e.offRole || '').startsWith('QB') ? 'Q' : (ROLE[(e.offRole || 'RB').split('~')[0]] || 'R');
     const conc = ({ split_zone: 'iz', trap: 'iz', iso: 'iz', gt_counter: 'counter', toss: 'oz', pin_pull: 'oz', qb_draw: 'draw', spacing: 'stick', snag: 'stick', shallow: 'mesh', levels: 'dagger', drive: 'mesh', hank: 'curlflat', cornerpost: 'postwheel', mills: 'pa_shot', sluggo: 'fourverts', te_screen: 'screen_rb', jailbreak: 'bubble', pa_naked: 'pa_boot', pa_yankee: 'pa_shot', flea: 'pa_shot', rpo_glance: 'rpo', rpo_stick: 'rpo' })[oc.concept] || oc.concept, rpoThrow = a && a.rpo ? a.rpo.thr : false;
     const passPlay = !isRun;
-    const routes = CROUTE[(passPlay && conc === 'rpo') ? 'rpo' : conc] || (passPlay ? CROUTE[{ screen: 'screen_rb', short_pass: 'slant', medium_pass: 'dagger', deep_pass: 'fourverts', play_action: 'pa_shot' }[e.offKey] || 'slant'] : {});
+    const AS = passPlay ? assign(oc.concept, oc.form) : null, routes = AS ? AS.routes : CROUTE[(passPlay && conc === 'rpo') ? 'rpo' : conc] || (passPlay ? CROUTE[{ screen: 'screen_rb', short_pass: 'slant', medium_pass: 'dagger', deep_pass: 'fourverts', play_action: 'pa_shot' }[e.offKey] || 'slant'] : {});
     const fam = FAM[conc] || (e.offKey === 'deep_pass' || e.offKey === 'play_action' ? 'd' : e.offKey === 'medium_pass' ? 'm' : 'q');
     const WY = a && a.why && a.why.kind === 'pass' ? a.why : null, scr = !!e.scr, Tt = Math.min(0.58, T0 + (fam === 'q' ? 0.15 : fam === 'm' ? 0.27 : 0.34) + (WY && WY.read > 1 && !WY.press ? 0.04 * (WY.read - 1) : 0)); // throw
     function runRoute(p, name, until = TE) {
       const [x0, y0] = [p.kf[1][1], p.kf[1][2]], s = x0 >= 0 ? 1 : -1; let t = T0, cx = x0, cy = y0;
-      for (const [dx, dy] of RT[name] || RT.go) { const nx = x0 + dx * s, ny = dy, d = Math.hypot(nx - cx, ny - cy); t += d / V; if (t > until) { const f = 1 - (t - until) / (d / V); p.kf.push([until, lerp(cx, nx, f), lerp(cy, ny, f)]); return; } p.kf.push([t, nx, ny]); cx = nx; cy = ny; }
-      const last = p.kf[p.kf.length - 1]; if (last[0] < until && !['block', 'protect', 'fake'].includes(name)) p.kf.push([until, last[1] + (name === 'go' || name === 'seam' ? 0 : 0), last[2] + (name === 'go' || name === 'seam' ? (until - last[0]) * V : 1)]);
+      const own = AS && AS.paths && AS.paths[p.id]; if (own && own.length) name = 'own';
+      for (const [dx, dy] of name === 'own' ? own : RT[name] || RT.go) { const nx = x0 + dx * s, ny = dy, d = Math.hypot(nx - cx, ny - cy); t += d / V; if (t > until) { const f = 1 - (t - until) / (d / V); p.kf.push([until, lerp(cx, nx, f), lerp(cy, ny, f)]); return; } p.kf.push([t, nx, ny]); cx = nx; cy = ny; }
+      const last = p.kf[p.kf.length - 1]; if (last[0] < until && !DEAD[name]) p.kf.push([until, last[1], last[2] + (['go', 'seam', 'fade', 'sluggo', 'wheel', 'seamx', 'outup'].includes(name) ? (until - last[0]) * V : 1)]);
     }
     let carrier = null, ball = [[0, 0, -0.5], [T0, 0, -0.5]], finalSpot, tacklePt;
     // ---------- runs ----------
@@ -3076,8 +3234,8 @@ const SimReplay = (() => {
       if (scr) { qb.kf.push([Tt, qb.kf[qb.kf.length - 1][1] + 1, drop + 1], [Tt + 0.12, 5, 0], [TE, 7 + (Y % 3), Y]); carrier = qb; finalSpot = [TE, 7 + (Y % 3), Y]; ball.push([T0 + 0.1, ...at(qb.kf, T0 + 0.1)]); }
       let tgt = scr ? null : rec[carrierRole] || (carrierRole === 'R' ? rb : null); const rbSw = tgt && tgt === rb && WY;
       if (!scr) {
-      if (!rbSw) if (!tgt || ['block', 'protect', 'fake'].includes(routes[tgt.id])) tgt = Object.values(rec).find((r) => !['block', 'protect', 'fake'].includes(routes[r.id])) || Object.values(rec)[0] || rb;
-      if (conc === 'screen_rb' && rb) tgt = rb;
+      if (!rbSw) if (!tgt || DEAD[routes[tgt.id]]) tgt = Object.values(rec).find((r) => !DEAD[routes[r.id]]) || Object.values(rec)[0] || rb;
+      if (oc.concept === 'screen_rb' && rb) tgt = rb;
       carrier = tgt;
       const qbAt = at(qb.kf, Tt);
       if (res === 'sack') {
@@ -3102,19 +3260,19 @@ const SimReplay = (() => {
     const wideL = recs[0], wideR = recs[recs.length - 1], press = ['c0', 'c1', 'c2m'].includes(dc.cov);
     const cbL = add(X, 'CB1', '', wideL && wideL.kf[0][1] < -8 ? wideL.kf[0][1] : -16, press ? 1.5 : 6.5);
     const cbR = add(X, 'CB2', '', wideR && wideR.kf[0][1] > 8 ? wideR.kf[0][1] : 16, press ? 1.5 : 6.5);
-    const slot = recs.filter((r) => r !== wideL && r !== wideR && Math.abs(r.kf[0][1]) > 7)[0];
+    const slot = recs.filter((r) => r !== wideL && r !== wideR && Math.abs(r.kf[0][1]) > 7).sort((p, q) => q.kf[0][1] - p.kf[0][1])[0];
     const nb = dbN >= 5 ? add(X, 'NB', '', slot ? slot.kf[0][1] - Math.sign(slot.kf[0][1]) : 9, press ? 2 : 5) : null;
     const db6 = dbN >= 6 ? add(X, 'DB6', '', -9, 7) : null;
     const hi = { c0: 0, c1: 1, c3: 1, c2: 2, c2m: 2, c4: 2, c6: 2 }[dc.cov] ?? 1;
-    const fs = add(X, 'S', '', hi === 2 ? -11 : hi === 1 ? 0 : -3, hi === 0 ? 6 : 12.5);
-    const ss = add(X, 'S2', '', hi === 2 ? 11 : 6, hi === 2 ? 12.5 : 7);
+    const fs = add(X, 'S', '', hi === 2 ? -11 - bx * 0.5 : hi === 1 ? -bx * 0.6 : -3, hi === 0 ? 6 : 12.5);
+    const ss = add(X, 'S2', '', hi === 2 ? 11 - bx * 0.5 : 6, hi === 2 ? 12.5 : 7);
     const lbs = [];
     const lbx = lbN === 1 ? [0] : lbN === 2 ? [-3, 3] : lbN === 3 ? [-4.5, 0, 4.5] : [-6, -2, 2, 6];
     lbx.forEach((x, i) => lbs.push(add(X, i === 0 && lbN > 1 ? 'LB2' : 'LB' + (i > 1 ? i : ''), '', x, 4.5)));
     if (dc.front === 'under' && lbs.length) { const sam = lbs[lbs.length - 1]; sam.kf = [[0, 8.5, 1], [T0, 8.5, 1]]; }
     // who blitzes
     const rushers = new Set(dl);
-    const rsd = dc.src === 'R' && lbs.length > 1 ? lbs[lbs.length - 1] : lbs[0];
+    const rsd = (sg < 0 ? { L: 'R', R: 'L' }[dc.src] : dc.src) === 'R' && lbs.length > 1 ? lbs[lbs.length - 1] : lbs[0];
     if (dc.pres === 'fire' && rsd) rushers.add(rsd);
     if (dc.pres === 'all') { lbs.slice(0, 2).forEach((l) => rushers.add(l)); if (hi < 2) rushers.add(ss); }
     if (dc.pres === 'sim' && rsd) { rushers.add(rsd); rushers.delete(rsd === lbs[0] ? dl[dl.length - 1] : dl[0]); }
@@ -3124,22 +3282,26 @@ const SimReplay = (() => {
     const tk = map[(e.defRole || '').split('~')[0]] || (isRun ? lbs[0] : fs);
     if (res === 'sack' && !rushers.has(tk)) rushers.add(tk);
     // zone landmarks and man assignments
-    const ZN = { c3: [[-17, 16], [17, 16], [0, 17]], c2: [[-13, 18], [13, 18]], c4: [[-18, 15], [18, 15], [-8, 15], [8, 15]], c6: [[-12, 18], [18, 15], [8, 15]], c1: [[0, 16]], c2m: [[-13, 18], [13, 18]], c0: [] }[dc.cov] || [];
+    const ZN = { c3: [[-17, 16], [17, 16], [0, 17]], c2: [[-13, 18], [13, 18]], c4: [[-18, 15], [18, 15], [-8, 15], [8, 15]], c6: [[-12, 18], [18, 15], [8, 15]], c1: [[0, 16]], c2m: [[-13, 18], [13, 18]], c0: [] }[dc.cov] || []; ZN.forEach((z) => { z[0] -= bx * 0.9; });
     const deepers = dc.cov === 'c3' ? [cbL, cbR, fs] : dc.cov === 'c2' || dc.cov === 'c2m' ? [fs, ss] : dc.cov === 'c4' ? [cbL, cbR, fs, ss] : dc.cov === 'c6' ? [fs, cbR, ss] : dc.cov === 'c1' ? [fs] : [];
     const man = ['c0', 'c1', 'c2m'].includes(dc.cov);
     const manMap = new Map(); if (man) { const cov = [cbL, cbR, nb, db6, ss, ...lbs].filter((d) => d && !rushers.has(d) && !deepers.includes(d)); const tg = [wideL, wideR, slot, ...recs.filter((r) => r !== wideL && r !== wideR && r !== slot), rb].filter(Boolean); tg.forEach((r, i) => { if (cov[i]) manMap.set(cov[i], r); }); }
-    const under = [[-16, 5], [16, 5], [-6, 8], [6, 8], [0, 9]];
-    let ui = 0;
+    const under = [[-16 - bx * 0.8, 5], [16 - bx * 0.8, 5], [-6 - bx * 0.3, 8], [6 - bx * 0.3, 8], [0, 9]];
+    let ui = 0, BK = null; const boxS = hi <= 1 ? ss : null;
+    if (isRun) { const kk = { ol, rec, fb, rb, dl, lbs, ss: boxS, hi, carrier }; BK = blocking(oc.concept, kk); moveBlocks(BK, kk, Y, tk); BK.fits = fits(BK.box, dl); }
+    // match coverages follow the route in their area; spot drops mostly go to a landmark. The man who came open is the one they lost.
+    const match = typeof SimAdv !== 'undefined' && SimAdv.rulePlain ? (SimAdv.rulePlain(dc) || {}).m : 0, lost = WY && WY.end === 'open' ? ball.tgt : null, run = [...Object.values(rec), rb].filter((r) => r && r !== lost);
+    const follow = (z, deep) => { const t = T0 + (deep ? 0.35 : 0.3), L = run.map((r) => [r, at(r.kf, t)]).filter(([r, p]) => (deep ? p[1] > 7 : p[1] < 11 && p[1] > -0.5) && Math.abs(p[0] - z[0]) < (deep ? 10 : 8)).sort((p, q) => Math.abs(p[1][0] - z[0]) - Math.abs(q[1][0] - z[0])); if (!L.length || isRun) return z; const p = L[0][1], w = match ? 0.7 : 0.28; return [lerp(z[0], p[0], w), deep ? Math.max(z[1], p[1] + 2) : lerp(z[1], Math.max(3, p[1] + 1), w)]; };
     for (const d of X) {
-      const x0 = d.kf[0][1], y0 = d.kf[0][2];
+      const x0 = d.kf[0][1], y0 = d.kf[0][2]; if (d._bl) continue;
       if (rushers.has(d)) {
         if (isRun) d.kf.push([T0 + 0.18, x0 * 0.85 + 0.6, 0.6]);
         else { const reach = d === tk && res === 'sack'; d.kf.push(reach ? [T0 + 0.42, qbS[0] + 0.6, Math.min(qbS[1], Y) + 0.6] : [T0 + 0.3, x0 * 0.6, -2.4]); }
       } else if (isRun) {
         const cs = at((carrier || rb || qb).kf, T0 + 0.3); d.kf.push([T0 + 0.3, lerp(x0, cs[0], 0.35), Math.max(1, y0 - 2)]);
-      } else if (deepers.includes(d)) { const z = ZN[deepers.indexOf(d)] || [x0, 16]; d.kf.push([T0 + 0.35, z[0], z[1]]); }
+      } else if (deepers.includes(d)) { const z = follow(ZN[deepers.indexOf(d)] || [x0, 16], 1); d.kf.push([T0 + 0.35, z[0], z[1]]); }
       else if (manMap.has(d)) { const r = manMap.get(d); for (const k of r.kf) if (k[0] > T0) d.kf.push([k[0] + 0.02, k[1] + (k[1] > 0 ? -0.9 : 0.9), k[2] + 0.4]); }
-      else { const z = under[ui++ % under.length]; d.kf.push([T0 + 0.3, z[0], z[1]]); }
+      else { const z = follow(under[ui++ % under.length], 0); d.kf.push([T0 + 0.3, z[0], z[1]]); }
     }
     const fsp = finalSpot || [TE, 0, Y];
     if (!e.dg) {
@@ -3156,10 +3318,13 @@ const SimReplay = (() => {
     }
     }
     if (fum) ball.push([TE + 0.03, fsp[1] + 1.5, fsp[2] + 1], [TE + 0.08, fsp[1] + 1.8, fsp[2] + 1.2]);
+    if (BK) for (const { b, d } of BK.list) { if (d._bl !== b && b._fin) continue; b._fin = 1; const last = b.kf[b.kf.length - 1], q = at(d.kf, Math.min(TE, last[0] + 0.2)); b.kf = b.kf.filter((k) => k[0] < TE - 0.04); b.kf.push([TE, lerp(last[1], q[0], 0.5), lerp(last[2], q[1] - 0.8, 0.5)]); }
     for (const P of [...O, ...X]) P.kf.sort((a2, b2) => a2[0] - b2[0]);
     ball.sort((a2, b2) => a2[0] - b2[0]);
     if (mot) { const [p, x0, nx] = mot; p.kf.splice(0, 2, [0, x0, -1.8], [T0 * 0.85, nx, -1.6], [T0, nx, -1.2]); for (const [d, q] of manMap) if (q === p) { const y0 = d.kf[0][2]; d.kf.splice(0, 2, [0, x0 * 0.9, y0 + 1], [T0 * 0.9, d.kf[0][1], y0], [T0, d.kf[0][1], y0]); } }
-    return { O, X, ball, tk, carrier, target: ball.tgt || carrier, finalSpot: fsp, isRun, oc, dc, rushers, manMap, deepers, rec, rb, qb, dl, lbs, Tt, Th: T0 + 0.17, scr };
+    // mirror a strong-left call, and keep everyone in bounds
+    const fsp2 = fsp.slice(), lo = -26.2 - bx, hiX = 26.2 - bx; for (const k of new Set([...O, ...X].flatMap((p) => p.kf).concat(ball, [fsp2]))) { k[1] = Math.max(lo, Math.min(hiX, k[1])) * sg; }
+    return { bx: e.bx || 0, sg, BK, assign: AS, O, X, ball, tk, carrier, target: ball.tgt || carrier, finalSpot: fsp2, isRun, oc, dc, rushers, manMap, deepers, rec, rb, qb, dl, lbs, Tt, Th: T0 + 0.17, scr };
   }
 
   // ---------- drawing ----------
@@ -3169,7 +3334,7 @@ const SimReplay = (() => {
     const allY = [...B.O, ...B.X].flatMap((p) => p.kf.map((k) => k[2])).concat(B.ball.map((k) => k[2]), [togo + 2, Y + 4]);
     const yLo = Math.min(-10, Math.min(...allY) - 2), yHi = Math.min(toGoal + 10, Math.max(15, Math.max(...allY) + 3));
     const H = (yHi - yLo) * K, Wp = W * K;
-    const SX = (x) => (flip ? HALF - x : x + HALF) * K, SY = (y) => (flip ? y - yLo : yHi - y) * K;
+    const bxx = B.bx || 0, SX = (x) => (flip ? HALF - x - bxx : x + bxx + HALF) * K, SY = (y) => (flip ? y - yLo : yHi - y) * K;
     const id = 'rp' + (++uid);
     let g = `<rect x="0" y="0" width="${Wp}" height="${H}" fill="#2f6b3f"/>`;
     if (toGoal < yHi) { const a = SY(toGoal), b = SY(yHi); g += `<rect x="0" y="${Math.min(a, b)}" width="${Wp}" height="${Math.abs(a - b)}" fill="${opts.ezColor || '#24452f'}" opacity=".85"/><text x="${Wp / 2}" y="${(a + b) / 2 + 5}" text-anchor="middle" fill="#f4f1e6" opacity=".55" font-size="14" font-weight="700" letter-spacing="3">END ZONE</text>`; }
@@ -3186,13 +3351,13 @@ const SimReplay = (() => {
     for (const p of B.O) g += `<g id="${id}-${p.id}"><circle r="${p.lab ? 8 : 7}" fill="${p === B.target || p === B.carrier ? '#f4f1e6' : 'none'}" stroke="#f4f1e6" stroke-width="2"/>${p.lab ? `<text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="${p === B.target || p === B.carrier ? '#24452f' : '#f4f1e6'}">${p.lab}</text>` : ''}</g>`;
     for (const p of B.X) { const hot = p === B.tk; g += `<g id="${id}-${p.id}"><path d="M-6 -6 L6 6 M6 -6 L-6 6" stroke="${hot ? '#ff7a59' : '#f2c94c'}" stroke-width="${hot ? 3.2 : 2.6}" stroke-linecap="round"/></g>`; }
     g += `<g id="${id}-ball"><ellipse rx="4.5" ry="3" fill="#a0612f" stroke="#fff" stroke-width="1.2"/></g>`;
-    const data = { O: B.O.map((p) => [p.id, p.kf]), X: B.X.map((p) => [p.id, p.kf]), ball: B.ball, flip, yLo, yHi };
+    const data = { O: B.O.map((p) => [p.id, p.kf]), X: B.X.map((p) => [p.id, p.kf]), ball: B.ball, flip, yLo, yHi, bx: bxx };
     (window.__RP = window.__RP || {})[id] = data;
     return `<div class="rp"><svg id="${id}" viewBox="0 0 ${Wp.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Animated replay of the play">${g}</svg><div class="rp-bar"><button class="btn rp-go" data-rp="${id}">↻ Replay</button><button class="btn rp-go" data-rp="${id}" data-slow="1">🐢 Slow-mo</button><span class="hint">${opts.caption || ''}</span></div></div>`;
   }
   function play(id, slow) {
     const D = window.__RP && window.__RP[id], svg = document.getElementById(id); if (!D || !svg) return;
-    const dur = (slow ? 7000 : 3800), t0 = performance.now(), SX = (x) => (D.flip ? HALF - x : x + HALF) * K, SY = (y) => (D.flip ? y - D.yLo : D.yHi - y) * K;
+    const dur = (slow ? 7000 : 3800), t0 = performance.now(), SX = (x) => (D.flip ? HALF - x - (D.bx || 0) : x + (D.bx || 0) + HALF) * K, SY = (y) => (D.flip ? y - D.yLo : D.yHi - y) * K;
     const els = [...D.O, ...D.X].map(([pid, kf]) => [svg.querySelector(`#${id}-${pid}`), kf]), bel = svg.querySelector(`#${id}-ball`);
     const runId = (D.run = (D.run || 0) + 1);
     const step = (now) => {
@@ -3208,7 +3373,7 @@ const SimReplay = (() => {
   // ---------- static play-sheet diagram (Nov 24): the call drawn like a playbook card ----------
   // side 'o': your routes and blocks against a faint defense; side 'd': your rush, drops and man assignments.
   function diagram(oc, dc, side = 'o', run) {
-    const e = { adv: { oc, dc, rpo: null }, offKey: run ? 'inside_run' : 'short_pass', res: run ? 'run' : 'inc', yards: run ? 6 : 0, togo: 10, ball0: 35, text: '', dg: 1, offRole: run ? (oc.concept === 'sneak' || oc.concept === 'qbpower' || oc.concept === 'qb_draw' ? 'QB' : 'RB') : 'WR1', defRole: '' };
+    const e = { adv: { oc, dc, rpo: null }, offKey: run ? 'inside_run' : 'short_pass', res: run ? 'run' : 'inc', yards: run ? 6 : 0, togo: 10, ball0: 35, text: '', dg: 1, offRole: run ? (oc.concept === 'sneak' || oc.concept === 'qbpower' || oc.concept === 'qb_draw' ? 'QB' : oc.concept === 'jet' && FORM[oc.form] && FORM[oc.form].r.H ? 'SLOT' : 'RB') : ((prog(oc.concept, oc.form) || [])[0] || ['WR1'])[0], defRole: '' };
     let B; try { B = build(e); } catch (err) { return ''; }
     const yLo = -9, yHi = side === 'o' ? 22 : 18, k = 4.4, Wp = W * k, H = (yHi - yLo) * k;
     const SX = (x) => ((x + HALF) * k).toFixed(1), SY = (y) => ((yHi - y) * k).toFixed(1);
@@ -3225,14 +3390,16 @@ const SimReplay = (() => {
     for (const p of B.O) {
       const kf = cut(p.kf, tO), start = p.kf[0];
       if (side === 'o' && moved(kf)) {
-        const blk = !p.lab; // linemen: short block marks
-        if (blk) { const q = kf[kf.length - 1]; g += `<line x1="${SX(start[1])}" y1="${SY(start[2])}" x2="${SX(q[1])}" y2="${SY(q[2])}" stroke="#f4f1e6" stroke-opacity=".55" stroke-width="1.6"/>`; }
+        const blk = !p.lab || (B.BK && B.BK.list.some((q) => q.b === p)); // blocks end in a T
+        if (blk && B.BK) { const c2 = cut(p.kf, T0 + 0.27), q = c2[c2.length - 1], r = c2.length > 1 ? c2[c2.length - 2] : [0, start[1], start[2]], ln = Math.hypot(q[1] - r[1], q[2] - r[2]) || 1, nx = -(q[2] - r[2]) / ln * 0.9, ny = (q[1] - r[1]) / ln * 0.9; g += `<path d="${pth([[0, start[1], start[2]]].concat(c2))}M${SX(q[1] - nx)} ${SY(q[2] - ny)}L${SX(q[1] + nx)} ${SY(q[2] + ny)}" fill="none" stroke="#f4f1e6" stroke-opacity=".85" stroke-width="1.7"/>`; }
+        else if (blk) { const q = kf[kf.length - 1]; g += `<line x1="${SX(start[1])}" y1="${SY(start[2])}" x2="${SX(q[1])}" y2="${SY(q[2])}" stroke="#f4f1e6" stroke-opacity=".55" stroke-width="1.6"/>`; }
         else g += `<path d="${pth([[0, start[1], start[2]]].concat(kf))}" fill="none" stroke="#f4f1e6" stroke-width="${p === carrier || p === B.target ? 2.2 : 1.5}" stroke-opacity="${p === carrier || p === B.target ? 1 : 0.8}" ${p === B.target || p === carrier ? '' : 'stroke-dasharray="5 3"'} marker-end="url(#${id}a)"/>`;
       }
       const hot = side === 'o' && (p === carrier || p === B.target);
       g += `<circle cx="${SX(start[1])}" cy="${SY(start[2])}" r="${p.lab ? 5.5 : 5}" fill="${hot ? '#f4f1e6' : '#24452f'}" stroke="#f4f1e6" stroke-width="1.6" stroke-opacity="${side === 'o' ? 1 : 0.45}"/>`;
       if (p.lab && side === 'o') g += `<text x="${SX(start[1])}" y="${(+SY(start[2]) + 3).toFixed(1)}" text-anchor="middle" font-size="7" font-weight="700" fill="${hot ? '#24452f' : '#f4f1e6'}">${p.lab}</text>`;
     }
+    if (side === 'o' && !run && B.assign) B.assign.reads.slice(0, 4).forEach((id, i) => { const p = B.O.find((q) => q.id === id); if (!p) return; const q = p.kf[0]; g += `<circle cx="${(+SX(q[1]) + 8).toFixed(1)}" cy="${(+SY(q[2]) + 9).toFixed(1)}" r="5" fill="#ffd24a"/><text x="${(+SX(q[1]) + 8).toFixed(1)}" y="${(+SY(q[2]) + 11.6).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="800" fill="#14161c">${i + 1}</text>`; });
     // defense
     for (const d of B.X) {
       const kf = cut(d.kf, tD), s0 = d.kf[0], rush = B.rushers.has(d);
@@ -3241,7 +3408,7 @@ const SimReplay = (() => {
     }
     return `<svg class="ps-svg" viewBox="0 0 ${Wp.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Play diagram">${g}</svg>`;
   }
-  return { build, html, play, diagram };
+  return { build, html, play, diagram, assign, prog, slots, USER, CX, RT, RNAME, LIKE, FORM, OLN, DEAD, IDROLE };
 })();
 
 /*/RP*/</script>
@@ -4086,7 +4253,7 @@ const SimReplay = (() => {
         $('tip').innerHTML = coach && !seen.o ? READ_TIP : '';
       }
     } else {
-      if (!AP.oc) AP.oc = A.aiOff(g);
+      if (!AP.oc) { AP.oc = A.aiOff(g); if (!AP.oc.st) A.strength(g, AP.oc); }
       const oc = AP.oc, O = g[g.poss];
       if (oc.st === 'punt') { if (pend) pend.play = 'punt'; return false; }
       if (oc.st) {
@@ -4106,7 +4273,7 @@ const SimReplay = (() => {
           const L = full.map((r, i) => [r, i]).filter(([r]) => r.grp === grp);
           return `<div class="ps-col" style="--c:${col}"><div class="ps-ch">${lab}</div>${L.map(([r, i]) => { const sel = AP.dsel && AP.dsel.i === i, fr = (sel && AP.dsel.fr) || r.front, open = sel || (AP.dg && AP.dg['d' + i]);
             return `<div role="button" tabindex="0" class="ps-row${r.star ? ' star' : ''}${sel ? ' sel' : ''}" data-dsheet="${i}" data-dfr="${fr}"><span role="button" class="ps-dg" data-dg="d${i}" title="Show the call">${open ? '▾' : '▸'}</span><span class="ps-nm">${sel ? '✅ ' : r.star ? '⭐ ' : ''}${typeof NNILEARN === 'object' && NNILEARN.onPlan(g, 'd', r.cov + '|' + r.pres) ? '📋 ' : ''}${A.COV[r.cov].label}${r.pres !== 'none' ? ' · ' + (r.pres === 'all' ? 'all-out blitz' : r.pres === 'fire' ? 'fire zone' : 'sim pressure') : ''}</span><span class="ps-w">${r.tag}</span>${open && typeof SimReplay !== 'undefined' && SimReplay.diagram ? `<span role="button" class="ps-dgw" data-dg="d${i}">${SimReplay.diagram(AP.oc, { pkg: r.pkg, front: fr, cov: r.cov, pres: r.pres }, 'd', false)}<span class="ps-dgc">Your ${A.PKG[r.pkg].label.replace(/ \(.*\)/, '')} ${A.FRONT[fr].replace(/ \(.*\)/, '')} front vs their ${A.FORMS[AP.oc.form].label.replace(/ \(.*\)/, '')}. Orange = rushers, blue = coverage.</span></span>` : ''}<span class="ps-fs">${(r.fixed ? [r.front] : ['over', 'under', 'odd', 'bear']).map((fk) => `<span role="button" class="ps-fc${fk === fr ? ' on' : ''}" data-dsheet="${i}" data-dfr="${fk}">${A.FRONT[fk].replace(/ \(.*\)/, '').replace('Odd / Tite', 'Odd')}</span>`).join('')}</span></div>`; }).join('')}</div>`;
-        }).join('') + '</div></div>' + (AP.dsel ? (() => { const r = full[AP.dsel.i], fr = AP.dsel.fr || r.front; return `<div class="ps-go"><span>✅ <b>${A.COV[r.cov].label}${r.pres !== 'none' ? ' · ' + (r.pres === 'all' ? 'all-out blitz' : r.pres === 'fire' ? 'fire zone' : 'sim pressure') : ''}</b> · ${A.PKG[r.pkg].label.replace(/ \(.*\)/, '')} ${A.FRONT[fr].replace(/ \(.*\)/, '').replace('Odd / Tite', 'Odd')}</span><button class="btn${AP.disg ? ' on' : ''}" data-ddisg="1" title="Show one shell, rotate to the real coverage at the snap">🎭 ${AP.disg ? 'Disguised: show ' + (A.COV[r.cov].high <= 1 ? 'two-high' : 'one-high') : 'Disguise it'}</button><button class="btn primary" data-dgo="1">▶️ Snap</button><button class="btn" data-dclr="1">✕</button><div class="ps-gt"><span>🔀 D-line:</span>${Object.keys(A.DGAME).map((k) => `<button class="chip${(AP.dgame || 'none') === k ? ' on' : ''}" data-dgame="${k}" title="${A.DGAME[k].what}">${A.DGAME[k].label}</button>`).join('')}</div><div class="ps-gt"><span>🏷️ Tag:</span>${Object.keys(A.DTAG).filter((k) => k !== 'robber' || A.COV[r.cov].high === 1).map((k) => `<button class="chip${(AP.dtag || 'none') === k ? ' on' : ''}" data-dtag="${k}" title="${A.DTAG[k].what || ''}">${A.DTAG[k].label}</button>`).join('')}</div><div class="hint" style="margin-top:4px">📚 What's this? ${C.rich('{dl_game|D-line games} · {te_twist} · {et_twist} · {tom_twist|Tom} · {line_slant|Slant} · {press|Press} · {robber|Robber} · {bracket|Bracket} · {qb_spy}')}</div></div>`; })() : '<p class="hint ps-pick">Tap a call to pick it (▸ shows the diagram), then snap.</p>');
+        }).join('') + '</div></div>' + (AP.dsel ? (() => { const r = full[AP.dsel.i], fr = AP.dsel.fr || r.front; return `<div class="ps-go"><span>✅ <b>${A.COV[r.cov].label}${r.pres !== 'none' ? ' · ' + (r.pres === 'all' ? 'all-out blitz' : r.pres === 'fire' ? 'fire zone' : 'sim pressure') : ''}</b> · ${A.PKG[r.pkg].label.replace(/ \(.*\)/, '')} ${A.FRONT[fr].replace(/ \(.*\)/, '').replace('Odd / Tite', 'Odd')}</span><button class="btn${AP.disg ? ' on' : ''}" data-ddisg="1" title="Show one shell, rotate to the real coverage at the snap">🎭 ${AP.disg ? 'Disguised: show ' + (A.COV[r.cov].high <= 1 ? 'two-high' : 'one-high') : 'Disguise it'}</button><button class="btn primary" data-dgo="1">▶️ Snap</button><button class="btn" data-dclr="1">✕</button>${(() => { const L = A.RULES[r.cov], cur = AP.rule && L && L[AP.rule] ? AP.rule : A.ruleDef(r, AP.oc.form); return L && Object.keys(L).length > 1 ? `<div class="ps-gt"><span>Rules:</span>${Object.entries(L).map(([k, v]) => `<button type="button" class="ps-fc${k === cur ? ' on' : ''}" data-trule="${k}" title="${v.d}">${v.n}</button>`).join('')}</div><p class="ps-rule">${L[cur].d}</p>` : ''; })()}<div class="ps-gt"><span>🔀 D-line:</span>${Object.keys(A.DGAME).map((k) => `<button class="chip${(AP.dgame || 'none') === k ? ' on' : ''}" data-dgame="${k}" title="${A.DGAME[k].what}">${A.DGAME[k].label}</button>`).join('')}</div><div class="ps-gt"><span>🏷️ Tag:</span>${Object.keys(A.DTAG).filter((k) => k !== 'robber' || A.COV[r.cov].high === 1).map((k) => `<button class="chip${(AP.dtag || 'none') === k ? ' on' : ''}" data-dtag="${k}" title="${A.DTAG[k].what || ''}">${A.DTAG[k].label}</button>`).join('')}</div><div class="hint" style="margin-top:4px">📚 What's this? ${C.rich('{dl_game|D-line games} · {te_twist} · {et_twist} · {tom_twist|Tom} · {line_slant|Slant} · {press|Press} · {robber|Robber} · {bracket|Bracket} · {qb_spy}')}</div></div>`; })() : '<p class="hint ps-pick">Tap a call to pick it (▸ shows the diagram), then snap.</p>');
       const sg = AP.sug, o = (v, t, on) => `<option value="${v}"${on ? ' selected' : ''}>${t}</option>`;
       h += `<details class="sec" style="margin-top:10px"><summary class="h2">🛠️ Build your own call</summary><div class="adv-build"><div><label>Front</label><select id="adF">${Object.keys(A.FRONT).map((k) => o(k, A.FRONT[k], k === (AP.pkg === 'heavy' ? 'bear' : sg.front))).join('')}</select></div>
           <div><label>Coverage</label><select id="adC">${Object.keys(A.COV).map((k) => o(k, A.COV[k].long, k === sg.cov)).join('')}</select></div>
@@ -4159,10 +4326,11 @@ const SimReplay = (() => {
       return { grp, pkg, front: fr, cov, pres: pr, tag, star: dc || tend, fixed: !!fr0 };
     }).filter((r, i, a) => a.findIndex((x) => x.grp === r.grp && x.cov === r.cov && x.pres === r.pres && x.pkg === r.pkg) === i);
   }
-  function breakHuddle(oc) { AP.oc = oc; AP.dc = A.aiDef(g, oc); AP.look = A.look(g, AP.dc); AP.stage = 'line'; renderCalls(); if (window.__nniStage) window.__nniStage('next', true); }
+  function breakHuddle(oc) { AP.oc = oc; AP.dc = A.aiDef(g, oc); AP.look = A.look(g, AP.dc); A.strength(g, AP.oc); AP.stage = 'line'; renderCalls(); if (window.__nniStage) window.__nniStage('next', true); }
   function snapAdv(oc, dc) { document.body.classList.remove('cl-line'); (g.tipSeen = g.tipSeen || {})[userOnOffense() ? 'o' : 'd'] = 1; idleStop(); stopSong(); const e = A.play(g, oc, dc); if (e) e.byUser = true; AP = null; after(e, null); }
   function advClick(b) {
-    const ds = b.dataset; if ((ds.tprot || ds.thunt) && AP && AP.oc && window.NNITEACH && NNITEACH.lineClick(b, AP)) { renderCalls(); return true; }
+    const ds = b.dataset; if (ds.tflip && AP && AP.oc) { AP.oc = Object.assign({}, AP.oc, { str: AP.oc.str === 'L' ? 'R' : 'L' }); renderCalls(); return true; } if (ds.trule && AP) { AP.rule = ds.trule; renderCalls(); return true; }
+    if ((ds.tprot || ds.thunt) && AP && AP.oc && window.NNITEACH && NNITEACH.lineClick(b, AP)) { renderCalls(); return true; }
     if (ds.dg) { const D2 = (AP.dg = AP.dg || {}); D2[ds.dg] = !D2[ds.dg]; renderCalls(); return true; }
     if (ds.asheet != null) { AP.sel = { i: +ds.asheet, af: +(ds.af || 0) }; renderCalls(); return true; }
     if (ds.ago) { const c = AP.full[AP.sel.i], f = c.forms[AP.sel.af] || c.forms[0]; breakHuddle({ pers: f.pers, form: f.form, concept: c.concept }); return true; }
@@ -4170,7 +4338,7 @@ const SimReplay = (() => {
     if (ds.ddisg) { AP.disg = !AP.disg; renderCalls(); return true; }
     if (ds.dgame) { AP.dgame = ds.dgame; renderCalls(); return true; }
     if (ds.dtag) { AP.dtag = ds.dtag; renderCalls(); return true; }
-    if (ds.dgo) { const c = AP.dfull[AP.dsel.i]; snapAdv(AP.oc, { pkg: c.pkg, front: AP.dsel.fr || c.front, cov: c.cov, pres: c.pres, disg: !!AP.disg, game: AP.dgame || 'none', tag: AP.dtag === 'robber' && A.COV[c.cov].high !== 1 ? 'none' : (AP.dtag || 'none') }); return true; }
+    if (ds.dgo) { const c = AP.dfull[AP.dsel.i]; snapAdv(AP.oc, { rule: AP.rule && A.RULES[c.cov] && A.RULES[c.cov][AP.rule] ? AP.rule : A.ruleDef(c, AP.oc.form), pkg: c.pkg, front: AP.dsel.fr || c.front, cov: c.cov, pres: c.pres, disg: !!AP.disg, game: AP.dgame || 'none', tag: AP.dtag === 'robber' && A.COV[c.cov].high !== 1 ? 'none' : (AP.dtag || 'none') }); return true; }
     if (ds.dclr) { AP.dsel = null; renderCalls(); return true; }
     if (ds.dsheet != null) { AP.dsel = { i: +ds.dsheet, fr: ds.dfr || null }; renderCalls(); return true; }
     if (ds.dpkg) { AP.pkg = ds.dpkg; AP.dsel = null; renderCalls(); return true; }
@@ -4333,7 +4501,7 @@ const NNIBC = (() => {
     const fav = me === 'home' || me === 'away' ? me : 'home';
     const dir = oSide === fav ? 1 : -1;
     const los = dir === 1 ? 10 + e.ball0 : 110 - e.ball0; // absolute field X (0..120 with end zones)
-    const toW = (x, y) => [los + dir * y, 26.65 - dir * x];
+    const bx0 = B.bx || 0, toW = (x, y) => [los + dir * y, 26.65 - dir * (x + bx0)];
     const K = kits(g, oSide);
     const players = [];
     B.O.forEach((p, i) => players.push({ side: 'o', kf: p.kf, num: numFor(g, oSide, p.id, i, false), hot: p === B.carrier || p === B.target, k: K.o, lab: p.lab }));
@@ -5055,7 +5223,7 @@ const NNISHEET = (() => {
     const me = window.__nniMe(), off = g.poss === me; let dc = null, name = null;
     if (off) { if (AP.stage !== 'line' || !AP.dc) return null; dc = Object.assign({}, AP.dc, { cov: (AP.look && AP.look.shown) || AP.dc.cov, pres: 'none' }); name = `${AP.look.hi >= 2 ? 'two safeties deep' : AP.look.hi === 1 ? 'one safety deep' : 'no deep safety'}`; }
     else { const r = AP.dsel && AP.dfull && AP.dfull[AP.dsel.i]; if (r) { let cov = r.cov; if (AP.disg) cov = A.COV[cov].high <= 1 ? 'c4' : 'c3'; dc = { pkg: r.pkg, front: AP.dsel.fr || r.front, cov, pres: 'none' }; name = AP.disg ? 'disguised' : A.COV[r.cov].label; } else { const q = AP.sug || {}; dc = { pkg: AP.pkg || q.pkg || 'nickel', front: q.front || 'over', cov: 'c3', pres: 'none' }; } }
-    const B = (SimReplay.build0 || SimReplay.build)({ res: 'inc', yards: 0, text: '', togo: g.togo, ball0: g.ball, offKey: 'short_pass', offRole: 'WR1', defRole: 'CB1', side: g.poss, adv: { oc: AP.oc, dc } }); if (!B) return null;
+    const B = (SimReplay.build0 || SimReplay.build)({ res: 'inc', yards: 0, text: '', togo: g.togo, ball0: g.ball, offKey: 'short_pass', offRole: 'WR1', defRole: 'CB1', side: g.poss, bx: A.ballX(g), adv: { oc: AP.oc, dc } }); if (!B) return null;
     const ax = (x) => (Math.abs(x) < 8.6 ? x * 1.2 : x), hid = AP.oc.hunt && { WR1: 'X', WR2: 'Z', SLOT: 'H', TE: 'Y', RB: 'R' }[AP.oc.hunt], at0 = (p) => { let k = p.kf[0]; for (const q of p.kf) if (q[0] <= 0.1401) k = q; return k; };
     const O = B.O.map((p) => { const k = at0(p), q = p.id === 'Q', y = k[2]; return { x: /^OL/.test(p.id) ? -1.2 - Math.abs(k[1]) * 0.07 : q && y > -2 ? -3.1 : y < -1.5 ? y * 1.2 : -1.3, y: ax(k[1]), dn: /^OL/.test(p.id) || (Math.abs(k[1]) < 7 && y > -1.1), hot: p.id === hid, fr: AP.oc.mot && p.id === hid ? ax(p.kf[0][1]) : null }; });
     const X = B.X.map((p) => { const k = p.kf[0]; return { id: p.id, x: /^DL/.test(p.id) ? 1.6 : k[2] < 2 ? 2.2 : k[2] < 5 ? k[2] + 0.8 : k[2], y: ax(k[1]), dn: /^DL/.test(p.id) }; });
@@ -5109,7 +5277,7 @@ const NNISHEET = (() => {
       for (const [x, y] of O) pl += man(x, y, K.o, 1, x > -2 && Math.abs(y) < 9);
     }
     pl += `<ellipse cx="${(ko ? 0 : 0.3) * U}" cy="0" rx="8" ry="5" fill="#8a4b1c" stroke="#fff" stroke-width="1.5"/>`;
-    s += `<g class="ff-mv ff-team" style="transform:translate(${los}px,${cy}px) scale(${dir},1)">${pl}</g>`;
+    s += `<g class="ff-mv ff-team" style="transform:translate(${los}px,${cy + dir * U * (ko || typeof SimAdv === 'undefined' || !g.adv ? 0 : SimAdv.ballX(g))}px) scale(${dir},1)">${pl}</g>`;
     // down & distance tag at the line
     const tag = ko ? 'KICKOFF' : g.pat ? 'TRY' : `${['', '1ST', '2ND', '3RD', '4TH'][g.down]} & ${g.togo >= 100 - g.ball ? 'GOAL' : g.togo}`;
     const tx = Math.max(70, Math.min(W - 70, los));
@@ -7973,6 +8141,7 @@ body.cl-prac #callJump,body:not(.cl-game) #callJump{display:none!important}
 .pr-m summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 2px}
 #prac .bc-ctl{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:6px}#prac .bc-ctl .btn{flex:0 0 auto;width:auto!important;font-size:13px;padding:8px 11px;margin:0}
 #prac [data-bc=board]{display:none}
+.tc-d{border-top:1px solid var(--line)}.tc-d summary{cursor:pointer;font-weight:700;font-size:14px;padding:10px 0}.tc-d ul{margin:0 0 8px;padding-left:18px;font-size:14px;line-height:1.5;color:#c3cde6}.tl-h{display:flex;align-items:center;justify-content:space-between;gap:10px}.tl-h .btn{width:auto!important;min-height:42px;padding:8px 14px;font-size:13.5px;margin:0;flex:none}.tl-h span{font-size:13.5px;line-height:1.4;color:#c3cde6}.ps-rule{flex:1 1 100%;font-size:12.5px;line-height:1.35;color:#c3cde6;margin:0}
 /*/TEACHCSS*/</style>
 <script>/*TEACH*/
 // Why it worked (Dec 30): one plain line after every snap, the key defender circled in the replay, reads, protection,
@@ -8030,8 +8199,9 @@ const NNITEACH = (() => {
       return good ? mk(F('{D} was late getting off his block, so the screen had room.', k.U), k.U, t) : mk(F(W.man ? '{D} was locked on in man coverage and got to it right away.' : '{D} was sitting underneath in zone, right where the screen went.', k.U), k.U, t);
     }
     const T = W.reads[W.read - 1] || W.reads[0], tp = B.target ? at(B.target.kf, Math.min(0.8, t + 0.05)) : [0, 8], k = kinds(B, tp[0], tp[1], t); let md = null; for (const [d, r] of B.manMap) if (r === B.target) md = d;
+    if (W.man && T.rt === 'swing' && (!md || !/^LB/.test(md.id))) { const q = B.lbs.filter((d) => !B.rushers.has(d)); if (q.length) md = near(q, tp[0], tp[1], t); }
     const Z = ZL[T.rt] || ZL.slant, open = W.end === 'open' || W.end === 'dump', D = W.man && md ? md : W.man ? k.A : Z[0] === 'U' && !open && deepCov[T.rt] ? k.H : k[Z[0]] || k.A;
-    let l = W.man ? (ML[T.rt] || [`{D} was a step behind on the ${A.RTN[T.rt]}`, `{D} was all over the ${A.RTN[T.rt]}`])[open ? 0 : 1] : Z[open ? 1 : 2];
+    let l = W.man ? (ML[T.rt] || [`{D} was a step behind on the ${T.n || A.RTN[T.rt]}`, `{D} was all over the ${T.n || A.RTN[T.rt]}`])[open ? 0 : 1] : Z[open ? 1 : 2];
     if (W.end === 'dump') return mk(`Nobody was open downfield, so he took the checkdown${res === 'comp' ? '' : ' and missed it'}.`, D, t);
     if (W.end === 'away') return mk(F(l, D) + '. Nothing else was open, so he threw it away.', D, t);
     l = F(l, D);
@@ -8048,16 +8218,17 @@ const NNITEACH = (() => {
   function runWhy(g, e, B, W, C, F, mk, pre) {
     const a = e.adv, good = e.yards >= Math.min(4, e.togo || 4), t = B.Th, ds = other(e.side), fx = W.fx.filter(([v]) => (good ? v > 0.04 : v < -0.04)).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]))[0], bl = [...B.rushers].filter((d) => !B.dl.includes(d))[0]; let D = B.tk, l, lab;
     if (a.oc.concept === 'sneak') return mk(good ? 'A sneak only needs a push: the center and guards got it.' : F('{D} got under the push.', D), D, t);
-    const extra = B.X.find((d) => d.id === 'S2') || D;
+    const extra = (B.BK && B.BK.free[0]) || B.X.find((d) => d.id === 'S2') || D;
     const v = (L) => L[(e.ball0 + e.clock + e.yards * 3 + 300) % L.length];
     if (!fx) l = e.yards >= 10 ? v(['Even numbers up front. {D} got blocked, and there was nobody left behind him.', '{D} was the one they had to block, and they did. After that it was open grass.']) : good ? v(['{D} got blocked. Even numbers, and the line won.', 'It was man on man up front, and the blocker got the better of {D}.', '{D} got moved off his spot, and that was the hole.']) : e.yards <= 0 ? v(['{D} beat his block at the line. The numbers were even; this one was won up front.', '{D} was in the backfield before the hole could open.']) : v(['{D} got off his block in time. The numbers were even.', 'Everyone was blocked at first, but {D} shed his man and made the stop.']);
     else switch (fx[1]) {
-      case 'num': if (good) l = W.blk <= W.box ? 'Good numbers up front once the read is counted. {D} was a step late.' : v([`${W.blk} blockers for ${W.box} in the box. ${B.dl.includes(D) ? '{D} got sealed off.' : '{D} had to come from too far away.'}`, `A light box: ${W.box} defenders, ${W.blk} blockers. {D} got there late.`]); else { D = a.box > 6.5 && A.COV[a.dc.cov].high <= 1 && /^(DL)/.test(D.id) ? extra : D; l = W.box <= W.blk ? 'They had just enough bodies up front, and {D} came free.' : v([`${W.box} in the box against ${W.blk} blockers. {D} was the one nobody could block.`, `They had one more than the offense could block, and {D} came free.`, `Loaded box, ${W.box} against ${W.blk}. {D} was unblocked.`]); lab = 'Extra man'; } break;
+      case 'num': if (good) l = W.blk <= W.box ? 'Good numbers up front once the read is counted. {D} was a step late.' : v([`${W.blk} blockers for ${W.box} in the box. ${B.dl.includes(D) ? '{D} got sealed off.' : '{D} had to come from too far away.'}`, `A light box: ${W.box} defenders, ${W.blk} blockers. {D} got there late.`]); else { D = B.BK && B.BK.free.length ? (B.BK.free.includes(D) ? D : B.BK.free[0]) : a.box > 6.5 && A.COV[a.dc.cov].high <= 1 && /^(DL)/.test(D.id) ? extra : D; l = W.box <= W.blk ? 'They had just enough bodies up front, and {D} came free.' : v([`${W.box} in the box against ${W.blk} blockers. {D} was the one nobody could block.`, `They had one more than the offense could block, and {D} came free.`, `Loaded box, ${W.box} against ${W.blk}. {D} was unblocked.`]); lab = 'Extra man'; } break;
       case 'front': l = good ? `${C.label} is a good answer to the ${A.FRONT[a.dc.front].replace(/ \(.*/, '')} front. {D} was the man they moved.` : `The ${A.FRONT[a.dc.front].replace(/ \(.*/, '')} front is a tough look for ${C.label}. {D} held his ground.`; if (B.dl.length) D = near(B.dl, 1.5, 0.8, t); break;
       case 'pres': D = bl || D; l = 'They blitzed, and {D} ran himself out of the play.'; lab = 'Blitzer'; break;
       case 'blitz': D = bl || D; l = good ? v(['{D} blitzed away from the run and left his spot empty.', 'The run went right where {D} had just blitzed from.']) : v(['{D} blitzed right into the run.', 'They guessed right: {D} blitzed the gap the run was going to.']); lab = 'Blitzer'; break;
       case 'cov': l = good ? 'They were in man coverage, chasing receivers. {D} was late to see the run.' : 'Zone coverage kept eyes in the backfield. {D} saw it all the way.'; break;
       case 'game': l = (a.notes[0] || '').replace(/: penetration.*/, '.'); break;
+      case 'room': { const rm = Math.round(26.65 + (e.bx || 0) * (B.sg < 0 ? 1 : -1)); l = good ? `They ran it to the wide side, with ${rm} yards of grass. {D} could not get there.` : `They ran it into the boundary. Only ${rm} yards to the sideline, and {D} had help from it.`; break; }
       case 'seq': l = seqLine(W) + ' {D} was leaning the other way.'; lab = 'Leaning'; break;
       case 'jump': l = `They have seen a lot of ${sObj(W.jump.id).n}. {D} was moving before the handoff.`; lab = 'Jumped it'; break;
     }
@@ -8077,12 +8248,32 @@ const NNITEACH = (() => {
   function readsHTML(g, e) {
     const W = e.adv && e.adv.why; if (!W) return ''; const R = [];
     if (W.reads) { const st = (x, i) => (i === W.read - 1 ? (W.end === 'open' ? ['Open', 'g'] : W.end === 'dump' ? ['Checkdown', 'g'] : W.end === 'away' ? ['Covered, thrown away', 'r'] : ['Covered, forced', 'r']) : x.s === 'c' ? ['Covered', 'r'] : ['Not reached', '']);
-      R.push(`<h4>His reads</h4><ol class="tc-r">${W.reads.map((x, i) => { const s = st(x, i); return `<li class="${i === W.read - 1 ? 'on' : ''}"><b>${cap(A.RTN[x.rt])}</b><span>${esc(oname(g, e.side, x.r))} against the ${POS[x.d] || 'linebacker'}</span><em class="${s[1]}">${s[0]}</em></li>`; }).join('')}</ol>${W.press ? '<p>Pressure cut his time short.</p>' : ''}`); }
+      R.push(`<h4>His reads</h4><ol class="tc-r">${W.reads.map((x, i) => { const s = st(x, i); return `<li class="${i === W.read - 1 ? 'on' : ''}"><b>${cap(x.n || A.RTN[x.rt])}</b><span>${esc(oname(g, e.side, x.r))} against the ${POS[x.d] || 'linebacker'}</span><em class="${s[1]}">${s[0]}</em></li>`; }).join('')}</ol>${W.press ? '<p>Pressure cut his time short.</p>' : ''}`); }
     if (W.kind === 'pass') { const p = Math.round(100 * W.pp), src = W.src ? `Pressure came from the ${SIDE[W.src]}. ` : 'They rushed four. '; R.push(`<h4>Protection</h4><p>${A.PROT[W.prot]}. ${src}${W.hot > 0 ? 'The protection was pointed at it. ' : W.hot < 0 ? (W.prot === 'free' ? 'Five blockers were not enough. ' : 'The line went the other way. ') : ''}A play like this gets pressured about ${p}% of the time.</p>`); }
     else R.push(`<h4>Numbers</h4><p>${W.box} in the box against ${W.blk} blockers.</p>`);
+    R.push(coachHTML(g, e));
     if (W.help) R.push(`<p>They doubled ${esc(oname(g, e.side, W.help))}, so everyone else had one defender.</p>`); if (W.helpAdj) R.push(`<p>You have gone to ${esc(oname(g, e.side, W.helpAdj))} a lot. They are sliding help to him.</p>`);
     return R.join('');
   }
+  /*COACHUI*/
+  const BKT = { base: (b, d) => `${b} blocks ${d}`, reach: (b, d) => `${b} reaches ${d}`, down: (b, d) => `${b} blocks down on ${d}`, double: (b, d, c) => `${b} helps double ${d}${c ? `, then climbs to ${c}` : ''}`, climb: (b, d) => `${b} goes straight up to ${d}`, kick: (b, d) => `${b} pulls across and kicks out ${d}`, wrap: (b, d) => `${b} pulls and turns up on ${d}`, trap: (b, d) => `${b} traps ${d}`, lead: (b, d) => `${b} leads on ${d}` };
+  function blockerName(B, b) { const i = B.O.indexOf(b); if (/^OL/.test(b.id)) return SimReplay.OLN[B.sg < 0 ? 4 - i : i]; return { Y: 'tight end', T: 'second tight end', F: 'fullback', R: 'running back', H: 'slot' }[b.id.replace(/b+$/, '')] || 'receiver'; }
+  function defName(B, d) { const x = d.kf[0][1], s = Math.abs(x) < 1.6 ? 'middle ' : (x < 0 ? 'left ' : 'right '); const k = roleOf(B, d); return k === 'S2' ? 'the safety in the box' : k === 'NB' ? 'the nickel' : `the ${/^LB/.test(k) ? s + 'linebacker' : Math.abs(x) < 0.7 ? 'nose' : s + (POS[k] || 'defender')}`; }
+  function coachHTML(g, e) {
+    const a = e.adv, W = a.why, C = A.CON[a.oc.concept], out = []; let B = null; try { B = (SimReplay.build0 || SimReplay.build)(e.res === 'penalty' && e.pres ? Object.assign({}, e, { res: e.pres }) : e); } catch (err) { return ''; }
+    if (B.BK) { // who had who
+      const L = B.BK.list.map((q) => cap(BKT[q.kind](`the ${blockerName(B, q.b)}`, defName(B, q.d), q.climb ? defName(B, q.climb) : ''))), fr = B.BK.free.map((d) => defName(B, d));
+      out.push(`<details class="tc-d"><summary>Who blocked who</summary><ul>${L.map((x) => `<li>${x}.</li>`).join('')}</ul>${B.BK.key ? `<p>Nobody blocks ${defName(B, B.BK.key)}. The quarterback reads him.</p>` : ''}<p>${fr.length ? `Not blocked: ${fr.join(' and ')}.` : 'Everyone in the box had a blocker.'}</p></details>`);
+      out.push(`<details class="tc-d"><summary>Defensive run fits</summary><ul>${B.BK.fits.map((q) => `<li>${cap(defName(B, q.d))}: ${q.gap}.</li>`).join('')}</ul></details>`);
+    }
+    const ru = A.rulePlain(a.dc); if (ru && W.kind === 'pass') out.push(`<details class="tc-d"><summary>${A.COV[a.dc.cov].label} rules: ${ru.n}</summary><p>${ru.d}</p><p>${wheelRule(a.dc)}</p></details>`);
+    const T = W.reads && W.reads[W.read - 1], cp = A.CP[T ? T.rt : W.kind === 'run' ? A.cpKey(a.oc.concept) : 'bubble'], ex = W.kind === 'pass' && (e.res === 'sack' || (W.press && e.res !== 'comp')) ? A.CP.prot : null;
+    if (cp) out.push(`<details class="tc-d"><summary>Coaching points</summary><ul>${(ex || cp).map((x) => `<li>${x}</li>`).join('')}</ul></details>`);
+    if (e.bx != null) out.push(`<p>Ball on the ${A.hashName(e.bx).replace('middle of the field', 'middle')}. Formation strength was ${sideWord(e.bx, a.oc.str)}.</p>`);
+    return out.join('');
+  }
+  const wheelRule = (dc) => ({ c4: { mod: 'Wheel: the outside linebacker carries him until the corner can take over.', palms: 'Wheel: the corner has him, because number 2 went to the flat.', solo: 'Wheel from number 3: the inside linebacker has to run with him.', spot: 'Wheel: nobody carries him by rule. This is the weak spot.' }[dc.rule], c3: { match: 'Wheel: the flat defender runs with him.', cloud: 'Wheel to the strong side: the low corner takes him.' }[dc.rule] || 'Wheel: the corner has him if number 1 goes inside.', c2: 'Wheel: the corner in the flat has to sink with him.', c6: 'Wheel: strong side the linebacker carries him, weak side the corner sinks.' }[dc.cov] || 'Wheel: whoever has him in man runs with him.');
+  const sideWord = (x, str) => { const r = str !== 'L', to = Math.abs(x) < 1 ? '' : (r ? x < 0 : x > 0) ? ', to the field' : ', into the boundary'; return `${r ? 'right' : 'left'}${to}`; };
   function setupsHTML(g, side, mine) {
     const L = A.setups(g, side).filter((x) => x.n >= 2 && (x.lv > 0.1 || x.jump > 0)).sort((a, b) => b.lv - a.lv).slice(0, 3); if (!L.length) return `<p>${mine ? 'Nothing yet. Call the same kind of play a few times and the defense starts to lean. That is when the counter-punch opens.' : 'Nothing yet.'}</p>`;
     return L.map((x) => `<div class="tc-s"><b>${x.n} ${x.s.n}</b>${bar(x.lv)}<span>${x.s.does}${x.lv >= 0.6 ? '. ' + (mine ? 'Now is the time for ' : 'Watch for ') + x.s.next : ''}.${x.jump > 0.25 && mine ? ` They are starting to jump the ${x.s.n}.` : ''}</span></div>`).join('');
@@ -8106,6 +8297,7 @@ const NNITEACH = (() => {
       if (M.length) h += `<div class="tl"><b>Matchup</b><div class="tl-g tl-m">${M.map((m) => `<button type="button" class="btn${oc.hunt === m.role ? ' on' : ''}" data-thunt="${m.role}" data-tm="${m.mot}" aria-pressed="${oc.hunt === m.role}">${esc(mvName(g, m))}</button>`).join('')}</div>${oc.hunt && oc.mot || motion ? `<span>${A.ISMAN[dc.cov] ? 'A defender ran with him: man coverage.' : 'Nobody ran with him: zone.'}</span>` : ''}</div>`;
       else if (motion) h += `<div class="tl"><span>${A.ISMAN[dc.cov] ? 'A defender ran with the motion: man coverage.' : 'Nobody ran with the motion: zone.'}</span></div>`;
     }
+    { const x = A.ballX(g); h = `<div class="tl tl-h"><span>${x === 0 || Math.abs(x) < 1 ? 'Ball in the middle.' : `Ball on the ${A.hashName(x)}.`} Strong ${sideWord(x, oc.str)}.</span><button type="button" class="btn" data-tflip="1">Flip it</button></div>` + h; }
     const p = A.primed(g, g.poss, oc.concept); if (p && p.lv > 0.3) h += `<div class="tl"><span>Set up: ${p.s.does.charAt(0).toLowerCase() + p.s.does.slice(1)}.</span></div>`;
     return h;
   }
