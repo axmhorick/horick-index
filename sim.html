@@ -2505,7 +2505,7 @@ const SimAdv = (() => {
   const K = { off: -0.7, runOff: 0.93, runBox: 0.14, run: 0.06, pass: 0.09 }; // calibration: K.off centres the concept matrix on real scoring
 
   function allowed(cid, fid, T) {
-    const C = CON[cid], F = FORMS[fid]; if (!C || !F) return false;
+    const C = CON[cid], F = FORMS[fid]; if (!C || !F || (C.custom && C.form !== fid)) return false;
     if (F.empty && C.kind !== 'pass' && !C.empty) return false;
     if (F.empty && ['screen_rb', 'pa_boot', 'pa_shot', 'pa_naked', 'pa_yankee', 'flea', 'te_screen'].includes(cid)) return false;
     if (C.fb && !['iform', 'jumbo', 'flexbone'].includes(fid)) return false;
@@ -2530,8 +2530,9 @@ const SimAdv = (() => {
   const STY_PERS = { option: { 21: 0.5, 22: 0.4, 12: 0.1 }, power: { 12: 0.45, 11: 0.35, 21: 0.12, 13: 0.08 }, balanced: { 11: 0.6, 12: 0.3, 21: 0.05, 13: 0.05 }, spread: { 11: 0.75, 10: 0.15, 12: 0.1 }, airraid: { 10: 0.45, 11: 0.5, 12: 0.05 }, vertical: { 11: 0.7, 12: 0.2, 10: 0.1 } };
   const STY_RUN = { option: { option: 0.55, iz: 0.15, power: 0.1, counter: 0.1, qbpower: 0.1 }, power: { power: 0.26, counter: 0.15, duo: 0.18, iz: 0.15, oz: 0.08, gt_counter: 0.06, iso: 0.05, trap: 0.04, toss: 0.03 }, balanced: { iz: 0.26, oz: 0.22, duo: 0.12, power: 0.12, counter: 0.08, jet: 0.05, split_zone: 0.06, toss: 0.04, pin_pull: 0.03, trap: 0.02 }, spread: { iz: 0.3, option: 0.22, counter: 0.12, draw: 0.08, jet: 0.08, qbpower: 0.05, split_zone: 0.06, qb_draw: 0.05, gt_counter: 0.04 }, airraid: { iz: 0.32, draw: 0.22, oz: 0.18, counter: 0.08, jet: 0.08, qb_draw: 0.07, trap: 0.05 }, vertical: { oz: 0.3, iz: 0.26, power: 0.13, counter: 0.08, jet: 0.08, split_zone: 0.06, pin_pull: 0.05, toss: 0.04 } };
   const PERS_FORM = { 10: { doubles: 0.5, trips: 0.3, empty: 0.2 }, 11: { doubles: 0.3, trips: 0.3, trey: 0.1, bunch: 0.1, pistol: 0.12, empty: 0.08 }, 12: { ace: 0.35, trey: 0.25, pro: 0.2, pistol: 0.15, bunch: 0.05 }, 13: { jumbo: 0.6, ace: 0.4 }, 20: { doubles: 0.6, pistol: 0.2, empty: 0.2 }, 21: { iform: 0.6, pistol: 0.4 }, 22: { jumbo: 0.5, iform: 0.5 } };
+  let USERT = null; const tendOf = (n) => (USERT && USERT[n] ? Object.assign({}, TEND && TEND[n], USERT[n]) : TEND && TEND[n]); // an opponent the user loaded comes first
   function profile(T, b) {
-    const P = TEND && TEND[T.name], o = P && P.off && (P.off[b] || P.off.e);
+    const P = tendOf(T.name), o = P && P.off && (P.off[b] || P.off.e);
     if (o) return { src: 'pff', run: o.run, pers: o.pers, form: o.form, runc: Object.fromEntries(Object.entries(o.runc || {}).map(([k, v]) => [RUNMAP[k] || 'iz', v])), passc: o.passc, tempo: P.tempo, rpo: P.rpo };
     const st = T.style || 'balanced', pers = { ...STY_PERS[st] };
     if (b === 's' || b === 'gl') { for (const k of ['12', '13', '21', '22']) pers[k] = (pers[k] || 0) + 0.2; if (st !== 'option') pers['13'] = (pers['13'] || 0) + 0.15; }
@@ -2548,7 +2549,7 @@ const SimAdv = (() => {
     const t0 = Object.values(o).reduce((a, v) => a + v, 0), L = Object.entries(o).map(([k, v]) => [k, v * Math.exp(amt * (2 * h(name + '|' + k) - 1))]), t = L.reduce((a, x) => a + x[1], 0) || 1; return Object.fromEntries(L.map(([k, v]) => [k, v * t0 / t]));
   }
   function dprofile(T, b) {
-    const P = TEND && TEND[T.name], d = P && P.def && P.def[b];
+    const P = tendOf(T.name), d = P && P.def && P.def[b];
     return { src: d ? 'pff' : 'public', cov: (d && d.cov && Object.keys(d.cov).length ? d.cov : tilt(D_COV[b], T.name, 0.9)), blitz: d ? d.blitz : D_BLITZ[b] * Object.values(tilt({ blitz: 1, rest: 1 }, T.name, 0.45))[0], pkg: (P && P.pkg) || null, front: (P && P.front && Object.keys(P.front).length ? P.front : tilt({ over: 0.4, under: 0.35, odd: 0.2, bear: 0.05 }, T.name, 0.8)) };
   }
 
@@ -3012,7 +3013,7 @@ const SimAdv = (() => {
     if (a.notes && a.notes.length) t += a.notes.join(' ') + ' ';
     return t + (ok ? '✅' : '❌');
   }
-  return { RULES, ruleOf, ruleDef, rulePlain, ballX, hashName, strength, roomFor, CP, cpKey, newSpot, CONS: CON, FAMSX: FAMS, setups, matchups, progOf, coverMan, PROT, RTN, ISMAN, SETUP, primed, srcOf, DGAME, DTAG, PERS, FORMS, CON, COV, PKG, FRONT, PRES, FAMS, BUCKET, K, setTend: (t) => { TEND = t; }, hasTend: () => !!TEND, bucket, sitLabel, formsFor, conceptsFor, allowed, profile, dprofile, look, resolve, aiOff, aiDef, setup, play, kneel, spike, simDrive, simToEnd, callSheet, scout, film, labelOff, labelDef, boxOf, weightOf };
+  return { OPEN, setUser: (u) => { USERT = u; }, RULES, ruleOf, ruleDef, rulePlain, ballX, hashName, strength, roomFor, CP, cpKey, newSpot, CONS: CON, FAMSX: FAMS, setups, matchups, progOf, coverMan, PROT, RTN, ISMAN, SETUP, primed, srcOf, DGAME, DTAG, PERS, FORMS, CON, COV, PKG, FRONT, PRES, FAMS, BUCKET, K, setTend: (t) => { TEND = t; }, hasTend: () => !!TEND, bucket, sitLabel, formsFor, conceptsFor, allowed, profile, dprofile, look, resolve, aiOff, aiDef, setup, play, kneel, spike, simDrive, simToEnd, callSheet, scout, film, labelOff, labelDef, boxOf, weightOf };
 })();
 
 /*/ADV*/</script>
@@ -4288,6 +4289,7 @@ const SimReplay = (() => {
   }
   // ---- play sheet helpers ----
   const SHEET_O = [['🏃 Runs', '#35d07f', (C) => C.kind === 'run'], ['⚡ Quick game', '#3ee0ff', (C) => C.fam === 'quick'], ['🎯 Dropback', '#7aa2ff', (C) => C.fam === 'mid'], ['🚀 Shots', '#ff7a1a', (C) => C.fam === 'deep'], ['🎭 Play action', '#c08cff', (C) => C.fam === 'pa'], ['🪤 Screens & RPOs', '#ffc53d', (C) => C.fam === 'screen' || C.fam === 'rpo']];
+  SHEET_O.forEach((x) => { const q = x[2]; x[2] = (C) => !C.custom && q(C); }); SHEET_O.unshift(['📓 Mine', '#ffd24a', (C) => !!C.custom]);
   const SHEET_D = [['🧱 Zone', '#3ee0ff', 'zone'], ['🔒 Man', '#7aa2ff', 'man'], ['🔥 Pressure', '#ff7a1a', 'pres'], ['🎯 Situational', '#c08cff', 'sit']];
   function shortBeat(C) { let b = C.beats.split(':')[0]; if (b.length > 30) b = b.slice(0, 30).replace(/\s+\S*$/, '') + '…'; return 'Beats ' + b; }
   function offSheet(bk) {
@@ -7319,6 +7321,7 @@ const NNILEARN = (() => {
       else if (m === 'read') { setCam([S.los - (por ? 17 : 15), por ? 19 : 15, 26.67], [S.los + (por ? 5.5 : 7), 0, 26.67]); cam.focal = por ? W * 1.12 : Math.min(W * 0.8, H * 1.5); }
       else if (m === 'qb' && S.qb >= 0) { let [qx, qy] = pos(S, S.qb, t); if (S.car >= 0 && S.car !== S.qb && t > T0 + 0.25) { const [cx, cy] = pos(S, S.car, t); qx = lerp(qx, cx - 6, 0.6); qy = lerp(qy, cy, 0.6); } setCam([qx - 0.6, 2.25, qy], [qx + 24, 0.9, lerp(qy, 26.67, 0.12)]); cam.focal = Math.min(W, H * 1.4) * 0.5; }
       else if (m === 'safety' && S.deep >= 0) { const [sx, sy] = pos(S, S.deep, t); setCam([sx + 1.2, 2.4, sy], [Math.min(sx - 8, b[0]), 1.3, lerp(sy, b[1], 0.6)]); cam.focal = Math.min(W, H * 1.4) * 0.7; }
+      else if (m === 'man' && S.P[V.pi]) { const p = S.P[V.pi], [mx, my] = pos(S, V.pi, t), d = p.side === 'o' ? 1 : -1, tx = d > 0 ? mx + 22 : Math.min(mx - 9, b[0] - 4); setCam([mx - d * 0.7, 2.3, my], [tx, 0.9, lerp(my, d > 0 ? 26.67 : b[1], d > 0 ? 0.25 : 0.55)]); cam.focal = Math.min(W, H * 1.4) * 0.55; }
       else if (m === 'sky') { const fx = clamp(F[0] + 4, 10, 110); setCam([fx, por ? 70 : 58, 26.67 + 6], [fx, 0, 26.67]); cam.focal = Math.min(W * 1.05, H * 1.9); }
       else { const O = V.orbit, c = [F[0] + (O.dx == null ? 6 : O.dx), O.h || 0, F[1]]; setCam([c[0] + Math.cos(O.yaw) * Math.cos(O.pitch) * O.dist, Math.sin(O.pitch) * O.dist, c[2] + Math.sin(O.yaw) * Math.cos(O.pitch) * O.dist], c); }
     }
@@ -7327,7 +7330,7 @@ const NNILEARN = (() => {
       const t = clamp(V.c / DUR, 0, S.tEnd + 0.04);
       updateCam(S, t); ctx.clearRect(0, 0, W, H); field(S); shell(S, t); trails(S, t);
       const items = [];
-      S.P.forEach((p, i) => { if (V.mode === 'qb' && i === S.qb && !(S.car >= 0 && S.car !== S.qb && t > T0 + 0.3)) return; if (V.mode === 'safety' && i === S.deep) return; const [x, y] = at(p.kf, t), c = toCam([x, 0, y]); if (c[2] < cam.near + 0.4) return; items.push({ p, x, y, z: c[2], i, t }); });
+      S.P.forEach((p, i) => { if (V.mode === 'qb' && i === S.qb && !(S.car >= 0 && S.car !== S.qb && t > T0 + 0.3)) return; if (V.mode === 'safety' && i === S.deep) return; if (V.mode === 'man' && i === V.pi) return; const [x, y] = at(p.kf, t), c = toCam([x, 0, y]); if (c[2] < cam.near + 0.4) return; items.push({ p, x, y, z: c[2], i, t }); });
       items.sort((a, b) => b.z - a.z);
       const bb = ballAt(S, t), bz = toCam([bb[0], bb[2], bb[1]])[2]; let done = false;
       for (const it of items) { if (!done && it.z < bz) { ball(S, t); done = true; } player(it, S); }
@@ -7370,7 +7373,7 @@ const NNILEARN = (() => {
     el.innerHTML = `<div class="l3-box" role="dialog" aria-label="${esc(title)}"><div class="l3-head"><b>${esc(title)}</b><button class="btn l3-x" aria-label="Close">✕</button></div>
       <div class="l3-stage"><canvas class="l3-cv" aria-label="3D replay"></canvas><div class="l3-hud"></div><div class="l3-ban"></div></div>
       <div class="l3-ctl"><button class="btn l3-pp" aria-label="Play or pause">▶</button><input type="range" class="l3-scrub" min="0" max="1000" value="0" aria-label="Scrub"><button class="btn l3-rate">1×</button></div>
-      <div class="l3-row l3-cams">${CAMS.map(([k, l]) => `<button class="l3-chip" data-cam="${k}">${l}</button>`).join('')}</div>
+      <div class="l3-row l3-cams">${CAMS.map(([k, l]) => `<button class="l3-chip" data-cam="${k}">${l}</button>`).join('')}<select class="l3-chip l3-man" aria-label="See it as a player"><option value="">See it as…</option></select></div>
       <div class="l3-row l3-tog"><label><input type="checkbox" data-t="shell"> Coverage shell + rush</label><label><input type="checkbox" data-t="routes"> Routes</label><label><input type="checkbox" data-t="labels"> Positions</label></div>
       <div class="l3-q hidden"></div><div class="l3-info"></div><div class="l3-foot"></div></div>`;
     document.body.append(el); document.body.classList.add('l3-lock');
@@ -7378,6 +7381,9 @@ const NNILEARN = (() => {
     const pp = el.querySelector('.l3-pp'), sc = el.querySelector('.l3-scrub'), rt = el.querySelector('.l3-rate');
     const setCam = (k) => { V.mode = k; el.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('on', b.dataset.cam === k)); if (!V.playing) V.draw(); };
     V.onCam = setCam; setCam(o.cam || 'broadcast');
+    { const sel = el.querySelector('.l3-man'), NM = { OL0: 'Left tackle', OL1: 'Left guard', OL2: 'Center', OL3: 'Right guard', OL4: 'Right tackle', Q: 'Quarterback', R: 'Running back', F: 'Fullback', X: 'X receiver', Z: 'Z receiver', H: 'Slot', Y: 'Tight end', T: 'Second tight end', CB1: 'Left corner', CB2: 'Right corner', NB: 'Nickel', DB6: 'Dime back', S: 'Free safety', S2: 'Strong safety', LB: 'Linebacker', LB2: 'Weak linebacker' };
+      const fill = () => { const S = V.S; if (!S || sel._s === S) return; sel._s = S; sel.innerHTML = '<option value="">See it as…</option>' + S.P.map((p, i) => `<option value="${i}">${NM[p.id] || (/^DL/.test(p.id) ? 'Defensive lineman ' + (+p.id.slice(2) + 1) : /^LB/.test(p.id) ? 'Linebacker' : p.lab ? 'Player ' + (p.num || p.lab) : 'Player ' + (p.num || i + 1))}</option>`).join(''); };
+      sel.addEventListener('pointerdown', fill); sel.addEventListener('focus', fill); setTimeout(fill, 60); sel.onchange = () => { if (sel.value === '') return setCam('broadcast'); V.pi = +sel.value; setCam('man'); }; }
     V.onTick = (c) => { const S = V.S; if (!S) return; const lo = -PRE, hi = V.endC(); sc.value = Math.round((c - lo) / (hi - lo) * 1000); pp.textContent = V.playing ? '⏸' : '▶'; };
     pp.onclick = () => { if (M.locked) return; if (V.playing) V.pause(); else V.play(V.c >= V.endC() - 0.01 ? -PRE : null); V.draw(); };
     sc.oninput = () => { if (M.locked) return; V.pause(); const lo = -PRE, hi = V.endC(); V.seek(lo + (+sc.value / 1000) * (hi - lo)); };
@@ -8051,7 +8057,7 @@ window.NNIBIG = (() => {
     const how = el('button', { type: 'button', className: 'btn cl-lnk', textContent: 'How the sim works' }); how.onclick = () => { const o = B.classList.toggle('cl-how'); if (o) { const p = $('game').nextElementSibling; if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
     opt.append(tour, how); go.after(prep, opt);
     const sweep = () => { // everything else on the setup card goes under Prepare (some of it arrives late)
-      const keep = new Set([$('pracBtn'), h, $('mode'), $('slateBox'), $('anyBox'), side, seg, $('clModeD'), proj, go, prep, opt, $('mdPill')]);
+      const keep = new Set([$('pracBtn'), $('kitBtn'), h, $('mode'), $('slateBox'), $('anyBox'), side, seg, $('clModeD'), proj, go, prep, opt, $('mdPill')]);
       [...S.children].forEach((c) => { if (keep.has(c) || c.classList.contains('cl-lab') || (c.tagName === 'LABEL' && c.nextElementSibling === side)) return; prep.appendChild(c); });
     };
     sweep(); let n = 0; const mo = new MutationObserver(() => { if (n++ < 60) sweep(); mode0(); }); mo.observe(S, { childList: true });
@@ -8330,18 +8336,25 @@ const NNITEACH = (() => {
     const d = DR.find((x) => x.id === id), [m, o] = teams(), g = E.init(window.__SIM__, m, o, { neutral: true, seed: (Math.random() * 1e9) | 0 }); A.setup(g, { human: 'home' }); g._noPen = true;
     P = { d, g, n: 0, log: [], cov: null }; rep();
   }
+  function versus(o, onD) { // ten snaps against the opponent's own tendencies
+    const m = teams()[0] === o.team ? teams()[1] : teams()[0], g = E.init(window.__SIM__, m, o.team, { neutral: true, seed: (Math.random() * 1e9) | 0 }); A.setup(g, { human: 'home' }); g._noPen = true; document.body.classList.add('cl-prac');
+    const d = { id: 'vs', n: onD ? `Stop ${o.name}` : `Attack ${o.name}`, d: onD ? 'They call plays the way your scouting file says they do. Down and distance change every snap.' : 'They line up in the coverages from your scouting file. Down and distance change every snap.', vs: 1, def: onD ? 1 : 0, cov: ['c3'], c: [] }; P = { d, g, n: 0, log: [], cov: null, opp: o, onD }; rep(); window.scrollTo(0, 0);
+  }
+  function vsSpot(g) { const r = g.rng, q = pickR(r, [[1, 10], [1, 10], [1, 10], [2, 8], [2, 5], [2, 2], [3, 2], [3, 5], [3, 9]]); g.down = q[0]; g.togo = q[1]; g.ball = r() < 0.2 ? 84 : 30 + Math.floor(r() * 25); }
   function rep() { // line up the next snap
     const { d, g } = P, r = g.rng; g.over = false; g.ko = null; g.pat = null; g.poss = d.def ? 'away' : 'home'; g.down = d.down || 1; g.togo = d.togo || 10; g.ball = 35 + Math.floor(r() * 15); g.qtr = 1; g.clock = 600; g.score.home = g.score.away = 0; g.drive = g.drive || { plays: 0, yards: 0 }; g.hurry = {}; g.milk = {}; g.qb2 = null;
     if (!d.keep) { g.advHist = { home: [], away: [] }; g.seqH = { home: [], away: [] }; } if (!d.hunt || !g.huntH) g.huntH = { home: [], away: [] };
+    if (d.vs) vsSpot(g); if (A.newSpot) A.newSpot(g, g.poss, pickR(r, [0, 6.67, -6.67]));
     P.st = 'call'; P.oc = null; P.prot = 'std'; P.hunt = null; P.w = null;
-    if (d.def) { let oc = null; for (let i = 0; i < 40; i++) { oc = A.aiOff(g); if (oc.st) continue; const run = A.CON[oc.concept].kind !== 'pass'; if (run === (r() < d.run)) break; } if (oc.st) oc = { pers: '11', form: 'trips', concept: 'dagger' }; P.oc = oc; }
+    if (d.def) { let oc = null; for (let i = 0; i < 40; i++) { oc = A.aiOff(g); if (oc.st) continue; const run = A.CON[oc.concept].kind !== 'pass'; if (d.vs || run === (r() < d.run)) break; } if (oc.st) oc = { pers: '11', form: 'trips', concept: 'dagger' }; P.oc = oc; }
     else { const i = P.n % (d.pk ? d.pk.length : 1), pk = d.pk ? d.pk[(P.n * 3 + 1) % d.pk.length] : r() < 0.75 ? 'nickel' : 'dime', cov = d.pk && !d.hunt ? { dime: 'c4', nickel: 'c2', base: 'c3', heavy: 'c1' }[pk] : pickR(r, d.cov), pr = d.pres ? (cov === 'c0' ? 'all' : pickR(r, d.pres)) : cov === 'c0' ? 'all' : r() < 0.15 ? 'sim' : 'none';
       P.dc = { pkg: pk, front: pk === 'heavy' ? 'bear' : pickR(r, ['over', 'under', 'odd']), cov, pres: pr, disg: r() < 0.15, game: 'none', tag: A.ISMAN[cov] && r() < 0.3 ? 'press' : 'none', tell: d.tell ? r() < 0.8 : undefined };
+      if (d.vs) { P.dc = A.aiDef(g, { pers: '11', form: 'trips', concept: 'stick' }); d.c = A.callSheet(g, 'home', A.bucket(g)).map((x) => x.concept).filter((x, i, L) => L.indexOf(x) === i).slice(0, 8); for (const c in A.CON) if (A.CON[c].custom && d.c.length < 14) d.c.push(c); }
       if (d.hunt) { const H = g.huntH.home.slice(-4), top = H.filter((x) => x).sort((a, b) => H.filter((y) => y === b).length - H.filter((y) => y === a).length)[0]; if (top && H.filter((x) => x === top).length >= 3) { P.dc.tag = 'bracket'; P.dbl = top; } else P.dbl = null; }
       P.look = A.look(g, P.dc); A.srcOf(g, P.dc); P.clue = P.look.tell && P.dc.src ? (r() < 0.88 ? P.dc.src : P.dc.src === 'L' ? 'R' : 'L') : null; }
     draw();
   }
-  const formFor = (c) => { const T = P.g.home; if (['iz', 'power', 'oz', 'counter', 'pa_shot', 'pa_naked'].includes(c)) return { pers: '12', form: 'ace', concept: c }; const f = ['trips', 'doubles', 'pistol'].find((x) => A.allowed(c, x, T)); return { pers: '11', form: f || 'doubles', concept: c }; };
+  const formFor = (c) => { const T = P.g.home; if (A.CON[c].custom) { const f = A.CON[c].form; return { pers: A.FORMS[f].pers.includes('11') ? '11' : A.FORMS[f].pers[0], form: f, concept: c }; } if (['iz', 'power', 'oz', 'counter', 'pa_shot', 'pa_naked'].includes(c)) return { pers: '12', form: 'ace', concept: c }; const f = ['trips', 'doubles', 'pistol'].find((x) => A.allowed(c, x, T)); return { pers: '11', form: f || 'doubles', concept: c }; };
   const dots = () => `<div class="pr-dots" aria-label="${P.log.length} of 10 done">${Array.from({ length: 10 }, (_, i) => `<i class="${P.log[i] ? (P.log[i].ok ? 'g' : 'r') : i === P.log.length ? 'n' : ''}"></i>`).join('')}</div>`;
   const seg = (k, L, on) => `<div class="tl-g">${L.map(([v, t]) => `<button type="button" class="btn${on === v ? ' on' : ''}" data-${k}="${v}" aria-pressed="${on === v}">${t}</button>`).join('')}</div>`;
   function draw() {
@@ -8351,7 +8364,7 @@ const NNITEACH = (() => {
       const oc = P.oc, dc = P.dcall || (P.dcall = { cov: 'c3', pres: 'none', pkg: 'nickel', disg: false });
       h += `<div class="tl"><b>${['', '1st', '2nd', '3rd', '4th'][g.down]} and ${g.togo}</b><span>They are in ${A.PERS[oc.pers].label} (${A.PERS[oc.pers].who}), ${A.FORMS[oc.form].label.replace(/ \(.*/, '')}.</span></div><div class="tl"><b>Coverage</b>${seg('pc', Object.keys(A.COV).map((k) => [k, A.COV[k].label]), dc.cov)}</div><div class="tl"><b>Rush</b>${seg('pp', [['none', 'Four'], ['sim', 'Four, disguised'], ['fire', 'Five'], ['all', 'Six or more']], dc.pres)}</div><div class="tl"><b>Personnel</b>${seg('pk', [['base', 'Base'], ['nickel', 'Nickel'], ['dime', 'Dime']], dc.pkg)}</div><button type="button" class="btn primary pr-go" data-pg="1">Snap it</button>`;
     } else {
-      const lk = P.look, H = (x) => x.replace(/ \(.*/, ''); h += `<div class="tl"><b>What you see</b><span>${H(A.PKG[lk.pkg].label)}, ${lk.hi >= 2 ? 'two safeties deep' : lk.hi === 1 ? 'one safety deep' : 'nobody deep'}, ${lk.box} in the box.${P.clue ? ` Blitz look on the ${SIDE[P.clue]}.` : ''}${P.dbl ? ` They are shading help toward ${esc(oname(g, 'home', P.dbl))}.` : ''}</span></div>`;
+      const lk = P.look, H = (x) => x.replace(/ \(.*/, ''); h += `<div class="tl"><b>${d.vs ? `${['', '1st', '2nd', '3rd', '4th'][g.down]} and ${g.togo}` : 'What you see'}</b><span>${H(A.PKG[lk.pkg].label)}, ${lk.hi >= 2 ? 'two safeties deep' : lk.hi === 1 ? 'one safety deep' : 'nobody deep'}, ${lk.box} in the box.${P.clue ? ` Blitz look on the ${SIDE[P.clue]}.` : ''}${P.dbl ? ` They are shading help toward ${esc(oname(g, 'home', P.dbl))}.` : ''}</span></div>`;
       if (d.keep) h += `<div class="pr-set">${setupsHTML(g, 'home', true)}</div>`;
       h += `<div class="tl"><b>Your call</b><div class="pr-c">${d.c.map((c) => `<button type="button" class="btn${P.oc && P.oc.concept === c ? ' on' : ''}" data-pcall="${c}" aria-pressed="${!!(P.oc && P.oc.concept === c)}">${A.CON[c].label}<small>${A.CON[c].fam === 'run' ? 'Run' : 'Beats ' + A.CON[c].beats.split(':')[0]}</small></button>`).join('')}</div></div>`;
       if (P.oc && C.kind === 'pass') { h += `<div class="tl"><b>Protection</b>${seg('pprot', Object.entries(A.PROT), P.prot)}</div>`; const M = A.matchups(g, P.oc, P.dc).filter((m) => m.edge > 0 || d.hunt).slice(0, 3); if (M.length) h += `<div class="tl"><b>Matchup</b><div class="tl-g tl-m">${M.map((m) => `<button type="button" class="btn${P.hunt === m.role ? ' on' : ''}" data-ph="${m.role}" data-pmot="${m.mot}" aria-pressed="${P.hunt === m.role}">${esc(mvName(g, m))}</button>`).join('')}</div></div>`; }
@@ -8375,7 +8388,7 @@ const NNITEACH = (() => {
   }
   function pclick(ev) {
     const b = ev.target.closest('button'); if (!b) return; const s = b.dataset;
-    if (s.px) closeP(); else if (s.pm) menu(); else if (s.pd) startD(s.pd); else if (s.pn) (P.n >= 10 ? done : rep)(); else if (s.pg) snap();
+    if (s.px) closeP(); else if (s.pm) menu(); else if (s.pd === 'vs') versus(P.opp, P.onD); else if (s.pd) startD(s.pd); else if (s.pn) (P.n >= 10 ? done : rep)(); else if (s.pg) snap();
     else if (s.pcall) { P.oc = formFor(s.pcall); P.hunt = null; draw(); } else if (s.pprot) { P.prot = s.pprot; draw(); } else if (s.ph) { const on = P.hunt === s.ph; P.hunt = on ? null : s.ph; P.mot = on ? 0 : +s.pmot; draw(); }
     else if (s.pc) { P.dcall.cov = s.pc; if (s.pc === 'c0') P.dcall.pres = 'all'; draw(); } else if (s.pp) { P.dcall.pres = s.pp; if (s.pp !== 'all' && P.dcall.cov === 'c0') P.dcall.cov = 'c1'; draw(); } else if (s.pk) { P.dcall.pkg = s.pk; draw(); }
   }
@@ -8383,7 +8396,7 @@ const NNITEACH = (() => {
   window.addEventListener('nni:start', () => { document.body.classList.remove('cl-prac'); setTimeout(() => { const b = $('tcBox'); if (b) b.innerHTML = ''; }, 0); });
   window.addEventListener('nni:after', (ev) => { const d = ev.detail || {}; if (d.g) { let e = d.entry; if (!e) for (let i = d.g.log.length - 1; i >= 0 && !e; i--) if (d.g.log[i].offKey) e = d.g.log[i]; try { coachBox(d.g, e, d.me); } catch (err) { console.error(err); } } });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 30)); else setTimeout(init, 30);
-  return { explain, coachBox, lineHTML, lineClick, open: openP, close: closeP, drills: DR };
+  return { versus, explain, coachBox, lineHTML, lineClick, open: openP, close: closeP, drills: DR };
 })();
 window.NNITEACH = NNITEACH;
 /*/TEACH*/</script>
@@ -8416,5 +8429,259 @@ body.cl-game .ps-tabs{background:#121b30;z-index:6}
 body.cl-game #ffBox .ff-zoom{top:8px;bottom:auto}
 body.cl-game.cl-line #clRes,body.cl-game.cl-line #last{display:none!important}
 /*/IPADCSS*/</style>
+<style>/*COACHKITCSS*/
+#setup #kitBtn{width:100%;margin:8px 0 0;min-height:48px;font-size:15px}
+#kit{display:none}body.cl-kit #kit{display:block;max-width:760px;margin:0 auto;padding:14px;box-sizing:border-box;width:100%;overflow:hidden}
+body.cl-kit #setup,body.cl-kit .wrap>div:first-child:not(.card),body.cl-kit #dynBtn,body.cl-kit #pbCard,body.cl-kit #prac{display:none!important}
+#kit p{font-size:14.5px;line-height:1.45;color:#c3cde6;margin:6px 0 10px}#kit h4{font-size:14px;margin:18px 0 6px}#kit ul{padding-left:18px;margin:4px 0 8px;font-size:14px;line-height:1.5;color:#c3cde6}
+#kit .btn{margin:0;min-height:44px;font-size:14px;box-shadow:none}
+.kt-t{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);margin:6px 0 8px}.kt-t button{flex:1 0 auto;border:0;background:none;color:#a9b6d6;font:700 14.5px/1.2 inherit;font-family:inherit;min-height:46px;padding:0 10px;cursor:pointer;border-bottom:3px solid transparent}.kt-t button[aria-selected=true]{color:#ffd24a;border-color:#ffd24a}
+.kt-f{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}.kt-f label{font-size:13px;color:var(--muted);display:block;margin:0}#kit input[type=text],#kit select,#kit textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:44px;font-size:16px;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:#0b1220;color:var(--fg);font-family:inherit}
+.kt-w{color:#ffb9a3!important;border-left:3px solid #ff8a5c;padding-left:10px}
+.kt-p{border-top:1px solid var(--line);padding:12px 0}.kt-p>b{display:block;font-size:16px}.kt-p>small{display:block;font-size:13.5px;line-height:1.4;color:var(--muted);margin:2px 0 8px}.kt-p svg{width:100%;height:auto;display:block}
+.kt-r{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.kt-r .btn{flex:1 1 auto;width:auto}
+#kCv{display:block;width:100%;height:auto;border-radius:10px;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.kt-pl{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin:10px 0}.kt-pl .btn{padding:6px 4px;line-height:1.2}.kt-pl small{display:block;font-size:11.5px;font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0}
+.kt-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.kt-g .btn{padding:8px 6px;font-size:13px;line-height:1.2}
+#kit .btn.on{background:rgba(255,210,74,.18)!important;border-color:#ffd24a!important;color:#ffe49a!important}
+.kt-d{border-top:1px solid var(--line)}.kt-d summary{cursor:pointer;font-weight:700;font-size:15px;padding:12px 0}.kt-l{display:grid!important;grid-template-columns:1fr 1.2fr;gap:10px;align-items:center;padding:4px 0;margin:0}.kt-l span{font-size:14px}.kt-l input{margin:0!important}
+.kt-file{display:block;font-size:13px;color:var(--muted)}.kt-file input{display:block;margin:6px 0 10px;font-size:14px;min-height:44px}
+.kt-s{border-top:1px solid var(--line);padding:10px 0}.kt-s>b{font-size:14.5px}.kt-c{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}.kt-c .btn{width:auto;padding:7px 11px;font-size:13.5px;text-transform:none;letter-spacing:0}.kt-c i{font-style:normal;color:var(--muted);font-weight:500}
+.kt-u{font-size:12px!important;word-break:break-all}
+#kitPrint{display:none}
+#kit .pr-go{width:100%;margin:10px 0 0;min-height:50px;font-size:16px}#kit .pr-res p{color:#ffe49a;margin:4px 0 0}
+@media (max-width:480px){.kt-t button{font-size:13.5px;padding:0 5px}.kt-f{grid-template-columns:1fr}}
+@page{margin:.5in}
+@media print{
+  body.kt-pr{background:#fff!important;padding:0!important}body.kt-pr>*:not(#kitPrint){display:none!important}body.kt-pr::before,body.kt-pr::after{display:none!important}
+  body.kt-pr #kitPrint{display:block;color:#000;font-family:Arial,sans-serif;background:#fff}
+  #kitPrint h1{font-size:20pt;margin:0 0 8pt;color:#000}#kitPrint h2{font-size:12.5pt;margin:0 0 3pt;color:#000;text-transform:none;letter-spacing:0}#kitPrint p{font-size:9.5pt;margin:0 0 4pt;color:#222}
+  .kp-g{display:grid;grid-template-columns:1fr 1fr;gap:10pt}.kp-g section{border:1pt solid #000;padding:7pt;break-inside:avoid}.kp-g ol{margin:0;padding-left:16pt;font-size:11pt;line-height:1.5;color:#000}
+  .kp-c{display:grid;grid-template-columns:1fr 1fr;gap:12pt}.kp-c section{border:1pt solid #000;padding:8pt;break-inside:avoid;height:29vh;overflow:hidden;box-sizing:border-box}.kp-c svg{width:100%;height:auto;max-height:24vh}
+  #kitPrint svg *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#kitPrint svg>rect{fill:#fff!important}#kitPrint svg [stroke="#f4f1e6"]{stroke:#000!important}#kitPrint svg [fill="#f4f1e6"]{fill:#000!important}#kitPrint svg circle[fill="#24452f"]{fill:#fff!important}#kitPrint svg text[fill="#24452f"]{fill:#fff!important}#kitPrint svg [stroke="#f2c94c"]{stroke:#444!important;stroke-opacity:1}#kitPrint svg [stroke="#7fb2ff"]{stroke:#666!important}#kitPrint svg [fill="#ffd24a"]{fill:#ddd!important}
+}
+/*/COACHKITCSS*/</style>
+<script>/*COACHKIT*/
+// Playbook (Dec 31): draw plays, use your own words, load an opponent's tendencies and practice against them,
+// print call sheets and scout cards, and send players an assignment to run through. Everything is saved on this device.
+const NNIKIT = (() => {
+  const A = typeof SimAdv !== 'undefined' ? SimAdv : null, S = typeof SimReplay !== 'undefined' ? SimReplay : null, $ = (id) => document.getElementById(id);
+  if (!A || !S || !S.assign) return {};
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const KEY = 'nniKit', blank = () => ({ plays: [], words: { con: {}, form: {}, cov: {} }, opp: null, sheet: {}, jobs: [], res: [] });
+  let K = blank(); try { K = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  let warn = ''; const save = () => { try { localStorage.setItem(KEY, JSON.stringify(K)); warn = ''; } catch (e) { warn = 'This browser would not save that. Its storage may be full or turned off.'; } };
+  const BASE = { con: {}, form: {}, cov: {} }; for (const c in A.CON) BASE.con[c] = A.CON[c].label; for (const f in A.FORMS) BASE.form[f] = A.FORMS[f].label; for (const c in A.COV) BASE.cov[c] = [A.COV[c].label, A.COV[c].long];
+  function words() { for (const c in BASE.con) if (A.CON[c]) A.CON[c].label = K.words.con[c] || BASE.con[c]; for (const f in BASE.form) A.FORMS[f].label = K.words.form[f] || BASE.form[f]; for (const c in BASE.cov) { A.COV[c].label = K.words.cov[c] || BASE.cov[c][0]; A.COV[c].long = K.words.cov[c] || BASE.cov[c][1]; } }
+  const fname = (f) => A.FORMS[f].label.replace(/ \(.*/, '');
+
+  // ---------- your own plays join the call sheet ----------
+  const DEPTH = { flat: 2, swing: 2, bubble: 0, drag: 4, slant: 6, hitch: 5, stick: 6, curl: 11, dig: 12, cross: 14, sail: 14, corner: 18, seam: 20, post: 22, wheel: 20, go: 26 };
+  function register(p) {
+    S.USER[p.id] = { form: p.form, routes: p.routes, paths: p.paths || {}, reads: p.reads };
+    const rt = p.reads.map((id) => { const n = p.routes[id]; return S.LIKE[n] || n; }).filter((x) => DEPTH[x] != null), dep = rt.length ? rt.slice(0, 2).reduce((a, x) => a + DEPTH[x], 0) / Math.min(2, rt.length) : 6, fam = dep < 7.5 ? 'quick' : dep < 17 ? 'mid' : 'deep';
+    const cov = Object.keys(A.COV), raw = cov.map((c) => (rt.length ? rt.slice(0, 3).reduce((a, x) => a + ((A.OPEN[x] || {})[c] || 0.45), 0) / Math.min(3, rt.length) : 0.45)), base = cov.map((c) => Object.values(A.OPEN).reduce((a, o) => a + o[c], 0) / Object.keys(A.OPEN).length), mat = {};
+    cov.forEach((c, i) => { mat[c] = Math.max(-2, Math.min(2, Math.round((raw[i] - base[i]) * 9 * 2) / 2)); });
+    const ord = cov.slice().sort((a, b) => mat[b] - mat[a]);
+    A.CON[p.id] = { label: p.name, kind: 'pass', key: { quick: 'short_pass', mid: 'medium_pass', deep: 'deep_pass' }[fam], fam, pr: fam === 'quick' ? 'hot' : fam === 'deep' ? 'deep' : undefined, custom: 1, form: p.form, beats: `${BASE.cov[ord[0]][0]} and ${BASE.cov[ord[1]][0]}`, fails: `${BASE.cov[ord[ord.length - 1]][0]}`, mat };
+  }
+  const persOf = (f) => (A.FORMS[f].pers.includes('11') ? '11' : A.FORMS[f].pers[0]);
+  function unregister(id) { delete A.CON[id]; delete S.USER[id]; }
+  words(); K.plays.forEach((p) => { try { register(p); } catch (e) {} });
+
+  // ---------- opponent ----------
+  function applyOpp() { A.setUser(K.opp && K.opp.team ? { [K.opp.team]: K.opp.prof } : null); }
+  applyOpp();
+  const COLS = { dn: ['dn', 'down'], dist: ['dist', 'distance', 'togo', 'to go'], hash: ['hash'], yl: ['yard ln', 'yardln', 'yard line', 'yardline', 'yl'], type: ['play type', 'type', 'run/pass', 'r/p'], form: ['off form', 'offform', 'formation', 'form'], play: ['off play', 'offplay', 'play', 'play name', 'concept'], front: ['def front', 'front'], cov: ['coverage', 'cov', 'def cov'], blitz: ['blitz', 'pressure', 'stunt'], gain: ['gn/ls', 'gain', 'yards', 'gnls'], odk: ['odk'] };
+  function rows(txt) { const sep = (txt.split('\n')[0].match(/\t/g) || []).length ? '\t' : (txt.split('\n')[0].match(/;/g) || []).length > 3 ? ';' : ',', out = []; let r = [], c = '', q = false; for (let i = 0; i < txt.length; i++) { const h = txt[i]; if (q) { if (h === '"') { if (txt[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += h; } else if (h === '"') q = true; else if (h === sep) { r.push(c); c = ''; } else if (h === '\n') { r.push(c.replace(/\r$/, '')); out.push(r); r = []; c = ''; } else c += h; } if (c || r.length) { r.push(c); out.push(r); } return out.filter((x) => x.some((y) => y.trim())); }
+  const RX = { form: [['empty', /empty/i], ['bunch', /bunch|cluster/i], ['trey', /trey|3x1.*te|trips.*(te|y)\b/i], ['trips', /trip|3x1|trio/i], ['pistol', /pistol/i], ['flexbone', /flex|wishbone|bone/i], ['iform', /\bi\b|i[- ]?form|i right|i left|power i/i], ['jumbo', /jumbo|heavy|goal|13|22/i], ['ace', /ace|12|double tight|deuce/i], ['pro', /pro|21/i], ['doubles', /doub|2x2|spread|gun|dbl/i]],
+    run: [['counter', /count|gt/i], ['power', /power|\bo\b/i], ['oz', /outside|\boz\b|stretch|wide|toss|sweep|pin/i], ['draw', /draw/i], ['duo', /duo/i], ['option', /option|read|veer|speed/i], ['jet', /jet|fly|reverse/i], ['sneak', /sneak/i], ['iz', /inside|\biz\b|zone|dive|iso|trap|lead/i]],
+    pass: [['screen', /screen|bubble|tunnel|swing/i], ['pa', /\bpa\b|play.?action|boot|naked|waggle/i], ['rpo', /rpo/i], ['deep', /vert|go\b|post|shot|deep|fade|streak/i], ['mid', /smash|flood|sail|dagger|cross|levels|drive|curl|dig|mills/i], ['quick', /./]],
+    cov: [['c2m', /2.?man|two.?man|5\b/i], ['c0', /cover ?0|\b0\b|zero/i], ['c1', /cover ?1|\b1\b|man/i], ['c2', /cover ?2|\b2\b|tampa/i], ['c3', /cover ?3|\b3\b|sky|cloud|buzz/i], ['c4', /cover ?4|\b4\b|quarter|palms/i], ['c6', /cover ?6|\b6\b|quarter.*half/i]], front: [['bear', /bear|46|goal/i], ['odd', /odd|30|3-?4|tite|okie/i], ['under', /under/i], ['over', /./]] };
+  const kw = (L, t) => { const q = L.find(([, x]) => x.test(t)); return q ? q[0] : null; };
+  function parseOpp(txt, name, team) {
+    const R = rows(txt); if (R.length < 2) return { err: 'I could not find any rows. The first line needs the column names, like DN, DIST, OFF FORM and OFF PLAY.' };
+    const H = R[0].map((x) => x.trim().toLowerCase()), ix = {}; for (const k in COLS) ix[k] = H.findIndex((h) => COLS[k].includes(h)); if (ix.dn < 0 || ix.dist < 0) return { err: 'I need at least a down column (DN) and a distance column (DIST).' };
+    if (ix.play < 0 && ix.type < 0 && ix.cov < 0) return { err: 'I found down and distance, but no play, play type or coverage column to learn from.' };
+    const get = (r, k) => (ix[k] >= 0 ? String(r[ix[k]] || '').trim() : ''), B = {}, F = {}, Hs = {}, PL = {}; let n = 0, nd = 0, bz = 0; const add = (o, k, v = 1) => { if (k) o[k] = (o[k] || 0) + v; };
+    for (const r of R.slice(1)) {
+      const dn = parseInt(get(r, 'dn'), 10), di = parseInt(get(r, 'dist'), 10); if (!(dn >= 1 && dn <= 4) || !(di >= 0)) continue; const y = parseInt(get(r, 'yl'), 10), tg = isNaN(y) ? 60 : y < 0 ? 100 + y : y === 0 ? 50 : y, t = Math.min(di || 1, tg);
+      const b = tg <= 5 ? 'gl' : tg <= 20 ? 'rz' : dn >= 2 && t <= 3 ? 's' : dn === 1 ? 'e' : dn === 2 ? (t >= 7 ? 'l' : 'e') : t >= 7 ? 'L' : 'm', q = (B[b] = B[b] || { n: 0, run: 0, form: {}, pers: {}, runc: {}, passc: {}, cov: {}, bl: 0, nd: 0 });
+      const ty = get(r, 'type'), pn = get(r, 'play'), cv = get(r, 'cov'), odk = get(r, 'odk').toUpperCase();
+      if ((pn || ty) && odk !== 'D') { const run = /run|rush/i.test(ty) || (!/pass/i.test(ty) && /^r$/i.test(ty)) || (!ty && !!kw(RX.run, pn) && !/pass|screen|pa\b|boot/i.test(pn)); n++; q.n++; if (run) q.run++; const f = kw(RX.form, get(r, 'form')) || 'doubles', fr = get(r, 'form') || 'No formation listed'; add(q.form, f); add(q.pers, A.FORMS[f].pers.includes('11') ? '11' : A.FORMS[f].pers[0]); if (run) add(q.runc, kw(RX.run, pn) || 'iz'); else add(q.passc, kw(RX.pass, pn || 'x'));
+        const o = (F[fr] = F[fr] || { n: 0, run: 0, p: {}, f }); o.n++; if (run) o.run++; add(o.p, pn); const h = /^l/i.test(get(r, 'hash')) ? 'left hash' : /^r/i.test(get(r, 'hash')) ? 'right hash' : /^m/i.test(get(r, 'hash')) ? 'middle' : ''; if (h) { const w = (Hs[h] = Hs[h] || { n: 0, run: 0 }); w.n++; if (run) w.run++; } if (pn) { const z = (PL[pn] = PL[pn] || { n: 0, f: {}, run, y: 0 }); z.n++; add(z.f, f); z.y += parseInt(get(r, 'gain'), 10) || 0; } }
+      if (cv && odk !== 'O') { const c = kw(RX.cov, cv); if (c) { nd++; q.nd++; add(q.cov, c); if (/^(y|x|1|t|yes|blitz)/i.test(get(r, 'blitz')) || (get(r, 'blitz') && !/^(n|0|no|none|-)/i.test(get(r, 'blitz')))) { q.bl++; bz++; } } }
+    }
+    if (!n && !nd) return { err: 'None of those rows had a down, a distance and a play I could use.' };
+    const nz = (o) => { const t = Object.values(o).reduce((a, x) => a + x, 0); return t ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v / t])) : null; }, off = {}, def = {}; for (const [b, q] of Object.entries(B)) { if (q.n >= 3) off[b] = { run: (q.run + 0.5) / (q.n + 1), pers: nz(q.pers) || { 11: 1 }, form: nz(q.form), runc: nz(q.runc) || { iz: 1 }, passc: nz(q.passc) || { quick: 1 } }; if (q.nd >= 3) def[b] = { cov: nz(q.cov), blitz: q.bl / q.nd }; }
+    if (Object.keys(off).length && !off.e) off.e = Object.values(off)[0]; if (Object.keys(def).length) for (const b of ['e', 'l', 'L', 'm', 's', 'rz', 'gl']) if (!def[b]) def[b] = def.e || Object.values(def)[0];
+    return { name: name || 'Opponent', team, n, nd, prof: { off: Object.keys(off).length ? off : null, def: Object.keys(def).length ? def : null }, sit: Object.fromEntries(Object.entries(B).map(([b, q]) => [b, { n: q.n, run: q.run, nd: q.nd, bl: q.bl, cov: q.cov }])), forms: Object.entries(F).map(([k, o]) => ({ k, n: o.n, run: o.run, f: o.f, top: Object.entries(o.p).filter(([x]) => x).sort((a, b) => b[1] - a[1]).slice(0, 3) })).sort((a, b) => b.n - a.n).slice(0, 10), hash: Hs, plays: Object.entries(PL).map(([k, z]) => ({ k, n: z.n, run: z.run, y: z.y / z.n, f: Object.entries(z.f).sort((a, b) => b[1] - a[1])[0][0] })).sort((a, b) => b.n - a.n).slice(0, 24) };
+  }
+
+  // ---------- the panel ----------
+  let tab = 'plays', E = null, P = null, msg = '';
+  const TABS = [['plays', 'Plays'], ['words', 'Words'], ['opp', 'Opponent'], ['print', 'Print'], ['team', 'Players']];
+  function box() { let b = $('kit'); if (!b) { b = document.createElement('div'); b.id = 'kit'; b.className = 'card'; $('setup').after(b); b.addEventListener('click', click); b.addEventListener('change', change); } return b; }
+  function open(t) { document.body.classList.add('cl-kit'); if (t) tab = t; E = null; draw(); window.scrollTo(0, 0); }
+  function close() { document.body.classList.remove('cl-kit'); box().innerHTML = ''; window.scrollTo(0, 0); }
+  function draw() {
+    box().innerHTML = `<div class="pr-h"><div class="h2">Playbook</div><button type="button" class="btn" data-k="close">Back</button></div><div class="kt-t" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-kt="${k}">${l}</button>`).join('')}</div>${warn ? `<p class="kt-w">${warn}</p>` : ''}<div id="kitB">${({ plays: E ? editor : plays, words: wordsT, opp: oppT, print: printT, team: teamT })[tab]()}</div>`;
+    if (E && tab === 'plays') canvas();
+  }
+  const dia = (oc, dc) => S.diagram(oc, Object.assign({ pkg: 'nickel', front: 'over', cov: 'c3', pres: 'none' }, dc || {}), 'o', A.CON[oc.concept] && A.CON[oc.concept].kind === 'run');
+  function plays() {
+    return `<p>Draw a play and it goes on your call sheet under “Mine”. The sim figures out what it beats from the routes.</p><button type="button" class="btn primary" data-k="new" style="width:100%">Draw a play</button>${K.plays.map((p) => `<div class="kt-p"><b>${esc(p.name)}</b><small>${fname(p.form)}. Beats ${A.CON[p.id] ? A.CON[p.id].beats : ''}.</small>${dia({ pers: persOf(p.form), form: p.form, concept: p.id })}<div class="kt-r"><button type="button" class="btn" data-ked="${p.id}">Edit</button><button type="button" class="btn" data-k3="${p.id}">Watch it</button><button type="button" class="btn" data-kdel="${p.id}">Delete</button></div></div>`).join('') || '<p>No plays yet.</p>'}`;
+  }
+
+  // ---------- play drawing ----------
+  const PAL = ['go', 'fade', 'seam', 'post', 'corner', 'postcorner', 'dig', 'cross', 'over', 'sail', 'out10', 'comeback', 'curl', 'hitch', 'sit', 'stickr', 'slant', 'glance', 'drag', 'arrow', 'whip', 'snagr', 'wheel', 'outup', 'sluggo', 'seamx', 'in5', 'swing', 'angle', 'protect'];
+  const LX = 26.65, YT = 27, YB = -9, U = 10;
+  function newPlay(form, from) { const Q = from ? S.assign(from, form) : S.assign('curlflat', form); return { id: 'u' + Date.now().toString(36), name: '', form, routes: Object.assign({}, Q.routes), paths: Object.assign({}, Q.paths || {}), reads: Q.reads.slice(), sel: Object.keys(Q.routes)[0] }; }
+  const spots = (form) => { const F = S.FORM[form], o = {}; for (const [id, v] of Object.entries(F.r)) o[id] = Array.isArray(v) ? v : [v, -1]; if (F.rb) o.R = F.rb; return o; };
+  const LAB = { X: 'X', Z: 'Z', H: 'H', Y: 'Y', T: 'T', R: 'RB' };
+  const pts = (id) => { const s = spots(E.form)[id], g = s[0] >= 0 ? 1 : -1, r = E.paths[id] || S.RT[E.routes[id]] || []; return [s].concat(r.map(([o, y]) => [s[0] + o * g, y])); };
+  function editor() {
+    const r = E.routes[E.sel], N = Object.keys(E.routes), i = E.reads.indexOf(E.sel), dead = S.DEAD[r];
+    return `<div class="kt-f"><label>Name<input id="kName" type="text" maxlength="28" value="${esc(E.name)}" placeholder="What you call it"></label><label>Formation<select id="kForm">${Object.keys(A.FORMS).filter((f) => f !== 'flexbone').map((f) => `<option value="${f}"${f === E.form ? ' selected' : ''}>${esc(fname(f))}</option>`).join('')}</select></label><label>Start from<select id="kFrom"><option value="">Choose a play</option>${Object.keys(S.CX).filter((c) => A.CON[c] && !/screen|bubble|jail|rpo/.test(c)).map((c) => `<option value="${c}">${esc(A.CON[c].label)}</option>`).join('')}</select></label></div>
+      <p>Drag from a player to draw his route, or tap him and pick one below.</p><svg id="kCv" viewBox="${-LX * U} ${-YT * U} ${2 * LX * U} ${(YT - YB) * U}" role="img" aria-label="Play drawing"></svg>
+      <div class="kt-pl">${N.map((id) => `<button type="button" class="btn${id === E.sel ? ' on' : ''}" data-ksel="${id}">${LAB[id]}<small>${esc(E.paths[id] ? 'drawn' : S.RNAME[E.routes[id]] || '')}</small></button>`).join('')}</div>
+      <h4>${LAB[E.sel]} runs</h4><div class="kt-g">${PAL.filter((x) => (E.sel === 'R' ? ['swing', 'arrow', 'angle', 'wheel', 'seam', 'sit', 'protect'] : PAL.filter((y) => !['swing', 'angle'].includes(y))).includes(x)).map((x) => `<button type="button" class="btn${!E.paths[E.sel] && r === x ? ' on' : ''}" data-krt="${x}">${cap(S.RNAME[x])}</button>`).join('')}</div>
+      ${dead ? '<p>He is blocking, so he is not a read.</p>' : `<h4>Where ${LAB[E.sel]} is in the read</h4><div class="kt-g">${[1, 2, 3, 4].map((n) => `<button type="button" class="btn${i === n - 1 ? ' on' : ''}" data-krd="${n}">${['First', 'Second', 'Third', 'Fourth'][n - 1]}</button>`).join('')}<button type="button" class="btn${i < 0 ? ' on' : ''}" data-krd="0">Not a read</button></div>`}
+      ${msg ? `<p class="kt-w">${msg}</p>` : ''}<div class="kt-r"><button type="button" class="btn primary" data-k="save">Save play</button><button type="button" class="btn" data-k="cancel">Cancel</button></div>`;
+  }
+  const sx = (x) => x * U, sy = (y) => -y * U;
+  function canvas(live) {
+    const c = $('kCv'); if (!c) return; const sp = spots(E.form), F = S.FORM[E.form]; let h = `<rect x="${-LX * U}" y="${-YT * U}" width="${2 * LX * U}" height="${(YT - YB) * U}" fill="#1f5a33"/>`;
+    for (let y = -5; y <= 25; y += 5) h += `<line x1="${-LX * U}" x2="${LX * U}" y1="${sy(y)}" y2="${sy(y)}" stroke="#fff" stroke-opacity="${y ? 0.16 : 0.75}" stroke-width="${y ? 1.5 : 3}"/>${y > 0 ? `<text x="${-LX * U + 8}" y="${sy(y) - 4}" font-size="12" fill="#fff" fill-opacity=".5">${y}</text>` : ''}`;
+    for (const x of [-4, -2, 0, 2, 4]) h += `<circle cx="${sx(x)}" cy="${sy(-0.8)}" r="9" fill="#1f5a33" stroke="#fff" stroke-width="2"/>`; h += `<circle cx="0" cy="${sy(F.qb)}" r="9" fill="#1f5a33" stroke="#fff" stroke-width="2"/><text x="0" y="${sy(F.qb) + 4}" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">QB</text>`; if (F.fb) h += `<circle cx="${sx(F.fb[0])}" cy="${sy(F.fb[1])}" r="9" fill="#1f5a33" stroke="#fff" stroke-width="2"/>`;
+    for (const id in E.routes) { const on = id === E.sel, p = live && live.id === id ? live.p : pts(id), dead = S.DEAD[E.routes[id]] && !E.paths[id] && !(live && live.id === id); if (p.length > 1 && !dead) { const a = p[p.length - 2], b = p[p.length - 1], an = Math.atan2(sy(b[1]) - sy(a[1]), sx(b[0]) - sx(a[0])); h += `<path d="${p.map((q, i) => `${i ? 'L' : 'M'}${sx(q[0]).toFixed(0)} ${sy(q[1]).toFixed(0)}`).join('')}" fill="none" stroke="${on ? '#ffd24a' : '#fff'}" stroke-width="${on ? 5 : 3}" stroke-linejoin="round" stroke-linecap="round"/><path d="M0 0L-13 -7L-13 7z" transform="translate(${sx(b[0]).toFixed(0)} ${sy(b[1]).toFixed(0)}) rotate(${(an * 57.3).toFixed(0)}) translate(6 0)" fill="${on ? '#ffd24a' : '#fff'}"/>`; }
+      const s = sp[id], n = E.reads.indexOf(id); h += `<circle cx="${sx(s[0])}" cy="${sy(s[1])}" r="13" fill="${on ? '#ffd24a' : '#0d2c18'}" stroke="${on ? '#ffd24a' : '#fff'}" stroke-width="2.5"/><text x="${sx(s[0])}" y="${sy(s[1]) + 4.5}" font-size="12.5" font-weight="800" text-anchor="middle" fill="${on ? '#14161c' : '#fff'}">${LAB[id]}</text>`; if (n >= 0) h += `<circle cx="${sx(s[0]) + 15}" cy="${sy(s[1]) + 15}" r="8.5" fill="#ffd24a"/><text x="${sx(s[0]) + 15}" y="${sy(s[1]) + 19}" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">${n + 1}</text>`; }
+    c.innerHTML = h; if (!c._on) { c._on = 1; drawOn(c, () => spots(E.form), (id) => { E.sel = id; draw(); }, (id, p) => { E.sel = id; const q = snap(spots(E.form)[id], p); E.routes[id] = q.like; E.paths[id] = q.path; if (!E.reads.includes(id) && E.reads.length < 4) E.reads.push(id); draw(); }, (id, p) => canvas({ id, p })); }
+  }
+  function drawOn(c, sp, tap, done, live) { // drag from a player to draw; used by the play editor and the player check
+    const at = (ev) => { const r = c.getBoundingClientRect(), v = c.viewBox.baseVal; return [(v.x + (ev.clientX - r.left) / r.width * v.width) / U, -(v.y + (ev.clientY - r.top) / r.height * v.height) / U]; }; let d = null;
+    c.style.touchAction = 'none'; c.addEventListener('pointerdown', (ev) => { const q = at(ev), L = Object.entries(sp()).map(([id, s]) => [Math.hypot(s[0] - q[0], s[1] - q[1]), id]).sort((a, b) => a[0] - b[0])[0]; if (!L || L[0] > 3.2) return; ev.preventDefault(); d = { id: L[1], p: [sp()[L[1]].slice()] }; try { c.setPointerCapture(ev.pointerId); } catch (e) {} });
+    c.addEventListener('pointermove', (ev) => { if (!d) return; const q = at(ev), l = d.p[d.p.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.6) { d.p.push([Math.max(-26, Math.min(26, q[0])), Math.max(-8, Math.min(26.5, q[1]))]); live(d.id, d.p); } });
+    const up = () => { if (!d) return; const x = d; d = null; if (x.p.length < 4) tap(x.id); else done(x.id, x.p); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', () => { d = null; });
+  }
+  const rdp = (p, e) => { if (p.length < 3) return p; const a = p[0], b = p[p.length - 1]; let m = 0, k = 0; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; for (let i = 1; i < p.length - 1; i++) { const d = Math.abs((b[0] - a[0]) * (a[1] - p[i][1]) - (a[0] - p[i][0]) * (b[1] - a[1])) / L; if (d > m) { m = d; k = i; } } return m > e ? rdp(p.slice(0, k + 1), e).slice(0, -1).concat(rdp(p.slice(k), e)) : [a, b]; };
+  const samp = (p, n) => { const D = [0]; for (let i = 1; i < p.length; i++) D.push(D[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const T = D[D.length - 1] || 1, o = []; for (let j = 0; j <= n; j++) { const t = T * j / n; let i = 1; while (i < p.length - 1 && D[i] < t) i++; const f = D[i] > D[i - 1] ? (t - D[i - 1]) / (D[i] - D[i - 1]) : 0; o.push([p[i - 1][0] + (p[i][0] - p[i - 1][0]) * f, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * f]); } return o; };
+  function snap(s, p) { // keep the shape that was drawn, and find the route it is closest to
+    const g = s[0] >= 0 ? 1 : -1, q = rdp(p, 0.9).slice(0, 7), rel = q.map((v) => [(v[0] - s[0]) * g, v[1]]); let best = 'hitch', bd = 1e9; const A1 = samp([[0, s[1]]].concat(rel.slice(1)), 8);
+    for (const n of PAL) { if (n === 'protect') continue; const B1 = samp([[0, s[1]]].concat(S.RT[n]), 8), d = A1.reduce((a, v, i) => a + Math.hypot(v[0] - B1[i][0], v[1] - B1[i][1]), 0); if (d < bd) { bd = d; best = n; } } return { like: best, path: rel.slice(1).map((v) => [Math.round(v[0] * 10) / 10, Math.round(v[1] * 10) / 10]), d: bd / 9 };
+  }
+  function savePlay() {
+    const n = $('kName'); if (n) E.name = n.value.trim(); E.reads = E.reads.filter((id) => E.routes[id] && !S.DEAD[E.routes[id]]); if (!E.name) { msg = 'Give the play a name first.'; return draw(); } if (E.reads.length < 1) { msg = 'Pick at least one receiver for the quarterback to look at.'; return draw(); }
+    const p = { id: E.id, name: E.name, form: E.form, routes: E.routes, paths: E.paths, reads: E.reads.slice(0, 4) }, i = K.plays.findIndex((x) => x.id === p.id); if (i >= 0) K.plays[i] = p; else K.plays.push(p); register(p); save(); E = null; msg = ''; draw();
+  }
+  function watch(id) { const p = K.plays.find((x) => x.id === id), g = { away: { name: 'Offense', color: '#1f4fa3', roster: {} }, home: { name: 'Defense', color: '#a3231f', roster: {} }, neutral: true, score: { home: 0, away: 0 }, qtr: 1, clock: 900 }, r = (S.prog(id, p.form)[0] || ['WR1'])[0]; const e = { side: 'away', ball0: 40, togo: 10, down: 1, offKey: A.CON[id].key, defKey: 'base', adv: { oc: { pers: persOf(p.form), form: p.form, concept: id }, dc: { pkg: 'nickel', front: 'over', cov: 'c3', pres: 'none' }, why: { kind: 'demo' }, rpo: null }, res: 'comp', yards: 12, text: p.name, offRole: r, defRole: 'S' }; if (typeof NNILEARN === 'object') NNILEARN.open(g, e, 'away', { title: p.name, cam: 'all22' }); }
+
+  // ---------- words ----------
+  function wordsT() {
+    const sec = (k, t, L) => `<details class="kt-d"${k === 'con' ? ' open' : ''}><summary>${t}</summary>${L.map(([id, l]) => `<label class="kt-l"><span>${esc(l)}</span><input type="text" maxlength="30" data-kw="${k}|${id}" value="${esc(K.words[k][id] || '')}" placeholder="${esc(l)}"></label>`).join('')}</details>`;
+    const c = Object.keys(BASE.con), run = c.filter((x) => A.CON[x] && A.CON[x].kind === 'run'), pass = c.filter((x) => A.CON[x] && A.CON[x].kind !== 'run');
+    return `<p>Type what your staff calls it. The sim uses your word everywhere. Leave it empty to keep ours.</p>${sec('con', 'Runs', run.map((x) => [x, BASE.con[x]]))}${sec('con', 'Passes', pass.map((x) => [x, BASE.con[x]]))}${sec('form', 'Formations', Object.entries(BASE.form))}${sec('cov', 'Coverages', Object.entries(BASE.cov).map(([k, v]) => [k, v[0]]))}<button type="button" class="btn" data-k="wreset" style="width:100%">Go back to the standard words</button>`;
+  }
+
+  // ---------- opponent ----------
+  const SIT = { e: '1st down, 2nd and medium', l: '2nd and long', s: 'Short yardage', m: '3rd and medium', L: '3rd and long', rz: 'Red zone', gl: 'Goal line' }, pc = (a, b) => (b ? Math.round(100 * a / b) + '%' : '–');
+  function oppT() {
+    const O = K.opp, names = Object.keys((window.__SIM__ || { teams: {} }).teams).sort(), pk = window.__nniPick ? window.__nniPick() : {}, dft = (window.__nniSide && window.__nniSide() === 'away' ? pk.home : pk.away) || names[0]; let h = '';
+    if (O) {
+      const tells = O.forms.filter((f) => f.n >= 4 && (f.run / f.n >= 0.75 || f.run / f.n <= 0.25)).map((f) => `<li><b>${esc(f.k)}</b>: ${f.run / f.n >= 0.75 ? 'run' : 'pass'} ${pc(f.run / f.n >= 0.75 ? f.run : f.n - f.run, f.n)} of the time (${f.n} snaps).</li>`).concat(Object.entries(O.hash).filter(([, w]) => w.n >= 6 && Math.abs(w.run / w.n - 0.5) >= 0.2).map(([k, w]) => `<li>From the <b>${k}</b>: ${w.run / w.n > 0.5 ? 'run' : 'pass'} ${pc(w.run / w.n > 0.5 ? w.run : w.n - w.run, w.n)} (${w.n} snaps).</li>`));
+      h += `<div class="kt-p"><b>${esc(O.name)}</b><small>${O.n} offensive snaps, ${O.nd} defensive snaps. ${O.team ? `The sim’s ${esc(O.team)} now plays like them.` : ''}</small>${O.n ? `<h4>Offense</h4><table class="rep"><tr><th>Situation</th><th>Snaps</th><th>Run</th></tr>${Object.keys(SIT).filter((b) => O.sit[b] && O.sit[b].n).map((b) => `<tr><td>${SIT[b]}</td><td>${O.sit[b].n}</td><td>${pc(O.sit[b].run, O.sit[b].n)}</td></tr>`).join('')}</table><h4>What gives them away</h4>${tells.length ? `<ul>${tells.join('')}</ul>` : '<p>Nothing stands out yet. It takes at least 4 snaps from a formation to call something a tell.</p>'}<h4>Favorite plays</h4><table class="rep"><tr><th>Play</th><th>Snaps</th><th>Yards each</th></tr>${O.plays.slice(0, 8).map((p) => `<tr><td>${esc(p.k)}</td><td>${p.n}</td><td>${p.y.toFixed(1)}</td></tr>`).join('')}</table>` : ''}${O.nd ? `<h4>Defense</h4><table class="rep"><tr><th>Situation</th><th>Top coverages</th><th>Blitz</th></tr>${Object.keys(SIT).filter((b) => O.sit[b] && O.sit[b].nd).map((b) => `<tr><td>${SIT[b]}</td><td>${Object.entries(O.sit[b].cov).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([c, n]) => `${esc(A.COV[c].label)} ${pc(n, O.sit[b].nd)}`).join(', ')}</td><td>${pc(O.sit[b].bl, O.sit[b].nd)}</td></tr>`).join('')}</table>` : ''}
+        <div class="kt-r">${O.prof.off ? '<button type="button" class="btn primary" data-k="vsd">Practice stopping them</button>' : ''}${O.prof.def ? '<button type="button" class="btn primary" data-k="vso">Practice against their defense</button>' : ''}<button type="button" class="btn" data-k="oclear">Remove</button></div></div>`;
+    }
+    return h + `<h4>${O ? 'Load a different opponent' : 'Load an opponent'}</h4><p>Export their plays from Hudl or a spreadsheet as a CSV. It needs down and distance, plus any of these: play type, formation, play, hash, yard line, coverage, blitz. The file stays on this device.</p><div class="kt-f"><label>Opponent’s name<input id="kOn" type="text" maxlength="30" value="${esc(O ? O.name : '')}" placeholder="Central High"></label><label>Give their tendencies to<select id="kOt">${names.map((n) => `<option${(O && O.team ? O.team === n : dft === n) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div><label class="kt-file">Choose a CSV file<input id="kOf" type="file" accept=".csv,.txt,.tsv,text/csv"></label><details class="kt-d"><summary>Or paste it</summary><textarea id="kOx" rows="6" placeholder="DN,DIST,HASH,YARD LN,PLAY TYPE,OFF FORM,OFF PLAY,COVERAGE,BLITZ"></textarea><button type="button" class="btn" data-k="opaste">Use this</button></details>${msg ? `<p class="kt-w">${esc(msg)}</p>` : ''}`;
+  }
+  function loadOpp(txt) { const r = parseOpp(txt, $('kOn').value.trim(), $('kOt').value); if (r.err) { msg = r.err; } else { msg = ''; K.opp = r; save(); applyOpp(); } draw(); }
+
+  // ---------- printing ----------
+  const SK = Object.keys(SIT); let cardLook = 'c3', cardSet = 'mine';
+  function autoSheet() { const D = window.__SIM__, pk = window.__nniPick ? window.__nniPick() : null, me = window.__nniSide ? window.__nniSide() : 'home', h = pk && D.teams[pk.home] ? pk.home : 'Georgia', a = pk && D.teams[pk.away] ? pk.away : 'Ohio St.', g = SimEngine.init(D, h, a, { neutral: true, seed: 7 }); A.setup(g, {}); const s = me === 'away' ? 'away' : 'home', o = {}; g.poss = s; for (const b of SK) { try { o[b] = A.callSheet(g, s, b).map((c) => ({ f: c.form, p: c.pers, c: c.concept })).slice(0, 7); } catch (e) { o[b] = []; } } return o; }
+  const pname = (x) => (A.CON[x.c] ? A.CON[x.c].label : 'Deleted play');
+  function printT() {
+    if (!K.sheet || !SK.some((b) => (K.sheet[b] || []).length)) K.sheet = autoSheet();
+    const all = Object.keys(A.CON);
+    return `<h4>Call sheet</h4><p>Started from your team’s best calls in each situation. Tap a play to take it off, or add one.</p>${SK.map((b) => `<div class="kt-s"><b>${SIT[b]}</b><div class="kt-c">${(K.sheet[b] || []).map((x, i) => `<button type="button" class="btn" data-krm="${b}|${i}" aria-label="Remove ${esc(pname(x))}">${esc(pname(x))} <i>${esc(fname(x.f))}</i> ✕</button>`).join('')}</div><select data-kadd="${b}" aria-label="Add a play for ${SIT[b]}"><option value="">Add a play</option>${all.map((c) => `<option value="${c}">${esc(A.CON[c].label)}</option>`).join('')}</select></div>`).join('')}<div class="kt-r"><button type="button" class="btn primary" data-k="psheet">Print the call sheet</button><button type="button" class="btn" data-k="sreset">Start over</button></div>
+      <h4>Scout cards</h4><p>Big diagrams for practice, six to a page.</p><div class="kt-f"><label>Which plays<select id="kCs"><option value="mine"${cardSet === 'mine' ? ' selected' : ''}>My plays</option><option value="sheet"${cardSet === 'sheet' ? ' selected' : ''}>Everything on the call sheet</option>${K.opp && K.opp.n ? `<option value="opp"${cardSet === 'opp' ? ' selected' : ''}>${esc(K.opp.name)}’s favorites</option>` : ''}</select></label><label>Against<select id="kCl">${Object.keys(A.COV).map((c) => `<option value="${c}"${c === cardLook ? ' selected' : ''}>${esc(A.COV[c].label)}</option>`).join('')}</select></label></div>${msg ? `<p class="kt-w">${msg}</p>` : ''}<button type="button" class="btn primary" data-k="pcards" style="width:100%">Print the cards</button>`;
+  }
+  const GUESS = [['mesh', /mesh/i], ['smash', /smash/i], ['flood', /flood|sail/i], ['fourverts', /vert/i], ['stick', /stick/i], ['curlflat', /curl/i], ['slant', /slant/i], ['dagger', /dagger/i], ['ycross', /cross/i], ['levels', /level/i], ['drive', /drive/i], ['snag', /snag/i], ['spacing', /spac/i], ['mills', /mills|post.*dig/i], ['postwheel', /wheel/i], ['pa_boot', /boot|waggle/i], ['pa_naked', /naked/i], ['screen_rb', /screen/i], ['bubble', /bubble/i], ['rpo', /rpo/i], ['gt_counter', /gt/i], ['counter', /count/i], ['power', /power/i], ['pin_pull', /pin/i], ['toss', /toss|sweep/i], ['oz', /outside|stretch|wide/i], ['split_zone', /split/i], ['trap', /trap/i], ['iso', /iso|lead/i], ['duo', /duo/i], ['draw', /draw/i], ['option', /option|read|veer/i], ['jet', /jet/i], ['iz', /inside|zone|dive/i], ['pa_shot', /\bpa\b|play.?action/i]];
+  function doPrint(html) { let p = $('kitPrint'); if (!p) { p = document.createElement('div'); p.id = 'kitPrint'; document.body.appendChild(p); } p.innerHTML = html; document.body.classList.add('kt-pr'); const off = () => { document.body.classList.remove('kt-pr'); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); setTimeout(() => window.print(), 60); setTimeout(off, 60000); }
+  function pSheet() { doPrint(`<h1>Call sheet</h1><div class="kp-g">${SK.map((b) => `<section><h2>${SIT[b]}</h2><ol>${(K.sheet[b] || []).map((x) => `<li><b>${esc(pname(x))}</b> ${esc(fname(x.f))}</li>`).join('')}</ol></section>`).join('')}</div>`); }
+  function pCards() {
+    let L = []; if (cardSet === 'mine') L = K.plays.map((p) => ({ t: p.name, s: fname(p.form), oc: { pers: persOf(p.form), form: p.form, concept: p.id } })); else if (cardSet === 'sheet') { const seen = {}; for (const b of SK) for (const x of K.sheet[b] || []) { const k = x.f + x.c; if (seen[k] || !A.CON[x.c]) continue; seen[k] = 1; L.push({ t: pname(x), s: `${fname(x.f)}, ${x.p} personnel`, oc: { pers: x.p, form: x.f, concept: x.c } }); } }
+    else L = K.opp.plays.map((p) => { const c = kw(GUESS, p.k) || (p.run ? 'iz' : 'curlflat'), f = A.allowed(c, p.f, null) ? p.f : Object.keys(A.FORMS).find((x) => x !== 'flexbone' && A.allowed(c, x, null)); return { t: p.k, s: `${p.n} snaps, ${p.y.toFixed(1)} yards each. Drawn as our ${A.CON[c].label}: check it against film.`, oc: { pers: persOf(f), form: f, concept: c } }; });
+    if (!L.length) { msg = 'There are no plays to print yet. Draw one on the Plays tab first.'; return draw(); } msg = ''; doPrint(`<div class="kp-c">${L.map((x) => `<section><h2>${esc(x.t)}</h2><p>${esc(x.s)}</p>${dia(x.oc, { cov: cardLook, pkg: ['12', '13', '21', '22'].includes(x.oc.pers) ? 'base' : 'nickel' })}</section>`).join('')}</div>`);
+  }
+
+  // ---------- players: assignments ----------
+  const OPOS = [['X', 'X receiver'], ['Z', 'Z receiver'], ['H', 'Slot (H)'], ['Y', 'Tight end (Y)'], ['R', 'Running back'], ['OL0', 'Left tackle'], ['OL1', 'Left guard'], ['OL2', 'Center'], ['OL3', 'Right guard'], ['OL4', 'Right tackle']], DPOS = [['CB1', 'Left corner'], ['CB2', 'Right corner'], ['NB', 'Nickel'], ['S', 'Free safety'], ['S2', 'Strong safety'], ['LB2', 'Left linebacker'], ['LB', 'Right linebacker']];
+  let J = { pos: 'X', items: [] }; const isD = (p) => DPOS.some((x) => x[0] === p), posN = (p) => (OPOS.concat(DPOS).find((x) => x[0] === p) || ['', p])[1], posL = (p) => posN(p).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+  const b64 = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), un64 = (t) => JSON.parse(decodeURIComponent(escape(atob(t.trim().replace(/-/g, '+').replace(/_/g, '/')))));
+  function teamT() {
+    const pl = Object.keys(A.CON).filter((c) => /^OL/.test(J.pos) ? A.CON[c].kind === 'run' : isD(J.pos) ? A.CON[c].kind === 'pass' && !/screen|bubble|jail/.test(c) : A.CON[c].kind === 'pass' && (S.prog(c, A.CON[c].form || 'trips') || []).length);
+    let h = `<p>Pick a position and up to 8 plays. Your player opens the link, shows you where he goes on each one, and sends back a code. No accounts needed.</p><div class="kt-f"><label>Position<select id="kJp"><optgroup label="Offense">${OPOS.map(([k, l]) => `<option value="${k}"${k === J.pos ? ' selected' : ''}>${l}</option>`).join('')}</optgroup><optgroup label="Defense">${DPOS.map(([k, l]) => `<option value="${k}"${k === J.pos ? ' selected' : ''}>${l}</option>`).join('')}</optgroup></select></label><label>Formation<select id="kJf">${Object.keys(A.FORMS).filter((f) => f !== 'flexbone').map((f) => `<option value="${f}"${f === J.form ? ' selected' : ''}>${esc(fname(f))}</option>`).join('')}</select></label>${isD(J.pos) ? `<label>Your coverage<select id="kJv">${Object.keys(A.COV).map((c) => `<option value="${c}"${c === (J.cov || 'c3') ? ' selected' : ''}>${esc(A.COV[c].label)}</option>`).join('')}</select></label>` : `<label>Their front<select id="kJr">${['over', 'under', 'odd', 'bear'].map((c) => `<option value="${c}"${c === J.front ? ' selected' : ''}>${cap(c)}</option>`).join('')}</select></label>`}<label>${isD(J.pos) ? 'Play they run' : 'Play'}<select id="kJc">${pl.map((c) => `<option value="${c}">${esc(A.CON[c].label)}</option>`).join('')}</select></label></div><button type="button" class="btn" data-k="jadd" style="width:100%">Add this play</button>${msg ? `<p class="kt-w">${esc(msg)}</p>` : ''}${J.items.length ? `<h4>${posN(J.pos)}: ${J.items.length} ${J.items.length === 1 ? 'play' : 'plays'}</h4><div class="kt-c">${J.items.map((x, i) => `<button type="button" class="btn" data-kjr="${i}">${esc(x.n)} <i>${esc(fname(x.f))}</i> ✕</button>`).join('')}</div><div class="kt-r"><button type="button" class="btn primary" data-k="jlink">Copy the link for players</button><button type="button" class="btn" data-k="jtry">Try it yourself</button></div>` : ''}${J.url ? `<textarea readonly rows="3" class="kt-u">${esc(J.url)}</textarea>` : ''}`;
+    h += `<h4>Results</h4><p>Paste the codes your players send back, one per line.</p><textarea id="kRc" rows="3" placeholder="Paste codes here"></textarea><button type="button" class="btn" data-k="radd" style="width:100%">Add results</button>`;
+    if (K.res.length) { const M = {}; K.res.forEach((r) => r.r.forEach(([n, ok, a]) => { const o = (M[n] = M[n] || { n: 0, ok: 0, w: [] }); o.n++; if (ok) o.ok++; else o.w.push(`${r.n} (${a})`); })); h += `<table class="rep"><tr><th>Player</th><th>Position</th><th>Right</th></tr>${K.res.map((r) => `<tr><td>${esc(r.n)}</td><td>${posN(r.p)}</td><td>${r.r.filter((x) => x[1]).length} of ${r.r.length}</td></tr>`).join('')}</table><h4>What to go over</h4>${Object.entries(M).filter(([, o]) => o.w.length).sort((a, b) => b[1].w.length - a[1].w.length).map(([n, o]) => `<p><b>${esc(n)}</b>: ${o.w.length} of ${o.n} missed it. ${esc(o.w.join('. '))}.</p>`).join('') || '<p>Everyone got everything right.</p>'}<button type="button" class="btn" data-k="rclear" style="width:100%">Clear results</button>`; }
+    return h;
+  }
+  const jobE = (x) => { const run = A.CON[x.c].kind === 'run'; return { side: 'away', ball0: 40, togo: 10, down: 1, dg: 1, offKey: run ? 'inside_run' : A.CON[x.c].key, res: run ? 'run' : 'inc', yards: run ? 6 : 0, text: '', offRole: run ? 'RB' : (S.prog(x.c, x.f)[0] || ['WR1'])[0], defRole: '', adv: { oc: { pers: x.p, form: x.f, concept: x.c }, dc: { pkg: ['12', '13', '21', '22'].includes(x.p) ? 'base' : 'nickel', front: x.r || 'over', cov: x.v || 'c3', pres: 'none' }, rpo: null } }; };
+  const jobB = (x) => (S.build0 || S.build)(jobE(x)), who = (B, pos) => (isD(pos) ? B.X.find((d) => d.id === pos) : B.O.find((d) => d.id === pos)), at = (kf, t) => { let k = kf[0]; for (let i = 1; i < kf.length; i++) { if (kf[i][0] <= t) k = kf[i]; else { const a = kf[i - 1], b = kf[i], f = (t - a[0]) / (b[0] - a[0] || 1); return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; } } return [k[1], k[2]]; };
+  function answer(x, pos) { // the right job, in words and as a path
+    const B = jobB(x), p = who(B, pos); if (!p) return null; const s = p.kf[0];
+    if (/^OL/.test(pos)) { const q = B.BK && B.BK.list.find((z) => z.b === p); if (!q) return null; const hit = [q.d, q.climb].filter(Boolean); return { B, p, kind: 'block', ok: (pt) => { const n = B.X.map((d) => [Math.hypot(d.kf[0][1] - pt[0], d.kf[0][2] - pt[1]), d]).sort((a, b) => a[0] - b[0])[0]; return n && hit.includes(n[1]); }, path: [[s[1], s[2]], [q.d.kf[0][1], q.d.kf[0][2]]].concat(q.climb ? [[q.climb.kf[0][1], q.climb.kf[0][2]]] : []), txt: { double: 'Double team, then climb', kick: 'Pull and kick out', wrap: 'Pull and turn up', trap: 'Pull and trap', down: 'Block down', climb: 'Go up to the linebacker', reach: 'Reach him', lead: 'Lead up on him', base: 'Block him' }[q.kind] }; }
+    if (isD(pos)) { const r = B.manMap.get(p); if (r) return { B, p, kind: 'man', ok: (pt) => { const n = B.O.filter((o) => o.lab && o.lab !== 'Q').map((o) => [Math.hypot(o.kf[0][1] - pt[0], o.kf[0][2] - pt[1]), o]).sort((a, b) => a[0] - b[0])[0]; return n && n[1] === r; }, path: [[s[1], s[2]], [r.kf[0][1], r.kf[0][2]]], txt: 'Man to man on this receiver' }; if (B.rushers.has(p)) return null; const e = at(p.kf, 0.46), deep = B.deepers.includes(p); return { B, p, kind: 'zone', ok: (pt) => Math.hypot((pt[0] - e[0]) * 0.8, (pt[1] - e[1]) * (deep ? 0.6 : 0.9)) < 6, path: [[s[1], s[2]], e], txt: deep ? 'Deep zone' : e[1] < 6.5 && Math.abs(e[0]) > 10 ? 'Flat' : 'Hook or curl zone' }; }
+    const n = B.assign && B.assign.routes[pos]; if (!n) return null; const path = [[s[1], s[2]]].concat(p.kf.filter((k) => k[0] > 0.141).map((k) => [k[1], k[2]])); return { B, p, kind: 'route', ok: (pt, pth) => { if (S.DEAD[n]) return pth.length < 4 || pt[1] < 2.5; const q = snap([s[1], s[2]], pth), L = (z) => S.LIKE[z] || z; if (q.like === n || L(q.like) === L(n)) return true; const m = Math.min(26, path[path.length - 1][1]); return Math.hypot(pt[0] - path[path.length - 1][0], pt[1] - m) < 4.5; }, path, txt: cap(S.RNAME[n] || n) };
+  }
+  // ---------- the player's side of the link ----------
+  function startJob(o, own) { (o.u || []).forEach((p) => { if (!A.CON[p.id]) register(p); }); P = { o, own, i: 0, r: [], name: '', st: own ? 'go' : 'name' }; document.body.classList.add('cl-kit'); jobDraw(); }
+  function jobDraw() {
+    const b = box(), o = P.o; if (P.st === 'name') { b.innerHTML = `<div class="h2">Your assignments</div><p>${posN(o.p)}, ${o.i.length} ${o.i.length === 1 ? 'play' : 'plays'}. Show where you go on each one.</p><div class="kt-f"><label>Your name<input id="kJn" type="text" maxlength="30"></label></div>${msg ? `<p class="kt-w">${msg}</p>` : ''}<button type="button" class="btn primary" data-k="jgo" style="width:100%">Start</button>`; return; }
+    if (P.i >= o.i.length) { const k = P.r.filter((x) => x[1]).length, code = b64({ n: P.name, p: o.p, r: P.r }); b.innerHTML = `<div class="h2">Done</div><p><b>${k} of ${P.r.length} right.</b></p>${P.r.filter((x) => !x[1]).map((x) => `<p><b>${esc(x[0])}</b>: ${esc(x[2])}.</p>`).join('')}${P.own ? '' : `<h4>Send this code to your coach</h4><textarea readonly rows="4" class="kt-u" id="kCode">${code}</textarea><button type="button" class="btn primary" data-k="jcopy" style="width:100%">Copy the code</button>`}<div class="kt-r"><button type="button" class="btn" data-k="jagain">Go again</button><button type="button" class="btn" data-k="${P.own ? 'jback' : 'close'}">${P.own ? 'Back to the playbook' : 'Close'}</button></div>`; return; }
+    const x = o.i[P.i], a = (P.a = answer(x, o.p)); if (!a) { P.i++; return jobDraw(); } const how = { route: 'Drag from your player to draw your route. If you block, just tap him.', block: 'Tap the man you block first.', man: 'Tap the man you cover.', zone: 'Tap the spot you drop to.' }[a.kind];
+    b.innerHTML = `<div class="pr-h"><div><div class="h2">${esc(x.n)}</div><p>${esc(fname(x.f))}${isD(o.p) ? `, ${esc(A.COV[x.v].label)}` : ''}. ${P.i + 1} of ${o.i.length}. You are the ${posL(o.p)}.</p></div></div><p>${how}</p><svg id="kCv" viewBox="${-LX * U} ${-YT * U} ${2 * LX * U} ${(YT - YB) * U}" role="img" aria-label="Formation"></svg><div id="kAns"></div>`; jobCv(a, null, null);
+    const c = $('kCv'), me = a.p.kf[0], done = (pt, pth) => { if (P.lock) return; P.lock = 1; const ok = !!a.ok(pt, pth); P.r.push([x.n, ok ? 1 : 0, a.txt]); jobCv(a, pth, ok); $('kAns').innerHTML = `<div class="pr-res ${ok ? 'g' : 'r'}"><b>${ok ? 'Right' : 'Not quite'}</b><p>${esc(a.txt)}.</p></div><button type="button" class="btn primary pr-go" data-k="jnext">${P.i + 1 >= o.i.length ? 'Finish' : 'Next play'}</button>`; $('kAns').scrollIntoView({ block: 'nearest' }); }; P.lock = 0;
+    if (a.kind === 'route') drawOn(c, () => ({ me: [me[1], me[2]] }), () => done([me[1], me[2]], [[me[1], me[2]]]), (id, p) => done(p[p.length - 1], p), (id, p) => { if (!P.lock) jobCv(a, p, null); });
+    else c.addEventListener('click', (ev) => { const r = c.getBoundingClientRect(), v = c.viewBox.baseVal, q = [(v.x + (ev.clientX - r.left) / r.width * v.width) / U, -(v.y + (ev.clientY - r.top) / r.height * v.height) / U]; done(q, [[me[1], me[2]], q]); });
+  }
+  function jobCv(a, pth, ok) {
+    const c = $('kCv'); let h = `<rect x="${-LX * U}" y="${-YT * U}" width="${2 * LX * U}" height="${(YT - YB) * U}" fill="#1f5a33"/>`; for (let y = -5; y <= 25; y += 5) h += `<line x1="${-LX * U}" x2="${LX * U}" y1="${sy(y)}" y2="${sy(y)}" stroke="#fff" stroke-opacity="${y ? 0.16 : 0.75}" stroke-width="${y ? 1.5 : 3}"/>`;
+    for (const o of a.B.O) { const s = o.kf[0], me = o === a.p; h += `<circle cx="${sx(s[1])}" cy="${sy(s[2])}" r="${o.lab ? 12 : 9}" fill="${me ? '#ffd24a' : '#0d2c18'}" stroke="${me ? '#ffd24a' : '#fff'}" stroke-width="2.5"/>${o.lab ? `<text x="${sx(s[1])}" y="${sy(s[2]) + 4}" font-size="12" font-weight="800" text-anchor="middle" fill="${me ? '#14161c' : '#fff'}">${LAB[o.id] || o.lab}</text>` : ''}`; }
+    for (const d of a.B.X) { const s = d.kf[0], me = d === a.p; h += me ? `<circle cx="${sx(s[1])}" cy="${sy(s[2])}" r="15" fill="none" stroke="#ffd24a" stroke-width="4"/>` : ''; h += `<path d="M-8 -8L8 8M8 -8L-8 8" transform="translate(${sx(s[1])} ${sy(s[2])})" stroke="${me ? '#ffd24a' : '#ff9a6b'}" stroke-width="4" stroke-linecap="round"/>`; }
+    const ln = (p, col, w, ds) => (p && p.length > 1 ? `<path d="${p.map((q, i) => `${i ? 'L' : 'M'}${sx(q[0]).toFixed(0)} ${sy(Math.min(26.5, q[1])).toFixed(0)}`).join('')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${ds ? ' stroke-dasharray="10 8"' : ''}/>` : ''); if (pth) h += ln(pth, ok === false ? '#ff7a88' : '#fff', 4, ok != null); if (ok != null) h += ln(a.path, '#35d07f', 6); c.innerHTML = h;
+  }
+  function mkJob() { const u = K.plays.filter((p) => J.items.some((x) => x.c === p.id)); return { p: J.pos, i: J.items, u }; }
+  const copy = (t, b, l) => { const ok = () => { b.textContent = l; }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, () => {}); else { const q = document.querySelector('.kt-u'); if (q) { q.select(); try { document.execCommand('copy'); ok(); } catch (e) {} } } };
+
+  // ---------- taps ----------
+  function click(ev) {
+    const b = ev.target.closest('button'); if (!b) return; const d = b.dataset, k = d.k; if (d.kt) { tab = d.kt; E = null; msg = ''; return draw(); }
+    if (d.ksel) { keep(); E.sel = d.ksel; return draw(); } if (d.krt) { keep(); E.routes[E.sel] = d.krt; delete E.paths[E.sel]; if (S.DEAD[d.krt]) E.reads = E.reads.filter((x) => x !== E.sel); return draw(); }
+    if (d.krd != null) { keep(); const n = +d.krd; E.reads = E.reads.filter((x) => x !== E.sel); if (n) E.reads.splice(Math.min(n - 1, E.reads.length), 0, E.sel); E.reads = E.reads.slice(0, 4); return draw(); }
+    if (d.ked) { const p = K.plays.find((x) => x.id === d.ked); E = JSON.parse(JSON.stringify(p)); E.sel = E.reads[0]; return draw(); } if (d.k3) return watch(d.k3); if (d.kdel) { if (b.dataset.sure) { K.plays = K.plays.filter((x) => x.id !== d.kdel); unregister(d.kdel); for (const q of SK) if (K.sheet[q]) K.sheet[q] = K.sheet[q].filter((x) => x.c !== d.kdel); save(); draw(); } else { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; } return; }
+    if (d.krm) { const [q, i] = d.krm.split('|'); K.sheet[q].splice(+i, 1); save(); return draw(); } if (d.kjr != null) { J.items.splice(+d.kjr, 1); J.url = ''; return draw(); }
+    switch (k) {
+      case 'close': if (P) { P = null; if (/^#job=/.test(location.hash)) history.replaceState(null, '', location.pathname); } close(); break; case 'new': E = newPlay('trips'); msg = ''; draw(); break; case 'save': savePlay(); break; case 'cancel': E = null; msg = ''; draw(); break;
+      case 'wreset': K.words = { con: {}, form: {}, cov: {} }; save(); words(); draw(); break; case 'opaste': loadOpp($('kOx').value); break; case 'oclear': K.opp = null; save(); applyOpp(); draw(); break;
+      case 'vsd': case 'vso': close(); NNITEACH.versus(K.opp, k === 'vsd'); break; case 'psheet': pSheet(); break; case 'sreset': K.sheet = autoSheet(); save(); draw(); break; case 'pcards': pCards(); break;
+      case 'jadd': { const f = $('kJf').value, c = $('kJc').value; J.form = f; if ($('kJv')) J.cov = $('kJv').value; if ($('kJr')) J.front = $('kJr').value; const cf = A.CON[c].custom ? A.CON[c].form : f; if (!A.allowed(c, cf, null)) { msg = `${A.CON[c].label} is not run from ${fname(cf)}. Pick another formation.`; return draw(); } const it = { c, f: cf, p: persOf(cf), n: A.CON[c].label, v: J.cov || 'c3', r: J.front || 'over' }; if (!answer(it, J.pos)) { msg = `There is no ${posL(J.pos)} job to check on that one. Try another formation or play.`; return draw(); } if (J.items.length >= 8) { msg = 'Eight plays is the most for one assignment.'; return draw(); } msg = ''; J.items.push(it); J.url = ''; draw(); break; }
+      case 'jlink': { const base = location.origin + location.pathname.replace(/private\/sim\.html$/, 'sim.html'); J.url = `${location.protocol === 'file:' ? location.href.split('#')[0] : base}#job=${b64(mkJob())}`; draw(); const q = box().querySelector('[data-k=jlink]'); copy(J.url, q, 'Copied'); break; }
+      case 'jtry': startJob(mkJob(), true); break; case 'jgo': { const n = $('kJn').value.trim(); if (!n) { msg = 'Type your name so your coach knows who it is.'; return jobDraw(); } msg = ''; P.name = n; P.st = 'go'; jobDraw(); break; } case 'jnext': P.i++; jobDraw(); break; case 'jagain': P.i = 0; P.r = []; jobDraw(); break; case 'jback': P = null; draw(); break; case 'jcopy': copy($('kCode').value, b, 'Copied'); break;
+      case 'radd': { let n = 0, bad = 0; for (const t of $('kRc').value.split(/\s+/).filter(Boolean)) { try { const r = un64(t); if (!r.n || !Array.isArray(r.r)) throw 0; K.res = K.res.filter((x) => !(x.n === r.n && x.p === r.p)); K.res.push(r); n++; } catch (e) { bad++; } } msg = bad ? `${bad === 1 ? 'One code was' : bad + ' codes were'} not complete. Ask for ${bad === 1 ? 'it' : 'them'} again.` : ''; save(); draw(); break; } case 'rclear': K.res = []; save(); draw(); break;
+    }
+  }
+  const keep = () => { const n = $('kName'); if (n && E) E.name = n.value; };
+  function change(ev) {
+    const t = ev.target; if (t.dataset.kw) { const [k, id] = t.dataset.kw.split('|'), v = t.value.trim(); if (v) K.words[k][id] = v; else delete K.words[k][id]; save(); words(); return; } if (t.dataset.kadd) { const c = t.value, C = A.CON[c]; if (!C) return; const f = C.custom ? C.form : Object.keys(A.FORMS).find((x) => x !== 'flexbone' && A.allowed(c, x, null) && (C.kind !== 'run' || !A.FORMS[x].spread || C.spread)) || 'doubles'; (K.sheet[t.dataset.kadd] = K.sheet[t.dataset.kadd] || []).push({ f, p: persOf(f), c }); save(); return draw(); }
+    if (t.id === 'kForm') { keep(); const q = newPlay(t.value), n = E.name, id = E.id; E = Object.assign(q, { name: n, id }); draw(); } else if (t.id === 'kFrom' && t.value) { keep(); const q = newPlay(E.form, t.value); E = Object.assign(q, { name: E.name, id: E.id }); draw(); } else if (t.id === 'kOf' && t.files[0]) { const r = new FileReader(); r.onload = () => loadOpp(String(r.result)); r.readAsText(t.files[0]); }
+    else if (t.id === 'kCs') cardSet = t.value; else if (t.id === 'kCl') cardLook = t.value; else if (t.id === 'kJp') { J = { pos: t.value, items: [], form: J.form }; draw(); } else if (t.id === 'kJf') J.form = t.value; else if (t.id === 'kJv') J.cov = t.value; else if (t.id === 'kJr') J.front = t.value;
+  }
+  function init() { const go = $('pracBtn') || $('start'); if (!go || $('kitBtn')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'kitBtn'; b.textContent = 'Playbook'; b.onclick = () => open(); go.after(b); const m = /^#job=(.+)$/.exec(location.hash); if (m) { try { const o = un64(m[1]); if (o && o.p && Array.isArray(o.i) && o.i.length) startJob(o); } catch (e) { open('team'); msg = 'That assignment link is not complete. Ask your coach to send it again.'; draw(); } } }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 60)); else setTimeout(init, 60);
+  return { open, close, data: () => K, parseOpp, answer, register, startJob };
+})();
+window.NNIKIT = NNIKIT;
+/*/COACHKIT*/</script>
 </body>
 </html>
