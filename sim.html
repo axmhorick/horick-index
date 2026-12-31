@@ -4117,7 +4117,7 @@ const SimReplay = (() => {
           <button class="btn primary" data-adsnap="1">▶️ Snap</button></div><p class="hint">Cover 0 always sends everyone. 🎭 Disguise shows the opposite shell (two-high for Cover 0/1/3, one-high for Cover 2/4/6) and rotates at the snap: it baits the QB's check and slows his read, but the rotation is a step late against runs and quick throws, sometimes busts, and QBs stop trusting the look if you do it every snap. 🔀 Twists need time: they get home against dropbacks and play action off a 4-man rush, but quick throws beat them and draws and screens run right past them. A slant is a guess on runs: into the play it's a stuff, away from it it's a cutback lane. 🏷️ Press jams quick timing but gets beat deep; a robber jumps crossers and digs; a bracket takes their best receiver away; a spy shuts down QB runs at the cost of a rusher.</p></details>` + toolsHTML(false);
       $('tip').innerHTML = coach && !seen.d ? '🧢 <b>Match personnel, then take away what they love here.</b> Nickel against 3 receivers, base against 2 tight ends or 2 backs, heavy at the goal line. Single-high (Cover 1, 3) adds a defender to the box against the run; two-high (Cover 2, 4, 6) takes away deep shots; man (Cover 1, 2-Man) kills zone-beaters like Flood and Stick but gets rubbed by Mesh and crossers. Pressure gets home on long downs but leaves no help behind it.' : '';
     }
-    $('calls').className = 'adv'; $('calls').innerHTML = (C.link ? C.link(h) : h).replace('\u0003', () => AP.sheetHTML || ''); if (C.link) $('tip').innerHTML = C.link($('tip').innerHTML); return true;
+    $('calls').className = 'adv'; $('calls').innerHTML = (C.link ? C.link(h) : h).replace('\u0003', () => AP.sheetHTML || ''); if (C.link) $('tip').innerHTML = C.link($('tip').innerHTML); document.body.classList.toggle('cl-line', AP.stage === 'line'); try { if (typeof NNISHEET !== 'undefined' && NNISHEET.field) NNISHEET.field(); } catch (e) { console.error(e); } return true;
   }
   // ---- play sheet helpers ----
   const SHEET_O = [['🏃 Runs', '#35d07f', (C) => C.kind === 'run'], ['⚡ Quick game', '#3ee0ff', (C) => C.fam === 'quick'], ['🎯 Dropback', '#7aa2ff', (C) => C.fam === 'mid'], ['🚀 Shots', '#ff7a1a', (C) => C.fam === 'deep'], ['🎭 Play action', '#c08cff', (C) => C.fam === 'pa'], ['🪤 Screens & RPOs', '#ffc53d', (C) => C.fam === 'screen' || C.fam === 'rpo']];
@@ -4159,8 +4159,8 @@ const SimReplay = (() => {
       return { grp, pkg, front: fr, cov, pres: pr, tag, star: dc || tend, fixed: !!fr0 };
     }).filter((r, i, a) => a.findIndex((x) => x.grp === r.grp && x.cov === r.cov && x.pres === r.pres && x.pkg === r.pkg) === i);
   }
-  function breakHuddle(oc) { AP.oc = oc; AP.dc = A.aiDef(g, oc); AP.look = A.look(g, AP.dc); AP.stage = 'line'; renderCalls(); }
-  function snapAdv(oc, dc) { (g.tipSeen = g.tipSeen || {})[userOnOffense() ? 'o' : 'd'] = 1; idleStop(); stopSong(); const e = A.play(g, oc, dc); if (e) e.byUser = true; AP = null; after(e, null); }
+  function breakHuddle(oc) { AP.oc = oc; AP.dc = A.aiDef(g, oc); AP.look = A.look(g, AP.dc); AP.stage = 'line'; renderCalls(); if (window.__nniStage) window.__nniStage('next', true); }
+  function snapAdv(oc, dc) { document.body.classList.remove('cl-line'); (g.tipSeen = g.tipSeen || {})[userOnOffense() ? 'o' : 'd'] = 1; idleStop(); stopSong(); const e = A.play(g, oc, dc); if (e) e.byUser = true; AP = null; after(e, null); }
   function advClick(b) {
     const ds = b.dataset; if ((ds.tprot || ds.thunt) && AP && AP.oc && window.NNITEACH && NNITEACH.lineClick(b, AP)) { renderCalls(); return true; }
     if (ds.dg) { const D2 = (AP.dg = AP.dg || {}); D2[ds.dg] = !D2[ds.dg]; renderCalls(); return true; }
@@ -5047,6 +5047,22 @@ const NNISHEET = (() => {
     }
     return [O, D];
   }
+  /*LINEUP*/ // the formation and front that are really out there, in the same spots the replay uses.
+  // Only what the offense can see is drawn: a disguised coverage shows its fake shell, never the real one.
+  function lineup(g) {
+    const AP = typeof window.__nniAP === 'function' ? window.__nniAP() : null, A = typeof SimAdv !== 'undefined' ? SimAdv : null;
+    if (!AP || !A || !AP.oc || AP.oc.st || g.ko || g.pat || typeof SimReplay === 'undefined' || window.__nniG() !== g) return null;
+    const me = window.__nniMe(), off = g.poss === me; let dc = null, name = null;
+    if (off) { if (AP.stage !== 'line' || !AP.dc) return null; dc = Object.assign({}, AP.dc, { cov: (AP.look && AP.look.shown) || AP.dc.cov, pres: 'none' }); name = `${AP.look.hi >= 2 ? 'two safeties deep' : AP.look.hi === 1 ? 'one safety deep' : 'no deep safety'}`; }
+    else { const r = AP.dsel && AP.dfull && AP.dfull[AP.dsel.i]; if (r) { let cov = r.cov; if (AP.disg) cov = A.COV[cov].high <= 1 ? 'c4' : 'c3'; dc = { pkg: r.pkg, front: AP.dsel.fr || r.front, cov, pres: 'none' }; name = AP.disg ? 'disguised' : A.COV[r.cov].label; } else { const q = AP.sug || {}; dc = { pkg: AP.pkg || q.pkg || 'nickel', front: q.front || 'over', cov: 'c3', pres: 'none' }; } }
+    const B = (SimReplay.build0 || SimReplay.build)({ res: 'inc', yards: 0, text: '', togo: g.togo, ball0: g.ball, offKey: 'short_pass', offRole: 'WR1', defRole: 'CB1', side: g.poss, adv: { oc: AP.oc, dc } }); if (!B) return null;
+    const ax = (x) => (Math.abs(x) < 8.6 ? x * 1.2 : x), hid = AP.oc.hunt && { WR1: 'X', WR2: 'Z', SLOT: 'H', TE: 'Y', RB: 'R' }[AP.oc.hunt], at0 = (p) => { let k = p.kf[0]; for (const q of p.kf) if (q[0] <= 0.1401) k = q; return k; };
+    const O = B.O.map((p) => { const k = at0(p), q = p.id === 'Q', y = k[2]; return { x: /^OL/.test(p.id) ? -1.2 - Math.abs(k[1]) * 0.07 : q && y > -2 ? -3.1 : y < -1.5 ? y * 1.2 : -1.3, y: ax(k[1]), dn: /^OL/.test(p.id) || (Math.abs(k[1]) < 7 && y > -1.1), hot: p.id === hid, fr: AP.oc.mot && p.id === hid ? ax(p.kf[0][1]) : null }; });
+    const X = B.X.map((p) => { const k = p.kf[0]; return { id: p.id, x: /^DL/.test(p.id) ? 1.6 : k[2] < 2 ? 2.2 : k[2] < 5 ? k[2] + 0.8 : k[2], y: ax(k[1]), dn: /^DL/.test(p.id) }; });
+    if (off && AP.look && AP.look.tell && AP.clue) { const L = X.filter((p) => /^LB/.test(p.id)).sort((a, b) => a.y - b.y), b = AP.clue === 'L' ? L[0] : L[L.length - 1]; if (b) { b.x = 2.4; b.y = Math.max(10, Math.abs(b.y)) * (AP.clue === 'L' ? -1 : 1); b.creep = 1; } }
+    const sh = (t) => String(t).replace(/ \(.*/, ''), H = (t) => sh(t).replace(/ \/ .*/, '');
+    return { O, X, cap: [`${sh(A.FORMS[AP.oc.form].label)}, ${AP.oc.pers} personnel`, `${H(A.PKG[dc.pkg].label)} ${H(A.FRONT[dc.front])}${name ? ', ' + name : ''}`] };
+  }
   function fieldSVG(g, me, span, crop) {
     const fav = me === 'home' || me === 'away' ? me : 'home', L = fav, Rt = other(fav);
     const W = 120 * U, H = 53.3 * U, cy = H / 2;
@@ -5077,12 +5093,16 @@ const NNISHEET = (() => {
     if (toGo != null) s += `<line class="ff-mv" x1="${toGo}" x2="${toGo}" y1="0" y2="${H}" stroke="#ffd400" stroke-opacity=".75" stroke-width="14" filter="url(#ffGlow)"/><line class="ff-mv" x1="${toGo}" x2="${toGo}" y1="0" y2="${H}" stroke="#ffe14a" stroke-width="5"/>`;
     // the two teams, lined up
     const K = typeof NNIBC !== 'undefined' && NNIBC.kits ? NNIBC.kits(g, off) : { o: { fill: g[off].color || '#ddd', trim: '#fff' }, d: { fill: g[other(off)].color || '#888', trim: '#fff' } };
-    let pl = '';
+    let pl = ''; const LU = lineup(g);
     if (ko) {
       const R = [[10, -18], [10, -9], [10, 0], [10, 9], [10, 18], [16, -12], [16, 0], [16, 12], [24, -6], [24, 6], [40, 0]];
       for (const [x, y] of R) pl += man(x, y, K.d, -1);
       for (let i = 0; i < 11; i++) if (i !== 5) pl += man(-1.2, (i - 5) * 4.6, K.o, 1);
       pl += man(-6, 2, K.o, 1);
+    } else if (LU) {
+      const ring = (p, c) => `<ellipse cx="${p.x * U}" cy="${p.y * dir * U}" rx="17" ry="21" fill="${c}" fill-opacity=".28" stroke="${c}" stroke-width="3"/>`;
+      for (const p of LU.X) { if (p.creep) pl += ring(p, '#ff8a5c'); pl += man(p.x, p.y * dir, K.d, -1, p.dn); }
+      for (const p of LU.O) { if (p.fr != null) pl += `<path d="M${p.x * U} ${p.fr * dir * U}L${p.x * U} ${p.y * dir * U}" stroke="#ffe066" stroke-width="3" stroke-dasharray="9 7" fill="none"/>`; if (p.hot) pl += ring(p, '#ffe066'); pl += man(p.x, p.y * dir, K.o, 1, p.dn); }
     } else {
       const [O, D] = forms(g);
       for (const [x, y] of D) pl += man(x, y, K.d, -1, x < 2);
@@ -5094,6 +5114,8 @@ const NNISHEET = (() => {
     const tag = ko ? 'KICKOFF' : g.pat ? 'TRY' : `${['', '1ST', '2ND', '3RD', '4TH'][g.down]} & ${g.togo >= 100 - g.ball ? 'GOAL' : g.togo}`;
     const tx = Math.max(70, Math.min(W - 70, los));
     s += `<g class="ff-mv" style="transform:translate(${tx}px,${H * 0.045}px)"><rect x="-62" y="-2" width="124" height="34" rx="6" fill="#0b1220" fill-opacity=".86"/><text x="0" y="15" text-anchor="middle" dominant-baseline="central" font-size="22" font-weight="800" fill="#ffd400" font-family="Oswald,Impact,sans-serif">${tag}</text></g>`;
+    if (LU) { const y0 = crop ? H - 62 : H - 44, big = vw < 900 ? 19 : 26, tag2 = (t, x, anc, c) => { const w = t.length * big * 0.56 + 22; return `<g><rect x="${anc === 'end' ? x - w : x}" y="${y0 - big * 0.4}" width="${w}" height="${big * 1.7}" rx="6" fill="#0b1220" fill-opacity=".88" stroke="${c}" stroke-width="2"/><text x="${anc === 'end' ? x - w / 2 : x + w / 2}" y="${y0 + big * 0.47}" text-anchor="middle" dominant-baseline="central" font-size="${big}" font-weight="700" fill="#fff" font-family="Inter,Arial,sans-serif">${esc(t)}</text></g>`; };
+      const lite = (c) => (lum(c) < 0.12 ? '#9fb4e0' : c || '#fff'), a = dir === 1 ? 0 : 1; s += tag2(LU.cap[a], vx + 12, 'start', lite((a ? K.d : K.o).fill)) + tag2(LU.cap[1 - a], vx + vw - 12, 'end', lite((a ? K.o : K.d).fill)); }
     return s + '</svg>';
   }
   // one player seen from above: shadow, pads with sleeves, arms (hands down in a stance), helmet with stripe and facemask; f = 1 faces downfield
@@ -5110,7 +5132,7 @@ const NNISHEET = (() => {
     let box = $('ffBox'); if (!box) { box = document.createElement('div'); box.id = 'ffBox'; f.after(box); f.classList.add('hub-gone'); }
     let full = false; try { full = localStorage.getItem('nniFieldFull') === '1'; } catch (e) {}
     const narrow = (box.clientWidth || 400) < 620;
-    box.innerHTML = fieldSVG(cur.g, cur.me, narrow && !full ? 74 : 120, narrow && !full) + (narrow ? `<button class="ff-zoom" type="button">${full ? '🔍 Zoom in' : '⤢ Full field'}</button>` : '');
+    box.innerHTML = fieldSVG(cur.g, cur.me, narrow && !full ? (lineup(cur.g) ? 63 : 74) : 120, narrow && !full) + (narrow ? `<button class="ff-zoom" type="button">${full ? '🔍 Zoom in' : '⤢ Full field'}</button>` : '');
     const z = box.querySelector('.ff-zoom'); if (z) z.onclick = () => { try { localStorage.setItem('nniFieldFull', full ? '0' : '1'); } catch (e) {} field(); };
   }
 
@@ -7874,6 +7896,7 @@ window.NNIBIG = (() => {
   const hub = (g) => { const b = document.querySelector(`#hubCard [data-hg="${g}"]`); if (b) b.click(); };
   function tab(t, quiet) { B.dataset.ct = t; document.querySelectorAll('#clNav button').forEach((b) => b.setAttribute('aria-selected', b.dataset.ct === t)); if (t === 'stats') { const on = document.querySelector('#hubCard [aria-selected=true]'); if (!on || !/live|stats/.test(on.dataset.hg)) hub('live'); } if (t === 'coach') hub('teams'); if (t === 'more') hub('more'); if (!quiet) window.scrollTo(0, 0); }
   function stage(k) { B.dataset.cs = k; const s = $('clStage'); if (s) s.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cs === k)); if (k === 'next') window.dispatchEvent(new Event('resize')); }
+  window.__nniStage = (k, show) => { touched = true; clearTimeout(timer); stage(k); if (show && innerWidth < 980) { const f = $('ffBox'); if (f) window.scrollTo({ top: f.getBoundingClientRect().top + scrollY - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } };
   function build() {
     const gm = $('game'), f = $('field'); if (!gm || !f) return; const card = f.closest('.card'), call = $('callCard'); card.classList.add('cl-play');
     if (!$('clNav')) { const n = el('nav', { id: 'clNav' }, TABS.map(([k, l]) => `<button type="button" role="tab" data-ct="${k}">${l}</button>`).join('')); n.setAttribute('role', 'tablist'); n.onclick = (e) => { const b = e.target.closest('[data-ct]'); if (b) tab(b.dataset.ct); }; B.appendChild(n); }
@@ -8198,6 +8221,8 @@ body.cl-game .ps-tabs{background:#121b30;z-index:6}
 @media (min-width:980px) and (max-height:820px){
   body.cl-game #ffBox,body.cl-game #replay .bc-wrap{width:min(100%,68vh);margin-left:auto!important;margin-right:auto!important}
 }
+body.cl-game #ffBox .ff-zoom{top:8px;bottom:auto}
+body.cl-game.cl-line #clRes,body.cl-game.cl-line #last{display:none!important}
 /*/IPADCSS*/</style>
 </body>
 </html>
