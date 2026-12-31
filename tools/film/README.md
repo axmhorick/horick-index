@@ -16,3 +16,4 @@ Fifth room. Tap personnel, formation (2x2, trips, bunch, empty, 2x1, heavy), QB 
 ## My film (Dec 31)
 Button under the room tabs (or `film.html#myfilm`). The user's own cutups, stored in IndexedDB `nniMyFilm` on that device, never uploaded. Splits a cutup at hard cuts in the background, timed drawings that stop the tape, follow a player, Hudl CSV play info, markup files in and out.
 Source: `myfilm/myfilm.js` + `myfilm.css`; `python3 patch_myfilm.py <decrypted page>` (re-runnable) goes last. Then encrypt as above.
+Match to the charted plays (Dec 31): scoreboard shots start each play; `myfilm/fieldlock.js` finds the camera from where the charted 22 lined up plus the yard lines, hashes and grass edge; `myfilm/mate.js` picks the best sequence of snaps for the whole film and draws each charted play. Edit those two, then `python3 build_js.py` folds them into myfilm.js before patching.
